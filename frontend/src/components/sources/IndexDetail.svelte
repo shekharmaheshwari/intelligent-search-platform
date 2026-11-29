@@ -26,6 +26,7 @@
   import SynonymsTab              from './SynonymsTab.svelte';
   import ChatPersonaTab           from './ChatPersonaTab.svelte';
   import LearningTab              from './LearningTab.svelte';
+  import ReindexScheduleCard      from './ReindexScheduleCard.svelte';
 
   export let indexId: string;
   export let tab: 'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning' = 'overview';
@@ -106,6 +107,9 @@
             <GSheetConnectorTab {indexId} {connector} />
           {:else}
             <p class="no-connector">No connector configured for this index.</p>
+          {/if}
+          {#if connectorType}
+            <ReindexScheduleCard {indexId} isExternal={meta?.isExternal ?? false} />
           {/if}
         </div>
 

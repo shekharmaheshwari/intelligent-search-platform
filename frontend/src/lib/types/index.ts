@@ -8,3 +8,4 @@ export * from './app.types';
 export * from './suggestions.types';
 export * from './analytics.types';
 export * from './training.types';
+export * from './reindex.types';
