@@ -588,6 +588,16 @@ export const api = {
         body: JSON.stringify(body),
       }),
 
+  /** Scheduled reindex of an index's saved connector (Connector tab). */
+  getReindexSchedule: (indexId: string) =>
+    req<import('./types').ReindexSchedule>(`/indexes/${encodeURIComponent(indexId)}/reindex-schedule`),
+
+  saveReindexSchedule: (indexId: string, body: import('./types').ReindexScheduleUpdate) =>
+    req<import('./types').ReindexSchedule>(`/indexes/${encodeURIComponent(indexId)}/reindex-schedule`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
   /** Train the learned query boost now, outside the schedule. */
   trainQueryBoostNow: (indexId: string, days: number) =>
     req<import('./types').QueryBoostTrainResult>(

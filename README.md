@@ -415,6 +415,7 @@ HOST=0.0.0.0
 PORT=8001
 LOG_LEVEL=INFO
 TRAINING_SCHEDULER_ENABLED=true           # run per-index scheduled query-boost retrains on this instance
+REINDEX_SCHEDULER_ENABLED=true            # run per-index scheduled reindexes (Connector tab) on this instance
 
 # ── Secrets provider ──────────────────────────────────────────────────────────
 # "env"   → read secrets directly from this file (default, no extra setup)
