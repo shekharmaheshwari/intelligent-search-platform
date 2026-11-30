@@ -116,9 +116,30 @@ services:
       context: ./frontend
       args:
         PUBLIC_API_URL: http://localhost:8001/v1
+        PUBLIC_SITEBUILDER_URL: http://localhost:4321/builder
     container_name: isp-ui
     ports:
       - "3001:80"
+    depends_on:
+      - isp-api
+    networks:
+      - isp-net
+    restart: unless-stopped
+
+  # Site Builder — build storefront search pages on an index (sitebuilder/).
+  # Pages are stored by isp-api (/v1/pages); this serves the builder UI and
+  # renders published pages at /p/<id>.
+  sitebuilder:
+    build:
+      context: ./sitebuilder
+      args:
+        PUBLIC_ISP_API_URL: http://localhost:8001
+        PUBLIC_ISP_UI_URL: http://localhost:3001
+    container_name: isp-sitebuilder
+    ports:
+      - "4321:4321"
+    environment:
+      ISP_API_INTERNAL_URL: http://isp-api:8001
     depends_on:
       - isp-api
     networks:

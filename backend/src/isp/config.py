@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     oauth_tenant_id: str = "common"          # Microsoft only: "common" | "organizations" | <tenant-id>
     oauth_redirect_uri: str = "http://localhost:8001/auth/callback"
     oauth_frontend_url: str = "http://localhost:3001"  # where the SPA lives; token passed as ?isp_token=
+    sitebuilder_url: str = "http://localhost:4321"     # Site Builder app; published pages live at {url}/p/{id}
     jwt_secret: str = "change-me-in-production"
     jwt_ttl_minutes: int = 480               # 8 hours
 

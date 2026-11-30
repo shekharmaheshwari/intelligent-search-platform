@@ -1,0 +1,268 @@
+// Copyright 2026 Shekhar Maheshwari & Vipin Mishra
+// SPDX-License-Identifier: Apache-2.0
+import { get } from 'svelte/store';
+import {
+  rawItems, total, totalPages, page, query, loading, error,
+  facets, activeFilters, priceBands, sort, mode,
+  suggestions, showSugg, activeSuggIdx,
+  imageQuery, imageSearchAvailable, sortFields, PRICE_BANDS,
+  type FacetOption,
+} from '../stores/searchStore.js';
+import {
+  searchIndexPublic, searchIndexByImage, isImageSearchAvailable,
+  fetchFacets, fetchSuggestions, fetchAffinityDimensions, ApiError,
+  type SearchResponse,
+} from '../repository/ispRepository.js';
+import { recordImpressions, recordClick as _recordClick, sessionId } from './analyticsController.js';
+import { getHistory, recordSearch, setAffinityDimensions } from '../services/actionHistoryService.js';
+import { pushQueryToUrl } from '../helpers/urlSync.js';
+import type { FacetValue, PageConfig, SearchMode, SortKey, Suggestion } from '../types.js';
+
+let indexId     = '';
+let perPage     = 12;
+let priceField  = 'price';
+let facetFields: string[] = [];
+/** Unscoped facet snapshot — fills values the current search's facet_counts leaves out. */
+let baseFacets: Record<string, FacetValue[]> = {};
+/** Pinned doc IDs from a picked suggestion; kept while that query is being paged/filtered. */
+let pinned: string[] = [];
+let requestSeq = 0;
+let sugTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function init(cfg: PageConfig) {
+  indexId     = cfg.index_id;
+  perPage     = cfg.grid.per_page ?? 12;
+  priceField  = cfg.card.price_field || 'price';
+  facetFields = cfg.facets;
+  mode.set(cfg.features.search_mode);
+  sortFields.set({ price: priceField });
+}
+
+function buildFilters(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [field, values] of Object.entries(get(activeFilters))) {
+    if (values.length) out[field] = [...values];
+  }
+  // Price bands are numeric ranges ("a..b"), ORed by ISP within the field.
+  const bands = get(priceBands);
+  if (bands.length) {
+    const ranges = PRICE_BANDS.filter(b => bands.includes(b.key)).map(b => b.range);
+    out[priceField] = [...(out[priceField] ?? []), ...ranges];
+  }
+  return out;
+}
+
+/**
+ * Facets for the sidebar: this search's counts, plus any value from the unscoped
+ * snapshot that the scoped counts dropped (e.g. other values of a field you have
+ * already filtered on), so selections can still be widened or removed.
+ */
+function mergeFacets(
+  scoped: Record<string, FacetValue[]> | undefined,
+  countsReliable = true,
+): Record<string, FacetOption[]> {
+  const active = get(activeFilters);
+  const out: Record<string, FacetOption[]> = {};
+  for (const field of facetFields) {
+    const fromSearch = scoped?.[field];
+    const base = baseFacets[field] ?? [];
+    if (!fromSearch) {
+      out[field] = base.map(v => ({ value: v.value, count: v.count }));
+      continue;
+    }
+    const list: FacetOption[] = fromSearch.map(v => ({ value: v.value, count: countsReliable ? v.count : null }));
+    const seen = new Set(list.map(v => v.value));
+    const filtered = (active[field] ?? []).length > 0;
+    for (const v of base) {
+      if (!seen.has(v.value) && (filtered || !countsReliable)) { list.push({ value: v.value, count: null }); seen.add(v.value); }
+    }
+    for (const v of active[field] ?? []) {
+      if (!seen.has(v)) { list.push({ value: v, count: 0 }); seen.add(v); }
+    }
+    out[field] = list;
+  }
+  return out;
+}
+
+/** Shopper-facing message for a failed search. */
+function errorMessage(err: unknown, isImage: boolean): string {
+  if (isImage) {
+    if (err instanceof ApiError) {
+      if (err.status === 429) return 'Too many photo searches — please wait a minute and try again.';
+      if (err.status === 400 && /image/i.test(err.message) && !/not enabled|not supported/i.test(err.message)) {
+        return "We couldn't read that photo. Try a JPEG or PNG picture.";
+      }
+    }
+    return 'Photo search is unavailable right now. Try searching with words instead.';
+  }
+  if (err instanceof ApiError && err.status === 429) return 'Too many searches — please wait a moment and try again.';
+  return 'Search is unavailable right now. Please try again.';
+}
+
+/**
+ * Run a search. `q` is the submitted query; `pg` the page to fetch.
+ * Pass `pinnedHits` when a suggestion with featured docs was picked.
+ */
+export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = {}) {
+  if (!indexId) return;
+  const trimmed = q.trim();
+  if (trimmed !== get(query)) pinned = [];
+  if (opts.pinnedHits) pinned = opts.pinnedHits;
+
+  const seq = ++requestSeq;
+  const image = get(imageQuery);
+  query.set(trimmed);
+  page.set(pg);
+  loading.set(true);
+  error.set(null);
+  pushQueryToUrl(trimmed);
+
+  try {
+    if (trimmed && !image) recordSearch(trimmed);
+    const filters = buildFilters();
+    const raw: SearchResponse = image
+      ? await searchIndexByImage(indexId, { image: image.dataUrl, q: trimmed, page: pg, perPage, filters })
+      : await searchIndexPublic(indexId, {
+          q: trimmed, mode: get(mode), filters, page: pg, perPage,
+          actionHistory: getHistory(), pinnedHits: pinned,
+        });
+    if (seq !== requestSeq) return;               // a newer search has started
+
+    const docs = raw.hits.map(h => h.document);
+    rawItems.set(docs);
+    total.set(raw.found);
+    totalPages.set(Math.ceil(raw.found / perPage));
+    // ISP computes hybrid facet_counts from the keyword leg only (e.g. 2 docs while
+    // the hybrid results hold 30), so for hybrid text searches show every value
+    // without counts rather than misleading ones.
+    const countsReliable = !!image || !trimmed || get(mode) !== 'hybrid';
+    facets.set(mergeFacets(raw.facet_counts, countsReliable));
+
+    if (trimmed && docs.length && !image) {
+      const offset = (pg - 1) * perPage;
+      recordImpressions(indexId, trimmed, docs.map((doc, i) => ({
+        doc_id: doc.id ?? String(offset + i),
+        rank:   offset + i,
+      })));
+    }
+  } catch (err) {
+    if (seq !== requestSeq) return;
+    error.set(errorMessage(err, !!image));
+    rawItems.set([]);
+    total.set(0);
+    totalPages.set(0);
+  } finally {
+    if (seq === requestSeq) loading.set(false);
+  }
+}
+
+/** Re-run the current query (after a filter/mode change), back on page 1. */
+function reload() { load(get(query), 1); }
+
+export function goToPage(pg: number) {
+  const last = get(totalPages);
+  if (pg < 1 || (last && pg > last) || pg === get(page)) return;
+  load(get(query), pg);
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+export function recordClick(docId: string, rank: number) {
+  _recordClick(indexId, get(query), docId, rank);
+}
+
+export async function loadFacets() {
+  if (!indexId) return;
+  try {
+    baseFacets = await fetchFacets(indexId);
+  } catch {
+    baseFacets = {};
+  }
+  // Only fill the sidebar if no search response has done it yet.
+  facets.update(f => (Object.keys(f).length ? f : mergeFacets(undefined)));
+}
+
+/** Load the index's affinity dimensions so view events use the keys ISP personalises on. */
+export async function loadAffinityDimensions() {
+  if (!indexId) return;
+  try {
+    setAffinityDimensions(await fetchAffinityDimensions(indexId));
+  } catch {
+    setAffinityDimensions(null);      // fall back to legacy keys
+  }
+}
+
+export async function loadImageSearchAvailability() {
+  imageSearchAvailable.set(indexId ? await isImageSearchAvailable(indexId) : false);
+}
+
+export function toggleFilter(field: string, value: string) {
+  activeFilters.update(f => {
+    const cur = f[field] ?? [];
+    const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value];
+    return { ...f, [field]: next };
+  });
+  reload();
+}
+
+export function togglePriceBand(key: string) {
+  priceBands.update(b => (b.includes(key) ? b.filter(k => k !== key) : [...b, key]));
+  reload();
+}
+
+export function clearFilters() {
+  activeFilters.set({});
+  priceBands.set([]);
+  reload();
+}
+
+export function setMode(m: SearchMode) {
+  mode.set(m);
+  if (get(query)) reload();
+}
+
+/** Sorting reorders the current page client-side — no new request needed. */
+export function setSort(s: SortKey) { sort.set(s); }
+
+export function setImage(img: { dataUrl: string; name: string } | null, q: string) {
+  imageQuery.set(img);
+  load(q, 1);
+}
+
+export function debouncedSuggest(q: string) {
+  if (sugTimer) clearTimeout(sugTimer);
+  if (!q || q.length < 2) { suggestions.set([]); showSugg.set(false); return; }
+  sugTimer = setTimeout(async () => {
+    let s: Suggestion[] = [];
+    try { s = await fetchSuggestions(indexId, q, sessionId); } catch { /* typeahead is best-effort */ }
+    suggestions.set(s);
+    showSugg.set(s.length > 0);
+    activeSuggIdx.set(-1);
+  }, 180);
+}
+
+export function cancelSuggest() {
+  if (sugTimer) clearTimeout(sugTimer);
+  closeSugg();
+}
+
+export function navigateSugg(dir: 1 | -1): Suggestion | null {
+  const list = get(suggestions);
+  if (!list.length) return null;
+  const cur = get(activeSuggIdx);
+  // Positions -1 (nothing highlighted, i.e. the typed text) … n-1, wrapping both ways.
+  const n = list.length + 1;
+  const next = ((cur + 1 + dir) % n + n) % n - 1;
+  activeSuggIdx.set(next);
+  return next === -1 ? null : list[next];
+}
+
+/** The suggestion whose text exactly matches what was typed, if any. */
+export function matchSuggestion(text: string): Suggestion | undefined {
+  const t = text.trim().toLowerCase();
+  return get(suggestions).find(s => s.text.toLowerCase() === t);
+}
+
+export function closeSugg() {
+  showSugg.set(false);
+  activeSuggIdx.set(-1);
+}

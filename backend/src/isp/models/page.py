@@ -1,0 +1,151 @@
+# Copyright 2026 Shekhar Maheshwari & Vipin Mishra
+# SPDX-License-Identifier: Apache-2.0
+
+"""
+Pydantic models for Site Builder pages.
+
+A page's whole look and behaviour lives in ``PageConfig``, persisted as JSON in
+the ``site_pages.config`` JSONB column. Pydantic drops unknown keys, so every
+setting the Site Builder UI saves must exist here — and new fields must have
+defaults so pages saved before them still load.
+"""
+from __future__ import annotations
+from typing import Any, Literal
+from pydantic import BaseModel, Field
+
+
+class CardConfig(BaseModel):
+    image_field:    str = "images"
+    title_field:    str = "title"
+    price_field:    str = "price"
+    subtitle_field: str = ""
+    badge_field:    str = ""
+    url_field:      str = ""
+    show_price:     bool = True
+    show_in_stock:  bool = True
+
+
+class GridConfig(BaseModel):
+    desktop:  int = 3
+    tablet:   int = 2
+    mobile:   int = 1
+    per_page: int = 12
+
+
+class ChatConfig(BaseModel):
+    enabled:     bool = False
+    title:       str  = "Assistant"
+    placeholder: str  = "Ask anything…"
+    starters:    list[str] = Field(default_factory=list)
+    # Typeahead in the chat input; picking a suggestion runs a direct search
+    # instead of an LLM /chat call.
+    suggestions: bool = True
+
+
+class FeaturesConfig(BaseModel):
+    """ISP search features shown on the published page (all opt-out)."""
+    search_mode:      Literal["hybrid", "semantic", "lexical"] = "hybrid"
+    show_mode_toggle: bool = False   # let shoppers switch hybrid/semantic/lexical
+    ai_overview:      bool = True    # streamed /search/overview above the grid
+    image_search:     bool = True    # camera button (only if the index has it enabled)
+    sort:             bool = True    # relevance / price / popularity dropdown
+    price_filter:     bool = True    # price-band facet on card.price_field
+    quick_view:       bool = True    # card click opens a quick-view modal
+
+
+HEX = r"^#[0-9a-fA-F]{3,8}$"
+# http(s) URL, or an uploaded raster/SVG logo stored inline as a data URL (~250 KB cap).
+IMAGE_SRC = r"^(https?://\S+|data:image/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+)?$"
+
+
+class ThemeConfig(BaseModel):
+    """Look of the published page. Defaults reproduce the built-in style."""
+    # brand
+    logo_image:     str = Field("", max_length=350_000, pattern=IMAGE_SRC)
+    logo_height:    int = Field(32, ge=16, le=72)
+    # header items, each shown/hidden on its own
+    show_logo:      bool = True        # logo image (when one is set)
+    show_logo_text: bool = True        # store name
+    # announcement bar above the nav ("" = hidden)
+    announcement:       str = Field("", max_length=200)
+    announcement_style: Literal["accent", "dark", "light", "custom"] = "accent"
+    announce_bg:        str = Field("#111827", pattern=HEX)
+    announce_fg:        str = Field("#ffffff", pattern=HEX)
+    # hero around the main search bar
+    hero_title:    str = Field("", max_length=120)
+    hero_subtitle: str = Field("", max_length=240)
+    hero_style:    Literal["gradient", "plain", "accent", "image", "custom"] = "gradient"
+    hero_bg:       str = Field("#eef2ff", pattern=HEX)
+    hero_fg:       str = Field("#111827", pattern=HEX)
+    hero_image:    str = Field("", max_length=2_000, pattern=IMAGE_SRC)
+    # details
+    button_shape: Literal["pill", "rounded", "square"] = "pill"
+    price_color:  Literal["text", "accent", "custom"] = "text"
+    price_hex:    str = Field("#111827", pattern=HEX)
+    badge_style:  Literal["light", "accent", "dark", "custom"] = "light"
+    badge_bg:     str = Field("#ffffff", pattern=HEX)
+    badge_fg:     str = Field("#111827", pattern=HEX)
+    footer_style: Literal["light", "dark", "accent", "custom"] = "light"
+    footer_bg:    str = Field("#111827", pattern=HEX)
+    footer_fg:    str = Field("#e5e7eb", pattern=HEX)
+    # page
+    page_width:   Literal["narrow", "standard", "wide", "full"] = "wide"
+    side_padding: Literal["none", "small", "normal"] = "normal"   # gutter left/right of the content
+    background:   str = Field("#f7f7f9", pattern=HEX)
+    surface:      str = Field("#ffffff", pattern=HEX)   # cards, sidebar, nav, search bar
+    text_color:   str = Field("#111827", pattern=HEX)
+    font:         Literal["inter", "system", "dm_sans", "poppins", "lora", "playfair"] = "inter"
+    density:      Literal["compact", "comfortable"] = "comfortable"
+    nav_search:   bool = True          # compact search box in the header
+    nav_style:    Literal["light", "accent", "custom"] = "light"
+    nav_bg:       str = Field("#111827", pattern=HEX)
+    nav_fg:       str = Field("#ffffff", pattern=HEX)
+    # card
+    card_style:   Literal["bordered", "shadow", "flat"] = "bordered"
+    card_radius:  int = Field(14, ge=0, le=24)
+    image_ratio:  Literal["square", "portrait", "landscape"] = "square"
+    image_fit:    Literal["cover", "contain"] = "cover"
+    title_lines:  int = Field(2, ge=1, le=3)
+    text_align:   Literal["left", "center"] = "left"
+    hover_effect: bool = True
+
+
+class Block(BaseModel):
+    id:      str
+    type:    str   # nav | search | grid | footer
+    visible: bool = True
+
+
+class PageConfig(BaseModel):
+    index_id:     str
+    page_title:   str = "Search"
+    slug:         str = ""
+    accent_color: str = "#6366f1"
+    logo_text:    str = ""
+    facets:       list[str] = Field(default_factory=list)
+    card:         CardConfig = Field(default_factory=CardConfig)
+    grid:         GridConfig = Field(default_factory=GridConfig)
+    chat:         ChatConfig = Field(default_factory=ChatConfig)
+    features:     FeaturesConfig = Field(default_factory=FeaturesConfig)
+    theme:        ThemeConfig = Field(default_factory=ThemeConfig)
+    blocks:      list[Block] = Field(default_factory=lambda: [
+        Block(id="nav",    type="nav"),
+        Block(id="search", type="search"),
+        Block(id="grid",   type="grid"),
+        Block(id="footer", type="footer"),
+    ])
+    footer_text: str = ""
+
+
+class CreatePageRequest(BaseModel):
+    config: PageConfig
+
+
+class PageRecord(BaseModel):
+    id:         str
+    index_id:   str
+    slug:       str
+    config:     PageConfig
+    url:        str = ""          # public URL of the published page
+    created_at: str = ""
+    updated_at: str = ""

@@ -291,6 +291,19 @@ async def init_db() -> None:
                 PRIMARY KEY (model, url_hash)
             );
         """)
+        # Site Builder pages (routers/pages.py). The whole page is one PageConfig JSON;
+        # ids are UUIDs so links to pages imported from the standalone builder keep working.
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS site_pages (
+                id          TEXT         PRIMARY KEY DEFAULT gen_random_uuid()::text,
+                index_id    VARCHAR(12)  NOT NULL REFERENCES indexes(id) ON DELETE CASCADE,
+                slug        TEXT         UNIQUE,
+                config      JSONB        NOT NULL,
+                created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+            );
+            CREATE INDEX IF NOT EXISTS site_pages_index_id ON site_pages (index_id);
+        """)
         # Seed intent labels for the four known ISP indexes (idempotent).
         for col_name, label in [
             ("isp_22ffabfef4d1", "device"),
