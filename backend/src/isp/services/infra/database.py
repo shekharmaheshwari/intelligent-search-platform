@@ -155,6 +155,26 @@ async def init_db() -> None:
                 last_message      TEXT         DEFAULT ''
             );
 
+            CREATE TABLE IF NOT EXISTS reindex_schedules (
+                index_id          VARCHAR(12)  PRIMARY KEY REFERENCES indexes(id) ON DELETE CASCADE,
+                enabled           BOOLEAN      NOT NULL DEFAULT FALSE,
+                frequency         VARCHAR(10)  NOT NULL DEFAULT 'daily',
+                every_hours       SMALLINT     NOT NULL DEFAULT 6,
+                run_hour_utc      SMALLINT     NOT NULL DEFAULT 2,
+                weekday           SMALLINT     NOT NULL DEFAULT 0,
+                mode              VARCHAR(10)  NOT NULL DEFAULT 'rebuild',
+                enabled_at        BIGINT,
+                updated_at        BIGINT,
+                last_run_at       BIGINT,
+                last_finished_at  BIGINT,
+                last_status       VARCHAR(20)  DEFAULT '',
+                last_message      TEXT         DEFAULT '',
+                failures          SMALLINT     NOT NULL DEFAULT 0,
+                version           INTEGER      NOT NULL DEFAULT 0
+            );
+            -- Bumped on every save; claim() rejects a run decided on an older copy.
+            ALTER TABLE reindex_schedules ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 0;
+
             CREATE TABLE IF NOT EXISTS api_keys (
                 id          VARCHAR(12)  PRIMARY KEY,
                 index_id    VARCHAR(12)  NOT NULL REFERENCES indexes(id) ON DELETE CASCADE,

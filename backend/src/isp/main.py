@@ -56,6 +56,7 @@ from fastapi.staticfiles import StaticFiles
 from isp.routers import indexes, search, content, catalog, extensions, settings as settings_router, analytics, training as training_router, chat as chat_router_module, overview as overview_router_module
 from isp.routers import auth as auth_router_module, api_keys as api_keys_router_module
 from isp.routers import agent_setup as agent_setup_router
+from isp.routers import reindex_schedule as reindex_schedule_router
 from isp.routers.admin import router as admin_router
 from isp.services.infra.database import init_db
 from isp.services.domain.settings_service import load_embed_model, load_chat_config
@@ -202,7 +203,10 @@ async def lifespan(app: FastAPI):
     telemetry.start()                 # anonymous, opt-out; never blocks startup
     from isp.services.domain.query_boost import scheduler as query_boost_scheduler
     query_boost_scheduler.start()     # per-index scheduled retrains; off via TRAINING_SCHEDULER_ENABLED=false
+    from isp.services.domain.reindex import scheduler as reindex_scheduler
+    reindex_scheduler.start()         # per-index scheduled reindexes; off via REINDEX_SCHEDULER_ENABLED=false
     yield
+    await reindex_scheduler.stop()    # waits for an interrupted run to record its outcome
     query_boost_scheduler.stop()
     telemetry.stop()
 
@@ -238,6 +242,7 @@ if settings.auth_enabled:
     app.add_middleware(AuthMiddleware)
 
 app.include_router(indexes.router, prefix="/v1")
+app.include_router(reindex_schedule_router.router, prefix="/v1")
 app.include_router(search.router, prefix="/v1")
 app.include_router(content.router, prefix="/v1")
 app.include_router(catalog.router, prefix="/v1")

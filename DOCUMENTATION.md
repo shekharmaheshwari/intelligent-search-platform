@@ -247,6 +247,7 @@ They can be set in `backend/.env` or passed as real environment variables.
 | `HOST` | `0.0.0.0` | No | Uvicorn bind host |
 | `PORT` | `8001` | No | Uvicorn bind port |
 | `TRAINING_SCHEDULER_ENABLED` | `true` | No | Run the per-index scheduled query-boost retrains on this instance (see [16.5](#165-scheduled-batch-learning)). Set `false` on instances that should never train on a schedule |
+| `REINDEX_SCHEDULER_ENABLED` | `true` | No | Run the per-index scheduled reindexes (Connector tab → Scheduled reindex) on this instance. Each run rebuilds or refreshes from the index's saved connector; a schedule pauses itself after 3 failed runs in a row |
 
 **Frontend build arg:**
 
