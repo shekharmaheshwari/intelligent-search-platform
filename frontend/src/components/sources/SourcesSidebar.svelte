@@ -6,7 +6,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { IndexMeta } from '../../lib/types';
-  import { connectorUrl, connectorType, shortUrl, filterIndexes } from './SourcesSidebar.helpers';
+  import { connectorUrl, connectorType, shortUrl, filterIndexes, siteBuilderUrl } from './SourcesSidebar.helpers';
   import FilterBar from '../common/FilterBar.svelte';
 
   export let indexes: IndexMeta[] = [];
@@ -18,6 +18,15 @@
   let searchQuery = '';
 
   $: filteredIndexes = filterIndexes(indexes, searchQuery);
+
+  /** Site Builder app (sitebuilder/), opened in a new tab. */
+  const SITE_BUILDER_URL: string = import.meta.env.PUBLIC_SITEBUILDER_URL || 'http://localhost:4321/builder';
+
+  function openSiteBuilder() {
+    let token: string | null = null;
+    try { token = localStorage.getItem('isp-auth-token'); } catch { /* storage blocked */ }
+    window.open(siteBuilderUrl(SITE_BUILDER_URL, selectedId, token), '_blank', 'noopener');
+  }
 </script>
 
 <aside class="sidebar">
@@ -108,6 +117,11 @@
     <button class="footer-link" on:click={() => dispatch('settings')}>
       <span class="footer-icon">⚒</span> Settings
     </button>
+    <button class="footer-link" on:click={openSiteBuilder}
+            title="Build a storefront search page on {selectedId ? 'this source' : 'a source'} — opens in a new tab">
+      <span class="footer-icon">▦</span> Site Builder <span class="footer-ext" aria-hidden="true">↗</span>
+      <span class="sr-only">(opens in a new tab)</span>
+    </button>
   </div>
 </aside>
 
@@ -147,6 +161,8 @@
   }
   .footer-link:hover { background: var(--bg-3); color: var(--text-3); }
   .footer-icon { font-size: 13px; }
+  .footer-ext  { margin-left: auto; font-size: 11px; opacity: 0.6; }
+  .sr-only     { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .filter-wrap {
     margin: 10px 10px 4px;

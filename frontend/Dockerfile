@@ -8,6 +8,9 @@ RUN npm ci
 COPY . .
 ARG PUBLIC_API_URL=http://localhost:8001/v1
 ENV PUBLIC_API_URL=$PUBLIC_API_URL
+# Site Builder (sitebuilder/) — opened from the sidebar in a new tab
+ARG PUBLIC_SITEBUILDER_URL=http://localhost:4321/builder
+ENV PUBLIC_SITEBUILDER_URL=$PUBLIC_SITEBUILDER_URL
 RUN npm run build
 
 FROM nginx:alpine

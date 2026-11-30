@@ -51,3 +51,19 @@ export function shortUrl(url: string): string {
     return url.slice(0, 36);
   }
 }
+
+/**
+ * URL that opens the Site Builder (``sitebuilder/``) in a new tab.
+ *
+ * - ``indexId`` pre-selects that index in the builder (``?index=``).
+ * - ``token`` hands over the ISP login in the URL *fragment* (``#isp_token=``):
+ *   the builder runs on its own origin, so it can't read ISP's localStorage,
+ *   and a fragment is never sent to any server. The builder stores it and
+ *   strips it from the address bar.
+ */
+export function siteBuilderUrl(base: string, indexId: string | null, token: string | null): string {
+  const url = new URL(base);
+  if (indexId) url.searchParams.set('index', indexId);
+  if (token) url.hash = new URLSearchParams({ isp_token: token }).toString();
+  return url.toString();
+}

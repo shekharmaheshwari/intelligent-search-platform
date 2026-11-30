@@ -1,0 +1,51 @@
+---
+// Copyright 2026 Shekhar Maheshwari & Vipin Mishra
+// SPDX-License-Identifier: Apache-2.0
+import SearchPage from '../../components/renderer/SearchPage.svelte';
+import { fontHref, safeImage, safeColor } from '../../lib/helpers/themeHelper';
+
+const { id } = Astro.params;
+// Server-side fetch: inside Docker ISP is reachable as http://isp-api:8001, not localhost.
+// ISP_API_INTERNAL_URL is read at runtime; otherwise fall back to the browser-facing URL.
+const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+
+let config = null;
+let error  = '';
+
+try {
+  // `/public` needs no ISP login — shoppers view published pages anonymously.
+  const res = await fetch(`${API}/v1/pages/${encodeURIComponent(id ?? '')}/public`);
+  if (res.status === 404) Astro.response.status = 404;
+  if (!res.ok) throw new Error(res.status === 404 ? 'Page not found' : 'This page is unavailable right now.');
+  const record = await res.json();
+  config = record.config;
+} catch (e: any) {
+  error = e?.message === 'Page not found' ? e.message : 'This page is unavailable right now.';
+}
+const fontUrl = config ? fontHref(config.theme?.font) : null;
+const favicon = config ? safeImage(config.theme?.logo_image) : '';
+const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{config?.page_title ?? 'Page not found'}</title>
+  {fontUrl && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+  {fontUrl && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
+  {fontUrl && <link rel="stylesheet" href={fontUrl} />}
+  {favicon && <link rel="icon" href={favicon} />}
+  {config && <meta name="theme-color" content={safeColor(config.accent_color, '#6366f1')} />}
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body style={bodyBg ? `background:${bodyBg}` : undefined}>
+  {error
+    ? <p style="padding:40px;color:#dc2626">{error}</p>
+    : <SearchPage config={config} client:load />
+  }
+</body>
+</html>

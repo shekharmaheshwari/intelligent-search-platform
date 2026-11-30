@@ -1,0 +1,17 @@
+{
+  "name": "isp-sitebuilder",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/node": "^8.3.4",
+    "@astrojs/svelte": "^5.7.0",
+    "astro": "^4.15.0",
+    "svelte": "^4.2.18",
+    "svelte-dnd-action": "^0.9.47"
+  }
+}

@@ -56,6 +56,7 @@ from fastapi.staticfiles import StaticFiles
 from isp.routers import indexes, search, content, catalog, extensions, settings as settings_router, analytics, training as training_router, chat as chat_router_module, overview as overview_router_module
 from isp.routers import auth as auth_router_module, api_keys as api_keys_router_module
 from isp.routers import agent_setup as agent_setup_router
+from isp.routers import pages as pages_router
 from isp.routers.admin import router as admin_router
 from isp.services.infra.database import init_db
 from isp.services.domain.settings_service import load_embed_model, load_chat_config
@@ -252,6 +253,7 @@ app.include_router(auth_router_module.router)
 app.include_router(api_keys_router_module.router, prefix="/v1")
 app.include_router(chat_router_module.router, prefix="/v1")
 app.include_router(overview_router_module.router, prefix="/v1")
+app.include_router(pages_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)
 
 
