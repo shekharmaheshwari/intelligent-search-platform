@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site Builder — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Site Builder</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+        <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#what">What it is</a></li>
+        <li><a href="#fit">How it fits in</a></li>
+        <li><a href="#run">Run</a></li>
+        <li><a href="#config">Configuration</a></li>
+        <li><a href="#api">API</a></li>
+        <li><a href="#import">Importing pages</a></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <a class="back-link" href="index.html">← Back to docs</a>
+      <h1>Site Builder</h1>
+      <p class="page-subtitle">Build and publish storefront search pages on any index — no code — with search, facets, AI overview, chat and photo search.</p>
+
+      <h2 id="what">What it is</h2>
+      <p>
+        The Site Builder builds a storefront search page on any ISP index — with no code — and publishes it at
+        <code>/p/&lt;id&gt;</code>. Open it from ISP: <strong>sidebar → Site Builder ↗</strong>; the index you're viewing is pre-selected.
+      </p>
+      <p>A published page includes:</p>
+      <ul>
+        <li>Hybrid / semantic / keyword search (with an optional mode toggle for shoppers), typeahead with keyboard navigation</li>
+        <li>Facets and price bands, sort, and pagination</li>
+        <li>The <a href="chatRag.html">AI overview</a> above the results and the chat assistant</li>
+        <li><a href="imageSearch.html">Photo search</a> — the camera button appears only when the index has image search ready</li>
+        <li>Quick view, browse personalisation from the shopper's action history, and search analytics</li>
+      </ul>
+      <p>
+        Page creators control the look: colour schemes and custom colours, logo, announcement bar, hero, card fields and style,
+        grid columns per device, page width, font and more. Every ISP feature on the page is on by default and can be turned off.
+      </p>
+
+      <h2 id="fit">How it fits into ISP</h2>
+      <table>
+        <thead><tr><th>Part</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>Builder UI + published pages (Astro SSR, Node)</td><td><code>sitebuilder/</code> — service <code>isp-sitebuilder</code>, port <strong>4321</strong></td></tr>
+          <tr><td>Page storage + API</td><td><code>/v1/pages</code>, table <code>site_pages</code> — <code>backend/src/isp/routers/pages.py</code>, <code>models/page.py</code></td></tr>
+          <tr><td>Sidebar link</td><td><code>frontend/src/components/sources/SourcesSidebar.svelte</code></td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>Editing</strong> pages needs the ISP login when <code>AUTH_ENABLED=true</code>.</li>
+        <li><strong>Published pages</strong> read <code>GET /v1/pages/{id}/public</code>, which needs no login, so shoppers don't sign in. Search, facets, chat and image search use the existing public index endpoints.</li>
+        <li><strong>Login hand-off:</strong> ISP keeps its JWT in localStorage, which is per-origin, so the sidebar link passes it as <code>#isp_token=…</code>. A URL fragment is never sent to a server. The builder stores it and removes it from the address bar; if it's missing or expired, the builder asks you to reopen it from ISP.</li>
+        <li>A page belongs to one index; deleting the index deletes its pages. An optional <code>slug</code> must be unique.</li>
+      </ul>
+
+      <h2 id="run">Run</h2>
+      <p>With Docker, alongside the rest of ISP:</p>
+      <pre>docker compose up -d sitebuilder        # http://localhost:4321/builder</pre>
+      <p>For local development:</p>
+      <pre>cd sitebuilder
+cp .env.example .env
+npm install
+npm run dev                             # http://localhost:4321/builder</pre>
+      <table>
+        <thead><tr><th>Path</th><th>What</th></tr></thead>
+        <tbody>
+          <tr><td><code>/builder</code></td><td>Edit a page: blocks (nav, search, product grid, footer) on a canvas with a properties panel.</td></tr>
+          <tr><td><code>/console</code></td><td>List and manage pages.</td></tr>
+          <tr><td><code>/p/&lt;id&gt;</code></td><td>The published page, rendered server-side.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="config">Configuration</h2>
+      <table>
+        <thead><tr><th>Variable</th><th>Used by</th><th>Default</th></tr></thead>
+        <tbody>
+          <tr><td><code>PUBLIC_ISP_API_URL</code></td><td>Site Builder in the browser (build time)</td><td><code>http://localhost:8001</code></td></tr>
+          <tr><td><code>PUBLIC_ISP_UI_URL</code></td><td>"Open ISP" link (build time)</td><td><code>http://localhost:3001</code></td></tr>
+          <tr><td><code>ISP_API_INTERNAL_URL</code></td><td>Server-side render of <code>/p/&lt;id&gt;</code> (runtime). In Docker: <code>http://isp-api:8001</code></td><td>falls back to <code>PUBLIC_ISP_API_URL</code></td></tr>
+          <tr><td><code>SITEBUILDER_URL</code></td><td><strong>isp-api</strong> — builds each page's public URL</td><td><code>http://localhost:4321</code></td></tr>
+          <tr><td><code>PUBLIC_SITEBUILDER_URL</code></td><td><strong>isp-ui</strong> — sidebar link (build arg)</td><td><code>http://localhost:4321/builder</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="api">API</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td><code>/v1/pages?index_id=</code></td><td>List pages, newest first; optionally only those on one index.</td></tr>
+          <tr><td>POST</td><td><code>/v1/pages</code></td><td>Create a page. Body: the page config (index, slug, theme, card, grid, chat, features…). 404 if the index doesn't exist, 409 if the slug is taken.</td></tr>
+          <tr><td>GET</td><td><code>/v1/pages/{id}</code></td><td>Get a page (admin).</td></tr>
+          <tr><td>GET</td><td><code>/v1/pages/{id}/public</code></td><td>Get a published page's config. <strong>No auth.</strong></td></tr>
+          <tr><td>PUT</td><td><code>/v1/pages/{id}</code></td><td>Replace a page's config.</td></tr>
+          <tr><td>DELETE</td><td><code>/v1/pages/{id}</code></td><td>Delete a page. 204.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="import">Importing older pages</h2>
+      <p>Pages made with the earlier standalone <code>isp-page-builder</code> can be copied into ISP. Their ids are kept, so existing <code>/p/&lt;id&gt;</code> links keep working, and the script is safe to re-run:</p>
+      <pre>SOURCE_DATABASE_URL=postgresql://isp:isp@localhost:5433/isp_page_builder \
+DATABASE_URL=postgresql://isp:isp-dev-password@localhost:5432/isp \
+python sitebuilder/scripts/import_pages.py --dry-run   # drop --dry-run to import</pre>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>

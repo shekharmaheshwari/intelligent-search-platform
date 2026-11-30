@@ -145,7 +145,7 @@
       <a class="card" href="connectors.html">
         <div class="card-icon">⇄</div>
         <div class="card-title">Connectors</div>
-        <div class="card-desc">REST, Sitemap, and Google Sheets connectors — configuration fields, field mapping, and auth setup.</div>
+        <div class="card-desc">REST, Sitemap, and Google Sheets connectors — configuration fields, field mapping, and auth setup. Plus scheduled reindexes and adding documents by hand.</div>
         <div class="card-arrow">Read &rarr;</div>
       </a>
 
@@ -159,7 +159,7 @@
       <a class="card" href="api.html">
         <div class="card-icon">⌘</div>
         <div class="card-title">API Reference</div>
-        <div class="card-desc">All key REST endpoints — indexes, ingest, search, extensions, settings, and the public PLP catalog API.</div>
+        <div class="card-desc">All key REST endpoints — indexes, ingest and schedules, search and image search, documents, extensions, settings, Site Builder pages, and the public PLP catalog API.</div>
         <div class="card-arrow">Read &rarr;</div>
       </a>
 
@@ -194,7 +194,7 @@
       <a class="card" href="chatRag.html">
         <div class="card-icon">💬</div>
         <div class="card-title">Chat RAG</div>
-        <div class="card-desc">Conversational search — three-pass retrieval (BM25 + struct + semantic), follow-up detection, Smart Follow-up LLM rewrite, chatContent extensions, SSE streaming, the Chat API reference, and AI Overview in search.</div>
+        <div class="card-desc">Conversational search — three-pass retrieval (BM25 + struct + semantic), follow-up detection, Smart Follow-up LLM rewrite, chatContent extensions, SSE streaming, the Chat API reference, AI Overview in search, and chunk-aware retrieval with the optional chat query boost.</div>
         <div class="card-arrow">Read &rarr;</div>
       </a>
 
@@ -223,6 +223,27 @@
         <div class="card-icon">⇡</div>
         <div class="card-title">Learned Query Boost</div>
         <div class="card-desc">Case B: learns from clicks which products shoppers pick for each kind of query and gives them a small, bounded lift for similar queries. Per-index daily batch learning on the Learning tab, with safe coordination between scheduled runs, manual runs and deletes.</div>
+        <div class="card-arrow">Read &rarr;</div>
+      </a>
+
+      <a class="card" href="chunking.html">
+        <div class="card-icon">▤</div>
+        <div class="card-title">Document Chunking</div>
+        <div class="card-desc">Split long pages into overlapping passages with their own vectors, so all of the text is searchable and chat gets the right passage — while search still shows one row per document.</div>
+        <div class="card-arrow">Read &rarr;</div>
+      </a>
+
+      <a class="card" href="imageSearch.html">
+        <div class="card-icon">◉</div>
+        <div class="card-title">Image Search</div>
+        <div class="card-desc">Search by photo. Product images are embedded with a multimodal model, cached, and kept in step with the index; public endpoints let storefronts add a camera button.</div>
+        <div class="card-arrow">Read &rarr;</div>
+      </a>
+
+      <a class="card" href="siteBuilder.html">
+        <div class="card-icon">▦</div>
+        <div class="card-title">Site Builder</div>
+        <div class="card-desc">Build and publish storefront search pages on any index with no code — search, facets, AI overview, chat and photo search, with your own branding.</div>
         <div class="card-arrow">Read &rarr;</div>
       </a>
     </div>

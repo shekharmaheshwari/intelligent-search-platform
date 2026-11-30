@@ -110,6 +110,8 @@ cp backend/.env.example backend/.env
         <code>isp-net</code> network, and waits for the API to become healthy.
         After it completes, the UI is available at <a href="http://localhost:3001" style="color:#7c6cf4">http://localhost:3001</a>
         and the API at <a href="http://localhost:8001" style="color:#7c6cf4">http://localhost:8001</a>.
+        The <a href="siteBuilder.html" style="color:#7c6cf4">Site Builder</a> is a separate service:
+        <code>docker compose up -d sitebuilder</code> serves it at <a href="http://localhost:4321/builder" style="color:#7c6cf4">http://localhost:4321/builder</a>.
       </p>
 
       <div class="notice">
@@ -159,6 +161,26 @@ cp backend/.env.example backend/.env
             <td>No</td>
             <td>Active embedding model. Defaults to <code>voyage-3</code>. Can also be set via <code>PUT /v1/settings</code> at runtime.</td>
           </tr>
+          <tr>
+            <td><code>TRAINING_SCHEDULER_ENABLED</code></td>
+            <td>No</td>
+            <td>Run the per-index scheduled query-boost retrains on this instance. Default <code>true</code>; set <code>false</code> on instances that should never train on a schedule.</td>
+          </tr>
+          <tr>
+            <td><code>REINDEX_SCHEDULER_ENABLED</code></td>
+            <td>No</td>
+            <td>Run the per-index <a href="connectors.html" style="color:#7c6cf4">scheduled reindexes</a> on this instance. Default <code>true</code>.</td>
+          </tr>
+          <tr>
+            <td><code>CHAT_QUERY_BOOST_ENABLED</code></td>
+            <td>No</td>
+            <td>Apply the learned query boost to chat retrieval as well as search. Default <code>false</code> (opt-in).</td>
+          </tr>
+          <tr>
+            <td><code>SITEBUILDER_URL</code></td>
+            <td>No</td>
+            <td>Base URL of the Site Builder, used to build each page's public link (<code>{url}/p/{id}</code>). Default <code>http://localhost:4321</code>.</td>
+          </tr>
         </tbody>
       </table>
 
@@ -166,6 +188,7 @@ cp backend/.env.example backend/.env
       <pre>VOYAGE_API_KEY=pa-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"my-project",...}
 SECRET_PROVIDER=env</pre>
+      <p>The Voyage key also enables <a href="imageSearch.html" style="color:#7c6cf4">image search</a> (<code>voyage-multimodal-3</code>); choose the image model in Settings → Image Search. The Site Builder has its own build-time variables — see <a href="siteBuilder.html#config" style="color:#7c6cf4">Site Builder → Configuration</a>.</p>
 
       <!-- ── SECRET_PROVIDER ───────────────────────────────────────────── -->
       <h2>SECRET_PROVIDER options</h2>

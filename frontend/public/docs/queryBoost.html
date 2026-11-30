@@ -264,6 +264,7 @@ query_boost_schedules   (index_id) PK  enabled, days, run_hour_utc, enabled_at, 
       <li><strong><code>/v1/content</code> search</strong> doesn't use post-RRF hooks, so it gets no learned boost.</li>
       <li><strong>Not learning-to-rank:</strong> a feature-based LTR model (GBDT or LambdaMART) is a later step that needs more traffic.</li>
     </ul>
+    <p><strong>Chat:</strong> the boost can also lift chat retrieval, after the chat's RRF merge. It's off by default — set <code>CHAT_QUERY_BOOST_ENABLED=true</code> on <code>isp-api</code>. See <a href="chatRag.html#s22">Chat RAG §22</a>.</p>
     <p>Full engineering notes: <code>docs/queryBoostImplementation.md</code>. Design context: <code>docs/trainedRescorerDesign.md</code>.</p>
 
   </div><!-- .content -->

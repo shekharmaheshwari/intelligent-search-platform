@@ -671,6 +671,8 @@
           <tr><td><code>analytics.py</code></td><td><code>/v1/analytics</code></td><td>POST <code>/impression</code> — log a search result view; POST <code>/click</code> — log a click; GET <code>/report/{index_id}</code> — CTR report</td></tr>
           <tr><td><code>settings.py</code></td><td><code>/v1/settings</code></td><td>GET/POST <code>/embed-model</code>; GET/POST <code>/openai</code>; GET/POST <code>/custom</code></td></tr>
           <tr><td><code>api_keys.py</code></td><td><code>/v1/indexes/{id}/api-keys</code></td><td>GET list; POST create (returns plaintext key once); DELETE <code>/{key_id}</code> revoke</td></tr>
+          <tr><td><code>reindex_schedule.py</code></td><td><code>/v1/indexes/{id}</code></td><td>GET/PUT <code>/reindex-schedule</code> — per-index scheduled reindex; the loop itself is <code>services/domain/reindex/scheduler.py</code></td></tr>
+          <tr><td><code>pages.py</code></td><td><code>/v1/pages</code></td><td>Site Builder page CRUD; GET <code>/{id}/public</code> (no auth) for published pages</td></tr>
         </tbody>
       </table>
 
@@ -750,7 +752,7 @@
       <table>
         <thead><tr><th>Table</th><th>Primary key</th><th>Purpose</th></tr></thead>
         <tbody>
-          <tr><td><code>indexes</code></td><td><code>id VARCHAR(12)</code></td><td>One row per ISP source — name, connectors (JSONB), collection_name, is_external, embed_model, version_boost, intent_label, slug</td></tr>
+          <tr><td><code>indexes</code></td><td><code>id VARCHAR(12)</code></td><td>One row per ISP source — name, connectors (JSONB), collection_name, is_external, embed_model, version_boost, intent_label, slug, <code>chunking</code> (JSONB), <code>image_search</code> (JSONB)</td></tr>
           <tr><td><code>ingest_status</code></td><td><code>index_id</code></td><td>Live rebuild progress: state (idle/running/ready/error), total, indexed, error message</td></tr>
           <tr><td><code>extensions</code></td><td><code>id VARCHAR(12)</code></td><td>JS extension code and metadata (name, description, created_at, updated_at)</td></tr>
           <tr><td><code>index_extensions</code></td><td><code>(index_id, extension_id)</code></td><td>Assignment join table with run_order and enabled flag</td></tr>
@@ -758,6 +760,10 @@
           <tr><td><code>search_events</code></td><td><code>id BIGSERIAL</code></td><td>Every search impression and click (index_id, session_id, query, doc_id, rank, clicked, source, created_at)</td></tr>
           <tr><td><code>api_keys</code></td><td><code>id VARCHAR(12)</code></td><td>Per-index API key hashes (SHA-256, never plaintext), label, index_id FK</td></tr>
           <tr><td><code>deleted_splits</code></td><td><code>split_key TEXT</code></td><td>Tombstones for ingest split keys — prevents re-indexing deleted document ranges</td></tr>
+          <tr><td><code>manual_documents</code></td><td><code>(index_id, doc_id)</code></td><td>Hand-entered documents as entered (JSONB payload); re-upserted after every rebuild. No vectors stored.</td></tr>
+          <tr><td><code>image_embeddings</code></td><td><code>(model, url_hash)</code></td><td>Cache of product-image vectors by image model and SHA-256 of the image URL, so rebuilds don't re-embed images</td></tr>
+          <tr><td><code>reindex_schedules</code></td><td><code>index_id</code></td><td>Scheduled reindex per index: cadence (UTC), mode, enabled_at, last run and status, failure streak, <code>version</code> (bumped on every save)</td></tr>
+          <tr><td><code>site_pages</code></td><td><code>id TEXT</code></td><td>Site Builder pages: index_id FK, unique slug, whole page config as JSONB</td></tr>
         </tbody>
       </table>
 
@@ -785,14 +791,21 @@
   ├─ _generic_catalog_mapper / _ensure_isp_schema
   │   └─ all extension fields pass through via .* wildcard; no domain fields hardcoded
   │
+  ├─ chunking.chunk_docs(docs, cfg)    when chunking is on: long docs → {id}.chunk{n} records
+  │
   ├─ embedding_service.embed_texts(titles)
   │   └─ Provider API (Voyage / OpenAI / RexBERT / custom) → list[list[float]]
   │
   ├─ ts.upsert_documents(index_id, docs)   OR   ts.upsert_to_collection("catalog", docs)
   │
   ├─ re-apply field_config (facet/searchable settings persist across rebuilds)
+  ├─ rebuild only: re-upsert manual_documents (chunked + embedded again)
+  ├─ image_index_service.index_images_until_settled()   when image search is on
   ├─ ingest_status → ready (or error)
-  └─ job_lock.release()</div>
+  └─ job_lock.release()
+
+Scheduled reindex: services/domain/reindex/scheduler.py claims a due slot
+and calls the same _run_rebuild / _run_ingest with the saved connector.</div>
 
       <h2 id="flow-search">Search flow</h2>
       <div class="flow-box">POST /v1/indexes/{id}/search  { q, mode, page, per_page }

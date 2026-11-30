@@ -155,6 +155,19 @@
         All I/O goes through a domain service. Infrastructure services are never called from routers.
       </div>
 
+      <h3>Background work</h3>
+      <p>Long-running work runs inside <code>isp-api</code>, off the request path. Jobs that write to the same index share the per-index Redis job lock (<code>job_lock.py</code>), so they never overlap.</p>
+      <table>
+        <thead><tr><th>Job</th><th>Started by</th><th>Location</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Ingest / rebuild</strong></td><td>API request (FastAPI background task) or a scheduled reindex</td><td><code>routers/indexes.py</code> (<code>_run_ingest</code>, <code>_run_rebuild</code>)</td></tr>
+          <tr><td><strong>Reindex scheduler</strong></td><td>App startup; a loop that checks every 60 s and runs due indexes one at a time. Claims are a conditional Postgres <code>UPDATE</code>, so only one instance runs each slot.</td><td><code>services/domain/reindex/</code></td></tr>
+          <tr><td><strong>Query-boost scheduler</strong></td><td>App startup; per-index scheduled retrains</td><td><code>services/domain/query_boost/</code></td></tr>
+          <tr><td><strong>Image indexing</strong></td><td>End of every ingest/rebuild, manual-document save, or on demand</td><td><code>services/domain/image_index_service.py</code>, <code>services/infra/image_embedding.py</code></td></tr>
+        </tbody>
+      </table>
+      <p>Chunking (<code>services/domain/chunking.py</code>) is a pure step inside the ingest pipeline — after extensions, before embedding — not a separate job.</p>
+
       <!-- ── Frontend ─────────────────────────────────────────────────── -->
       <h2>Frontend — 7-Layer Architecture</h2>
       <p>
@@ -239,6 +252,22 @@
           <tr><td>Two components independently calling the same service endpoint</td><td>Creates duplicated network calls and divergent state; use a shared store</td></tr>
           <tr><td>Mutating nested store state in place</td><td>Subscribers will not re-render without a new object reference</td></tr>
           <tr><td>Mapper imported and called inside a component</td><td>Mapping is orchestration — belongs in the service layer</td></tr>
+        </tbody>
+      </table>
+
+      <!-- ── Site Builder ─────────────────────────────────────────────── -->
+      <h2>Site Builder — a separate app</h2>
+      <p>
+        The <a href="siteBuilder.html" style="color:#7c6cf4">Site Builder</a> lives in <code>sitebuilder/</code> and runs as its own service
+        (<code>isp-sitebuilder</code>, port 4321): Astro with server-side rendering on Node, and Svelte components. It follows the same
+        one-way layering (<code>repository → controller → store → component</code>, with helpers) and talks to ISP only over HTTP:
+      </p>
+      <table>
+        <thead><tr><th>Call</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>/v1/pages…</code></td><td>Create and edit pages (ISP login). Stored in the <code>site_pages</code> table as one JSON config per page.</td></tr>
+          <tr><td><code>GET /v1/pages/{id}/public</code></td><td>The published page's config, read server-side when <code>/p/&lt;id&gt;</code> is rendered. No login.</td></tr>
+          <tr><td>Public index endpoints</td><td>Search, facets, suggestions, AI overview, chat and image search — the same endpoints the PLP uses.</td></tr>
         </tbody>
       </table>
     </div>

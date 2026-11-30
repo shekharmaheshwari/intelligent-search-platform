@@ -92,6 +92,12 @@
         and Google Sheets — and make them full-text and semantically searchable through a single UI. It also writes
         back to the shared <code>catalog</code> Typesense collection consumed by the PLP (Product Listing Page).
       </p>
+      <p>
+        On top of keyword and semantic search it adds <a href="chatRag.html" style="color:#7c6cf4">chat and AI overviews</a>,
+        <a href="imageSearch.html" style="color:#7c6cf4">search by photo</a>, <a href="chunking.html" style="color:#7c6cf4">chunking</a> for long documents,
+        <a href="connectors.html" style="color:#7c6cf4">scheduled reindexes and hand-entered documents</a>, ranking controls learned from clicks,
+        and a <a href="siteBuilder.html" style="color:#7c6cf4">Site Builder</a> for publishing storefront search pages without code.
+      </p>
 
       <h2>Technology Stack</h2>
       <table>
@@ -114,6 +120,7 @@
         <tbody>
           <tr><td><code>isp-ui</code></td><td>3001</td><td>Frontend (nginx serving Astro build)</td></tr>
           <tr><td><code>isp-api</code></td><td>8001</td><td>FastAPI backend</td></tr>
+          <tr><td><code>isp-sitebuilder</code></td><td>4321</td><td>Site Builder UI and published pages (<code>/builder</code>, <code>/p/&lt;id&gt;</code>)</td></tr>
           <tr><td><code>isp-db</code></td><td>5432</td><td>PostgreSQL metadata store</td></tr>
           <tr><td><code>isp-redis</code></td><td>6379</td><td>Embedding cache (Redis)</td></tr>
           <tr><td><code>Typesense</code></td><td>8108</td><td>Search engine</td></tr>
@@ -126,6 +133,7 @@
       <pre>isp-net
 ├── isp-ui        (3001)
 ├── isp-api       (8001)
+├── isp-sitebuilder (4321)
 ├── isp-db        (5432)
 ├── isp-redis     (6379)
 ├── typesense     (8108)
@@ -173,6 +181,32 @@
       <p>
         Open <strong>Extensions</strong> in the sidebar footer to manage the global JS transform library. Open <strong>Extensions</strong> within a source view to assign, reorder, enable/disable, or remove transforms for that specific index.
         Each extension must export <code>function transform(doc) { ...; return doc; }</code>.
+      </p>
+
+      <h3>6. Add a Document by Hand</h3>
+      <p>
+        In a source's <strong>Documents</strong> tab click <strong>+ Add document</strong>. The form shows the index's own fields.
+        The entry is saved to Postgres, embedded and indexed straight away, and restored on every rebuild. Filter the list by
+        <em>All / Manual / Connector</em>. See <a href="connectors.html" style="color:#7c6cf4">Connectors → Manual Documents</a>.
+      </p>
+
+      <h3>7. Schedule a Reindex</h3>
+      <p>
+        In the <strong>Connector</strong> tab, the <strong>Scheduled reindex</strong> card re-runs the saved connector every N hours,
+        daily or weekly (UTC), as a full rebuild or an add-and-update refresh. The card shows the next run and the last result.
+      </p>
+
+      <h3>8. Turn On Image Search</h3>
+      <p>
+        Choose the image model in <strong>Settings → Image Search</strong>, then switch image search on in the source's
+        <strong>Overview</strong> tab and pick the field holding the product image URL. When indexing finishes, the Search tab
+        and storefronts can search by photo. See <a href="imageSearch.html" style="color:#7c6cf4">Image Search</a>.
+      </p>
+
+      <h3>9. Publish a Search Page</h3>
+      <p>
+        Click <strong>Site Builder ↗</strong> in the sidebar. The builder opens on the current index; style the page, choose which
+        features to show, and publish it at <code>/p/&lt;id&gt;</code>. See <a href="siteBuilder.html" style="color:#7c6cf4">Site Builder</a>.
       </p>
     </div>
   </div>

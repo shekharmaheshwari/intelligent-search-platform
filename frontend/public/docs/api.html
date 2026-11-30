@@ -154,6 +154,26 @@
             <td class="path-cell">/v1/indexes/{id}/status</td>
             <td>Poll ingest/rebuild job state. Returns <code>{ state, total, indexed, error }</code>. States: <code>idle | queued | running | done | error</code>.</td>
           </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/reindex-schedule</td>
+            <td>Scheduled reindex for the index's saved connector: <code>{ enabled, frequency, every_hours, run_hour_utc, weekday, mode, last_status, last_message, failures, next_run_at, max_failures }</code>. See <a href="connectors.html" style="color:#7c6cf4">Connectors → Scheduled Reindex</a>.</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/indexes/{id}/reindex-schedule</td>
+            <td>Save the schedule. Body: <code>{ enabled, frequency: hourly|daily|weekly, every_hours, run_hour_utc, weekday, mode: rebuild|refresh }</code>. Times are UTC; turning it on starts from the next slot. Turns itself off after 3 failed runs in a row.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/chunking</td>
+            <td>Document chunking settings plus <code>applied</code> (config the collection was built with) and <code>rebuild_required</code>. See <a href="chunking.html" style="color:#7c6cf4">Document Chunking</a>.</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/indexes/{id}/chunking</td>
+            <td>Save chunking settings: <code>{ enabled, chunk_tokens, overlap_tokens, min_chunk_tokens, max_content_chars }</code>. Takes effect on the next rebuild. 400 for external indexes.</td>
+          </tr>
         </tbody>
       </table>
 
@@ -223,6 +243,21 @@
             <td class="path-cell">/v1/indexes/{id}/facets</td>
             <td>Facet counts for a single ISP-managed index, read directly from Typesense. Returns all fields with <code>facet: true</code> in the schema — no field names hardcoded. Enable faceting for any field via the Fields tab in the ISP console. Public — no auth required.</td>
           </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/search/image</td>
+            <td>Search by photo. Body: <code>{ image, q?, page, per_page, filters? }</code> — <code>image</code> is a data URL or base64 (≤5 MB); optional text refines it. Returns the 120 closest products, each hit with <code>vector_distance</code> (0 = identical). See <a href="imageSearch.html" style="color:#7c6cf4">Image Search</a>.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/search/image/public</td>
+            <td>Same, without auth (storefronts). Rate limited to 30 searches per minute per client IP; 429 beyond that.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/search/image/public</td>
+            <td><code>{ enabled }</code> — whether photo search is ready on this index (on, and images indexed with the current image model). No auth.</td>
+          </tr>
         </tbody>
       </table>
 
@@ -233,7 +268,7 @@
           <tr>
             <td><span class="method get">GET</span></td>
             <td class="path-cell">/v1/indexes/{id}/documents</td>
-            <td>Paginated document listing. Includes <code>vec</code>. Supports <code>page</code> and <code>per_page</code> query params.</td>
+            <td>Paginated document listing, one row per document (chunks are grouped). Includes <code>vec</code>. Supports <code>page</code>, <code>per_page</code> and <code>origin=all|manual|connector</code>.</td>
           </tr>
           <tr>
             <td><span class="method get">GET</span></td>
@@ -244,6 +279,31 @@
             <td><span class="method patch">PATCH</span></td>
             <td class="path-cell">/v1/indexes/{id}/documents/{doc_id}</td>
             <td>Partial document update. Allowed fields: <code>popularity</code>, <code>is_featured</code>, <code>boost_queries</code>. No re-embedding required.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/documents/form-schema</td>
+            <td>Fields for the manual-document form: core (<code>title</code>, <code>content</code>, <code>url</code>), the index's other fields with their types, and editorial fields. System fields are left out.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/documents</td>
+            <td>Add a manual document. Body: field values. Stored in Postgres and restored on every rebuild; id starts with <code>manual-</code>. 201.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/documents/manual/{doc_id}</td>
+            <td>A manual document as it was entered (for editing).</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/indexes/{id}/documents/{doc_id}</td>
+            <td>Replace a manual document and re-embed it. If indexing fails, the previous version is restored.</td>
+          </tr>
+          <tr>
+            <td><span class="method del">DELETE</span></td>
+            <td class="path-cell">/v1/indexes/{id}/documents/{doc_id}</td>
+            <td>Delete a manual document (and its chunks). Connector documents can't be deleted here. 204.</td>
           </tr>
         </tbody>
       </table>
@@ -313,6 +373,75 @@
             <td><span class="method put">PUT</span></td>
             <td class="path-cell">/v1/settings/rexbert-config</td>
             <td>Set the shared RexBERT endpoint URL and optional API key for all RexBERT model variants.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/settings/image-embed</td>
+            <td>The image embedding model for image search and the available models (with whether each is configured).</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/settings/image-embed</td>
+            <td>Set the image model: <code>{ model_id }</code>; <code>""</code> turns image search off on every index. 400 for an unknown model or a missing API key.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Image Search</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/image-search</td>
+            <td>Per-index image search: <code>enabled</code>, <code>field</code>, global <code>model</code>, <code>last_run</code>, <code>stale</code>, <code>queued</code>, and suggested image-URL fields with their coverage.</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/indexes/{id}/image-search</td>
+            <td><code>{ enabled, field }</code>. Enabling requires a field and a configured image model, and starts image indexing in the background. A change made during a run queues another pass.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/image-search/reindex</td>
+            <td>Index product images again now (cached images are reused). 202.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Site Builder Pages</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pages?index_id=</td>
+            <td>List Site Builder pages, newest first; optionally only those on one index.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/pages</td>
+            <td>Create a page from its config (index, slug, theme, card, grid, chat, features). 404 if the index doesn't exist, 409 if the slug is taken. 201.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pages/{id}</td>
+            <td>Get a page (admin).</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pages/{id}/public</td>
+            <td>A published page's config. <strong>No auth</strong> — used by the page at <code>/p/{id}</code>. See <a href="siteBuilder.html" style="color:#7c6cf4">Site Builder</a>.</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/pages/{id}</td>
+            <td>Replace a page's config.</td>
+          </tr>
+          <tr>
+            <td><span class="method del">DELETE</span></td>
+            <td class="path-cell">/v1/pages/{id}</td>
+            <td>Delete a page. 204.</td>
           </tr>
         </tbody>
       </table>

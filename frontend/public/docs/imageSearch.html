@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Search — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Image Search</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+        <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#what">What it does</a></li>
+        <li><a href="#setup">Setup</a></li>
+        <li><a href="#indexing">How images are indexed</a></li>
+        <li><a href="#searching">Searching</a></li>
+        <li><a href="#api">API</a></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <a class="back-link" href="index.html">← Back to docs</a>
+      <h1>Image Search</h1>
+      <p class="page-subtitle">Search by photo: product images embedded with a multimodal model, a per-index switch, and public endpoints for storefronts.</p>
+
+      <h2 id="what">What it does</h2>
+      <p>
+        Shoppers search with a photo instead of words: they snap or upload a picture and get products that look like it.
+        Typed text can refine the photo ("in black"). Product images are embedded into a separate <code>img_vec</code> field
+        with an <strong>image model</strong>, independent of the text embedding model and <code>vec</code> — text search is not affected.
+      </p>
+      <table>
+        <thead><tr><th>Piece</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>Image model (global)</td><td>Settings → <strong>Image Search</strong></td></tr>
+          <tr><td>Per-index switch + image URL field</td><td>Index → <strong>Overview</strong> tab → <em>Image search</em> card</td></tr>
+          <tr><td>Try it (admin)</td><td>Index → <strong>Search</strong> tab → camera button, or paste / drop an image</td></tr>
+          <tr><td>Storefronts</td><td>PLP and <a href="siteBuilder.html">Site Builder</a> pages, via the public endpoints below</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="setup">Setup</h2>
+      <ol>
+        <li><strong>Choose the image model.</strong> Settings → Image Search. Today: <code>voyage-multimodal-3</code> (1024 dimensions), using the Voyage API key. <em>Off</em> turns image search off on every index.</li>
+        <li><strong>Turn it on for an index.</strong> In the index's Overview tab, pick the field that holds the product image URL — ISP suggests fields from the indexed documents with their coverage — and switch it on. Indexing starts in the background; the card shows progress.</li>
+        <li><strong>Search.</strong> Once the run finishes, the Search tab and storefronts can search by photo.</li>
+      </ol>
+      <p>The image field can be a string, a list of URLs, or objects with <code>url</code> / <code>src</code> / <code>href</code>; the first URL is used. If the field isn't a top-level field it is read from <code>metadata</code>.</p>
+      <div class="notice"><strong>External indexes</strong> are not supported yet — image search works on ISP-managed indexes.</div>
+
+      <h2 id="indexing">How images are indexed</h2>
+      <ul>
+        <li>Runs <strong>after every rebuild and ingest</strong> (including sitemap ingest and <a href="connectors.html">scheduled reindexes</a>), when a manual document is saved, and on demand with <em>Re-index images</em>.</li>
+        <li>Each image is downloaded, downsized to 512 px and embedded. Vectors are cached in Postgres (<code>image_embeddings</code>, keyed by model + URL), so a rebuild only embeds images it hasn't seen.</li>
+        <li>Image runs never overlap a rebuild of the same index (they share the index job lock). If the image field is changed while a run is in progress, another pass is queued and runs with the new field when the current one finishes — the card says so.</li>
+        <li>With <a href="chunking.html">chunking</a> on, only a document's first chunk gets an image vector, so image search returns each product once.</li>
+      </ul>
+      <h3>Stale vectors and <code>img_ok</code></h3>
+      <p>
+        Typesense keeps a vector searchable even after it is set to <code>null</code> or the document is re-saved without it.
+        So each vector is written together with <code>img_ok: true</code>, and image search only considers documents with <code>img_ok:true</code>.
+        A full run sets <code>img_ok: false</code> on documents that no longer get a vector — the image field changed, the image was removed, or it can no longer be loaded.
+        <code>img_vec</code> and <code>img_ok</code> are system fields: read-only on the Fields tab and hidden from the manual-document form, facets, boosts and affinity.
+      </p>
+      <h3>Download safety</h3>
+      <p>Product image URLs come from indexed data, so downloads are restricted: <code>http</code>/<code>https</code> only, public hosts only (private, loopback, link-local and metadata addresses are refused, and every redirect is re-checked), <code>image/*</code> content only, at most 10 MB, 10 s timeout, and a pixel-count limit.</p>
+
+      <h2 id="searching">Searching</h2>
+      <ul>
+        <li>The browser shrinks the shopper's photo to 512 px JPEG before upload (typically 30–60 KB). The API accepts up to 5 MB.</li>
+        <li>Photo and text are embedded together as one query when both are sent. Shopper photos are embedded and discarded — never stored.</li>
+        <li>Results are the <strong>120 closest products</strong>, ranked by cosine distance; each hit has <code>vector_distance</code> (0 = identical), shown as a match %. <code>found</code> is the same on every page, so pagination works.</li>
+        <li><code>filters</code> (field → values) narrow the results before the nearest-neighbour step.</li>
+        <li>The public endpoint is open without login and rate limited to <strong>30 searches per minute per client IP</strong> (<code>X-Real-IP</code>, set by nginx). If Redis is unavailable the limit is skipped rather than blocking searches.</li>
+      </ul>
+
+      <h2 id="api">API</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET / PUT</td><td><code>/v1/settings/image-embed</code></td><td>Get or set the global image model. <code>{"model_id": ""}</code> turns it off.</td></tr>
+          <tr><td>GET</td><td><code>/v1/indexes/{id}/image-search</code></td><td>Config and status: <code>enabled</code>, <code>field</code>, <code>model</code>, <code>last_run</code>, <code>stale</code>, <code>queued</code>, and suggested image fields.</td></tr>
+          <tr><td>PUT</td><td><code>/v1/indexes/{id}/image-search</code></td><td><code>{ enabled, field }</code>. Enabling starts indexing in the background.</td></tr>
+          <tr><td>POST</td><td><code>/v1/indexes/{id}/image-search/reindex</code></td><td>Index images again now (cached images are reused). 202.</td></tr>
+          <tr><td>POST</td><td><code>/v1/indexes/{id}/search/image</code></td><td>Search by image. Body: <code>{ image, q?, page, per_page, filters? }</code> — <code>image</code> is a data URL or base64.</td></tr>
+          <tr><td>POST</td><td><code>/v1/indexes/{id}/search/image/public</code></td><td>Same, without login; rate limited per IP.</td></tr>
+          <tr><td>GET</td><td><code>/v1/indexes/{id}/search/image/public</code></td><td><code>{ "enabled": bool }</code> — true when image search is on and images are indexed with the current model. Storefronts use it to show or hide the camera button.</td></tr>
+        </tbody>
+      </table>
+      <h3>Errors</h3>
+      <table>
+        <thead><tr><th>Status</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>400</td><td>Image search is off for the index, the index is external, or the image is invalid.</td></tr>
+          <tr><td>409</td><td>Images haven't been indexed yet, or were indexed with a different image model — re-index images.</td></tr>
+          <tr><td>429</td><td>Public endpoint rate limit reached.</td></tr>
+          <tr><td>503</td><td>No image model is configured.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>

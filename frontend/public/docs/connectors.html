@@ -85,7 +85,7 @@
     <div class="content">
       <a class="back-link" href="index.html">← Back to docs</a>
       <h1>Connectors</h1>
-      <p class="page-subtitle">How ISP pulls data from REST APIs, sitemaps, and Google Sheets.</p>
+      <p class="page-subtitle">How ISP pulls data from REST APIs, sitemaps, and Google Sheets — on demand or on a schedule — and how to add documents by hand.</p>
 
       <!-- ── REST ─────────────────────────────────────────────────────── -->
       <h2>REST Connector <span class="badge">rest</span></h2>
@@ -202,6 +202,56 @@
   "content_column": "Description",
   "url_column": "Page URL"
 }</pre>
+
+      <h2>Scheduled Reindex</h2>
+      <p>
+        Any index with a saved connector (REST, Sitemap, Google Sheets or JSON file) can re-run it on a schedule.
+        Open the index's <strong>Connector</strong> tab and use the <strong>Scheduled reindex</strong> card.
+        A scheduled run is the same background job as the <strong>↺ Rebuild</strong> button or an ingest, with the saved
+        connector config, so it gets the same extensions, chunking, image indexing, job lock and status reporting.
+      </p>
+      <table>
+        <thead><tr><th>Setting</th><th>Values</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>frequency</code></td><td><code>hourly</code> | <code>daily</code> | <code>weekly</code></td><td>All times are UTC.</td></tr>
+          <tr><td><code>every_hours</code></td><td>1, 2, 3, 4, 6, 8, 12</td><td>Hourly only. Divides 24, so runs stay aligned to midnight.</td></tr>
+          <tr><td><code>run_hour_utc</code></td><td>0–23</td><td>Daily and weekly: the hour the run starts.</td></tr>
+          <tr><td><code>weekday</code></td><td>0–6</td><td>Weekly only. 0 = Monday.</td></tr>
+          <tr><td><code>mode</code></td><td><code>rebuild</code> | <code>refresh</code></td><td><code>rebuild</code> re-fetches everything and drops items the source no longer has. <code>refresh</code> only adds and updates (not available on external indexes).</td></tr>
+        </tbody>
+      </table>
+      <h3>How runs are decided</h3>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li>Turning a schedule on, or changing its timing, starts from the <em>next</em> slot — never immediately.</li>
+        <li>A background loop in <code>isp-api</code> checks every 60 seconds and runs due indexes <strong>one at a time</strong>, so a batch of schedules never floods the source sites or the embedding provider.</li>
+        <li>Slots missed while the API was down collapse into one catch-up run.</li>
+        <li>If the index already has an ingest or rebuild running, the run is recorded as <span class="badge">skipped</span> (not a failure).</li>
+        <li>With several API instances, only one claims each run (a single conditional <code>UPDATE</code> in Postgres). The claim also checks the schedule's <code>version</code>, so an edit made while a long batch is running is honoured.</li>
+        <li>After <strong>3 failed runs in a row</strong> the schedule turns itself off, so a broken source isn't hit forever. The card shows why.</li>
+        <li>If the API shuts down mid-run, the run is recorded as <span class="badge">interrupted</span> and the index status is released, so later runs and manual rebuilds aren't blocked.</li>
+      </ul>
+      <p>Set <code>REINDEX_SCHEDULER_ENABLED=false</code> on an instance that should never run scheduled reindexes. Schedules are stored in the <code>reindex_schedules</code> table; see the <a href="api.html" style="color:#7c6cf4">API reference</a> for <code>GET/PUT /v1/indexes/{id}/reindex-schedule</code>.</p>
+
+      <h2>Manual Documents</h2>
+      <p>
+        Documents can also be added by hand. Open the index's <strong>Documents</strong> tab and click
+        <strong>+ Add document</strong>. The form is built from the index's own fields:
+      </p>
+      <table>
+        <thead><tr><th>Group</th><th>Fields</th></tr></thead>
+        <tbody>
+          <tr><td>Core</td><td><code>title</code> and <code>content</code> (required), <code>url</code></td></tr>
+          <tr><td>Fields</td><td>Every other schema field, with an input that matches its type (text, number, checkbox, or one entry per line for lists).</td></tr>
+          <tr><td>Editorial</td><td><code>popularity</code>, <code>is_featured</code>, <code>boost_queries_equal</code>, <code>boost_queries_contains</code></td></tr>
+        </tbody>
+      </table>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li>Entries are stored in Postgres (<code>manual_documents</code>) and <strong>restored on every rebuild</strong>, so a rebuild never loses them. Vectors aren't stored — they're re-embedded with the index's current model.</li>
+        <li>Manual documents get ids starting with <code>manual-</code> and <code>source_type: manual</code>. Use the <strong>All / Manual / Connector</strong> filter in the Documents tab (<code>?origin=</code> on the API) to see one kind.</li>
+        <li>System fields (<code>id</code>, <code>vec</code>, <code>indexed_at</code>, chunk fields, <code>img_vec</code>, <code>img_ok</code>) are never shown in the form and can't be set through it.</li>
+        <li>Saving an edit is all-or-nothing: if indexing fails, the previous version is restored.</li>
+        <li>Long text is split into chunks when <a href="chunking.html" style="color:#7c6cf4">chunking</a> is on for the index, and the product image is indexed right away when <a href="imageSearch.html" style="color:#7c6cf4">image search</a> is on.</li>
+      </ul>
     </div>
   </div>
   <script>

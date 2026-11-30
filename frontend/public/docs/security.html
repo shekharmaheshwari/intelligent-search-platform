@@ -104,6 +104,7 @@
       <a href="#enabling">Enabling auth</a>
       <a href="#disabling">Disabling auth locally</a>
       <a href="#api-keys">API keys</a>
+      <a href="#outbound-fetch">Outbound image downloads</a>
       <a href="#future-public-auth">Future: secure public routes</a>
     </nav>
 
@@ -367,6 +368,8 @@ aws secretsmanager create-secret --name isp/JWT_SECRET \
 │  /v1/catalog/*, /v1/analytics/*,           → open (no auth)       │
 │  /v1/intent/*, /v1/indexes/*/search/public   (PLP-facing routes)  │
 │  /v1/indexes/*/chat, */search/overview                            │
+│  /v1/indexes/*/search/image/public  (rate limited per IP)         │
+│  GET /v1/pages/*/public             (Site Builder pages)          │
 │                                                                   │
 │  All other /v1/*                           → OAuth2 JWT required  │
 │  (indexes, rebuild, extensions, settings)    (Bearer header)      │
@@ -465,7 +468,7 @@ PUBLIC_AUTH_ENABLED=false</code></pre>
       </div>
 
       <h2 id="api-keys">API keys — infrastructure ready, enforcement coming</h2>
-      <p>The API key system is fully built but not yet enforced. PLP-facing routes (<code>/search/public</code>, <code>/catalog</code>, <code>/analytics</code>, <code>/intent</code>, <code>/chat</code>, <code>/search/overview</code>) are currently open without any key. Chat and AI Overview call the configured LLM, so their cost is bounded by Settings: AI Overview returns <code>409</code> with no LLM call unless it is switched on, and repeated overview queries are served from cache. API key enforcement will be added in a future update once the key management UI is built.</p>
+      <p>The API key system is fully built but not yet enforced. PLP-facing routes (<code>/search/public</code>, <code>/search/image/public</code>, <code>/catalog</code>, <code>/analytics</code>, <code>/intent</code>, <code>/chat</code>, <code>/search/overview</code>, and <code>GET /v1/pages/{id}/public</code> for published Site Builder pages) are currently open without any key. Chat and AI Overview call the configured LLM, so their cost is bounded by Settings: AI Overview returns <code>409</code> with no LLM call unless it is switched on, and repeated overview queries are served from cache. Photo search calls the image embedding provider, so the public endpoint is rate limited to 30 searches per minute per client IP (Redis; skipped if Redis is down), shopper photos are capped at 5 MB, and they are never stored. The page-config route is read-only. API key enforcement will be added in a future update once the key management UI is built.</p>
       <h3>What's already built</h3>
       <ul>
         <li><code>api_keys</code> table in PostgreSQL — stores SHA-256 hashes, never plaintext</li>
@@ -485,6 +488,15 @@ DELETE /v1/indexes/{id}/api-keys/{key-id}</code></pre>
         <li>API key management panel in the ISP admin UI (per index)</li>
         <li>Enforcement of <code>X-Api-Key</code> header on <code>/search/public</code> and optionally on catalog/analytics routes</li>
       </ul>
+
+      <h2 id="outbound-fetch">Outbound image downloads</h2>
+      <p>
+        <a href="imageSearch.html" style="color:var(--accent)">Image search</a> downloads product images from URLs found in indexed data, so the
+        backend fetches only what it should: <code>http</code>/<code>https</code> only; public hosts only — private, loopback, link-local,
+        reserved and multicast addresses (including cloud metadata at <code>169.254.169.254</code>) are refused after DNS resolution;
+        redirects are followed by hand (at most 3) and each target is re-checked; only <code>image/*</code> responses up to 10 MB with a 10 s
+        timeout; and images over 40 megapixels are rejected before decoding.
+      </p>
 
       <h2 id="future-public-auth">Future: securing public routes with JWT</h2>
       <p>

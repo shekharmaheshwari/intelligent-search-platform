@@ -97,6 +97,7 @@
         <li><a href="#s19">19. Follow-up Detection</a></li>
         <li><a href="#s20">20. Chat API Reference</a></li>
         <li><a href="#s21">21. AI Overview in Search</a></li>
+        <li><a href="#s22">22. Chunks &amp; Chat Query Boost</a></li>
       </ul>
     </nav>
 
@@ -1566,6 +1567,34 @@ or:   {"type": "skipped", "reason": "query_too_short | navigational | no_results
 or:   {"type": "error",   "content": "AI overview is unavailable right now."}</pre>
       <p>Auth: <strong>public</strong>, like chat, because the PLP calls it for anonymous shoppers. The global switch is the off switch.</p>
       <p>Prompt wording lives in <code>services/infra/overview/prompts.json</code>. When a query asks for several things (e.g. "case and screen protector") and the hits cover only some, the overview summarises what's there and says what's missing.</p>
+
+      <h2 id="s22">22. Chunk-Aware Retrieval &amp; Chat Query Boost</h2>
+      <h3>Passages from long documents</h3>
+      <p>
+        When an index has <a href="chunking.html" style="color:#7c6cf4">chunking</a> on, a long page is stored as several overlapping chunks,
+        each with its own vector. Chat retrieval uses that to send the LLM the <em>right part</em> of a page instead of its opening lines:
+      </p>
+<pre>retrieve candidates (chunks, not grouped)
+   │
+   ├── group by parent_id        one entry per source document
+   ├── keep ≤ 2 passages each    one long page can't fill the context
+   ├── full chunk text           not content[:300]
+   ▼
+LLM context  +  one source card per document (title / url of the parent)</pre>
+      <p>Indexes without chunking behave as before: one record per document, and <code>chatContent</code> or the start of <code>content</code> as context.</p>
+
+      <h3>Chat query boost (opt-in)</h3>
+      <p>
+        The <a href="queryBoost.html" style="color:#7c6cf4">learned query boost</a> — a small, bounded lift for products shoppers chose for similar queries —
+        can also be applied to chat retrieval. It runs right after the chat's Reciprocal Rank Fusion merge, before the context is chosen,
+        and reuses the query vector chat already computed, so it adds no embedding call.
+      </p>
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>CHAT_QUERY_BOOST_ENABLED</code></td><td><code>false</code></td><td>Environment variable on <code>isp-api</code>. If the boost model can't be loaded, chat logs a warning and keeps its normal ranking.</td></tr>
+        </tbody>
+      </table>
 
     </div>
   </div>

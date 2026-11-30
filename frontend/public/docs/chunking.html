@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document Chunking — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Document Chunking</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+        <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#why">Why chunk</a></li>
+        <li><a href="#settings">Settings</a></li>
+        <li><a href="#how">How it splits</a></li>
+        <li><a href="#reading">Search &amp; chat</a></li>
+        <li><a href="#api">API</a></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <a class="back-link" href="index.html">← Back to docs</a>
+      <h1>Document Chunking</h1>
+      <p class="page-subtitle">Split long documents into overlapping passages with their own vectors, while search still shows one row per document.</p>
+
+      <h2 id="why">Why chunk</h2>
+      <p>
+        Without chunking, every source document is <strong>one Typesense record with one vector</strong>, and long text is cut off.
+        That suits short product records, but long pages lose text (anything past the cap can't be found) and get a diluted vector
+        (one embedding averaging many topics matches a question about one paragraph poorly).
+      </p>
+      <p>
+        Chunking splits long documents into overlapping passages, each with its own vector. Search still shows
+        <strong>one row per document</strong>, and chat gets the most relevant passages instead of the first few hundred characters.
+      </p>
+
+      <h2 id="settings">Settings</h2>
+      <p>Per index, stored in <code>indexes.chunking</code>:</p>
+      <table>
+        <thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>enabled</code></td><td>by source</td><td>Whether this index may split documents.</td></tr>
+          <tr><td><code>chunk_tokens</code></td><td>400</td><td>Target chunk size (50–4000). Tokens are estimated as 4 characters, so 400 ≈ 1,600 characters.</td></tr>
+          <tr><td><code>overlap_tokens</code></td><td>60</td><td>Text carried into the next chunk (at most half a chunk).</td></tr>
+          <tr><td><code>min_chunk_tokens</code></td><td>50</td><td>A smaller tail is merged into the previous chunk.</td></tr>
+          <tr><td><code>max_content_chars</code></td><td>50,000</td><td>Cap on a document's text when chunking is on (replaces the usual 1,000 / 4,000-character caps).</td></tr>
+        </tbody>
+      </table>
+      <h3>Defaults by source</h3>
+      <table>
+        <thead><tr><th>Index source</th><th>Default</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Sitemap</td><td><strong>On</strong></td><td>Pages range from short to very long.</td></tr>
+          <tr><td>No connector (manual documents only)</td><td><strong>On</strong></td><td>Free text written by hand, often long.</td></tr>
+          <tr><td>REST / Google Sheets catalogs</td><td>Off</td><td>One product per record. A long product description is still one product — splitting it would break sorting, popularity, boost rules and "cheapest" queries.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The default applies once; after that the operator's choice sticks. Within an enabled index each document is decided by size:
+        a document no longer than one chunk stays a single record with its original id.
+      </p>
+      <div class="notice"><strong>Changes take effect on the next rebuild.</strong> Turning chunking on or off, or changing sizes, re-chunks every document then. Until the rebuild, ingests keep using the config the collection was built with (<code>applied</code>), and the API reports <code>rebuild_required: true</code>.</div>
+
+      <h2 id="how">How documents are split</h2>
+      <p>Chunking is a built-in Python step (<code>services/domain/chunking.py</code>) placed after extensions and before embedding, so it works on the final cleaned content:</p>
+      <pre>raw → extensions → field mapping → CHUNK → embed → upsert</pre>
+      <ol>
+        <li>Split on paragraphs first. Sitemap text keeps paragraph breaks when chunking is on.</li>
+        <li>Split an over-long paragraph into sentences.</li>
+        <li>Cut by length only for a single sentence longer than a chunk.</li>
+      </ol>
+      <p>It runs on every ISP-managed write path: sitemap, REST, Google Sheets and JSON-file ingest and rebuild, and manual documents. Each document is written all-or-nothing: if part of an import fails, the previous version is restored, and stale chunks are removed only after the whole document succeeds.</p>
+      <h3>Chunk records</h3>
+      <table>
+        <thead><tr><th>Field</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td><code>{source_id}.chunk{n}</code>. The <code>.</code> is reserved — source ids only use <code>[A-Za-z0-9_-]</code> — so a chunk id never collides with a source id.</td></tr>
+          <tr><td><code>parent_id</code></td><td>The source document's id (every record in a chunked collection has one).</td></tr>
+          <tr><td><code>chunk_index</code> / <code>chunk_count</code></td><td>Position (0-based) and total chunks for the parent.</td></tr>
+          <tr><td><code>chunk_tail</code></td><td><code>true</code> on chunks 1…n-1. <code>chunk_tail:!=true</code> selects one record per document on any collection.</td></tr>
+          <tr><td><code>content</code></td><td>The chunk's text. Title, URL, facets and static fields are copied from the parent.</td></tr>
+          <tr><td><code>vec</code></td><td>Embedding of title + chunk text, so each vector knows which page it came from.</td></tr>
+        </tbody>
+      </table>
+      <p>The chunk fields are system fields: not editable on the Fields tab and not shown in the manual-document form.</p>
+
+      <h2 id="reading">Search, chat and other reads</h2>
+      <ul>
+        <li><strong>Search</strong> returns one hit per document: Typesense <code>group_by: parent_id</code> on lexical and both hybrid legs, with a wider vector <code>k</code>. The best-matching chunk represents the document, so its highlight shows the match in context. <code>found</code> and pagination count documents.</li>
+        <li><strong>Chat</strong> groups candidates by document, keeps up to 2 passages per document, sends the full chunk text to the LLM and shows one source card per document. See <a href="chatRag.html">Chat RAG</a>.</li>
+        <li>The <strong>Documents</strong> list, <code>doc_count</code> and <a href="imageSearch.html">image indexing</a> count each document once (only chunk 0 gets an image vector).</li>
+      </ul>
+
+      <h2 id="api">API</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td><code>/v1/indexes/{id}/chunking</code></td><td>Effective settings (stored values, or the source default), plus <code>applied</code> (the config the collection was built with; <code>null</code> = not chunked) and <code>rebuild_required</code>.</td></tr>
+          <tr><td>PUT</td><td><code>/v1/indexes/{id}/chunking</code></td><td>Save settings. Body: the fields above. Takes effect on the next rebuild. 400 for external indexes.</td></tr>
+        </tbody>
+      </table>
+      <p>Cost: more records means more embedding calls and more Typesense memory, which is why chunking is a per-index choice. Design notes: <code>docs/chunkingDesign.md</code>.</p>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>
