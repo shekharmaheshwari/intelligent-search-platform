@@ -9,6 +9,8 @@
 
   export let accent_color: string;
   export let theme:        ThemeConfig = defaultTheme();
+  /** Camera preview: off (Photo search unchecked), on, or faded when the index lacks image search. */
+  export let camera: 'none' | 'on' | 'unavailable' = 'none';
 
   $: img  = theme.hero_style === 'image' ? safeImage(theme.hero_image) : '';
   $: kind = img ? 'image' : theme.hero_style === 'image' ? 'gradient' : theme.hero_style === 'custom' ? 'accent' : theme.hero_style;
@@ -20,6 +22,8 @@
   {#if theme.hero_subtitle.trim()}<p class="sub">{theme.hero_subtitle}</p>{/if}
   <div class="search-bar">
     <span class="placeholder">Search products…</span>
+    {#if camera !== 'none'}<span class="camera" class:unavailable={camera === 'unavailable'}
+          title={camera === 'on' ? 'Search with a photo' : 'Image search isn’t enabled for this index in ISP — the camera won’t show until it is'}>📷</span>{/if}
     <span class="btn">Search</span>
   </div>
 </div>
@@ -43,6 +47,8 @@
     border-radius: var(--btn-radius); font-size: 13px; color: var(--text-muted);
   }
   .placeholder { flex: 1; }
+  .camera      { font-size: 14px; }
+  .unavailable { opacity: 0.35; filter: grayscale(1); }
   .btn { padding: 6px 16px; border-radius: var(--btn-radius); background: var(--accent); color: var(--on-accent);
          font-weight: 600; font-size: 12px; }
 </style>

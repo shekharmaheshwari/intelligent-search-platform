@@ -35,6 +35,7 @@
   let drawerOpen = false;
   let queryLocal = '';
   let fileEl: HTMLInputElement;
+  let navFileEl: HTMLInputElement;
   let imageError = '';
   let preparingImage = false;
   let dragOver = false;
@@ -218,14 +219,30 @@
           {#if theme.show_logo_text}<span>{brand}</span>{/if}
         </span>
         {#if theme.nav_search}
-          <form class="nav-search" on:submit={onSearch} role="search">
-            <input type="search" placeholder="Search…" aria-label="Search"
+          <form class="nav-search" class:drag-over={dragOver} on:submit={onSearch} role="search"
+                on:dragover={onDragOver} on:dragleave={() => (dragOver = false)} on:drop={onDrop}>
+            {#if $imageQuery}
+              <span class="img-chip nav-chip" title={$imageQuery.name}>
+                <img src={$imageQuery.dataUrl} alt="Search photo" />
+                <button type="button" class="img-chip-x" on:click={removeImage} aria-label="Remove photo">✕</button>
+              </span>
+            {/if}
+            <input type="search" placeholder={$imageQuery ? 'Refine the photo…' : 'Search…'} aria-label="Search"
                    bind:value={queryLocal}
                    on:input={() => onQueryInput('nav')}
                    on:keydown={onSearchKeydown}
+                   on:paste={onPaste}
                    on:blur={() => setTimeout(() => closeSugg(), 150)}
                    autocomplete="off" aria-autocomplete="list" aria-controls="nav-suggestions"
                    aria-expanded={$showSugg && suggFrom === 'nav'} />
+            {#if canImage}
+              <button type="button" class="nav-camera" on:click={() => navFileEl.click()}
+                      disabled={preparingImage} title="Search with a photo" aria-label="Search with a photo">
+                {preparingImage ? '…' : '📷'}
+              </button>
+              <input bind:this={navFileEl} type="file" accept={ACCEPTED_IMAGE_TYPES.join(',')} hidden
+                     on:change={e => attachImage(e.currentTarget.files?.[0])} />
+            {/if}
             <button type="submit" aria-label="Search">→</button>
             {#if $showSugg && suggFrom === 'nav'}
               <SuggestionList id="nav-suggestions" align="right" on:pick={e => pickSuggestion(e.detail)} />
@@ -444,6 +461,10 @@
   .nav-search input::placeholder { color:var(--nav-fg); opacity:0.55; }
   .nav-search button { padding:8px 14px; background:none; border:none; color:var(--nav-fg); opacity:0.7; cursor:pointer; font-size:14px; }
   .nav-search button:hover { opacity:1; }
+  .nav-search .nav-camera { padding:8px 6px; }
+  .nav-search .nav-chip { width:26px; height:26px; margin:auto 0 auto 6px; }
+  .nav-search .nav-chip .img-chip-x { padding:0; opacity:1; color:#fff; font-size:9px; }
+  .nav-search.drag-over { border-color:var(--accent); }
   .logo-img   { display:block; height:var(--logo-h); width:auto; max-width:220px; object-fit:contain; }
   .announce   { padding:9px max(var(--side-pad), 16px); background:var(--announce-bg); color:var(--announce-fg);
                 font-size:13px; font-weight:500; text-align:center; line-height:1.4; }
