@@ -11,6 +11,8 @@
   export let accent_color: string;
   export let logo_text:    string;
   export let theme:        ThemeConfig = defaultTheme();
+  /** Camera preview: off (Photo search unchecked), on, or faded when the index lacks image search. */
+  export let camera: 'none' | 'on' | 'unavailable' = 'none';
 
   $: logo = safeImage(theme.logo_image);
 
@@ -43,7 +45,8 @@
       </span>
     </span>
     <span class="item search-item" class:off={!theme.nav_search}>
-      <span class="nav-search">Search…</span>
+      <span class="nav-search"><span class="ph">Search…</span>{#if camera !== 'none'}<span class="camera" class:unavailable={camera === 'unavailable'}
+            title={camera === 'on' ? 'Search with a photo' : 'Image search isn’t enabled for this index in ISP — the camera won’t show until it is'}>📷</span>{/if}</span>
       <button class="eye" title={theme.nav_search ? 'Hide search bar' : 'Show search bar'}
               aria-label={theme.nav_search ? 'Hide search bar' : 'Show search bar'}
               on:click={e => toggle(e, 'nav_search')}>{theme.nav_search ? '👁' : '🚫'}</button>
@@ -75,5 +78,9 @@
 
   .search-item { margin-left: auto; width: 40%; }
   .nav-search { width: 100%; padding: 6px 12px; border-radius: var(--btn-radius); font-size: 12px;
-                background: color-mix(in srgb, var(--nav-fg) 8%, var(--nav-bg)); color: var(--nav-fg); opacity: 0.75; }
+                background: color-mix(in srgb, var(--nav-fg) 8%, var(--nav-bg)); color: var(--nav-fg); opacity: 0.75;
+                display: flex; align-items: center; }
+  .ph         { flex: 1; }
+  .camera     { font-size: 12px; }
+  .unavailable { opacity: 0.35; filter: grayscale(1); }
 </style>

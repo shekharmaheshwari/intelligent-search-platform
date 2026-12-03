@@ -9,6 +9,21 @@
   import SearchBlock from './blocks/SearchBlock.svelte';
   import GridBlock   from './blocks/GridBlock.svelte';
   import FooterBlock from './blocks/FooterBlock.svelte';
+  import { isImageSearchAvailable } from '../../lib/repository/ispRepository.js';
+
+  // Whether the chosen index has image search turned on in ISP (re-checked when the index changes).
+  let imageReadyFor = '';
+  let imageReady = false;
+  $: if ($config.index_id !== imageReadyFor) checkImageSearch($config.index_id);
+  async function checkImageSearch(id: string) {
+    imageReadyFor = id;
+    imageReady = false;
+    const ok = id ? await isImageSearchAvailable(id) : false;
+    if (imageReadyFor === id) imageReady = ok;
+  }
+  /** Camera in the search-bar previews: hidden when Photo search is off, faded when the index lacks it. */
+  let camera: 'none' | 'on' | 'unavailable';
+  $: camera = !$config.features.image_search ? 'none' : imageReady ? 'on' : 'unavailable';
 
   function handleSort(e: CustomEvent) {
     reorderBlocks(e.detail.items);
@@ -38,9 +53,9 @@
 
         <div class="block-content">
           {#if block.type === 'nav'}
-            <NavBlock accent_color={$config.accent_color} logo_text={$config.logo_text} theme={$config.theme} />
+            <NavBlock accent_color={$config.accent_color} logo_text={$config.logo_text} theme={$config.theme} {camera} />
           {:else if block.type === 'search'}
-            <SearchBlock accent_color={$config.accent_color} theme={$config.theme} />
+            <SearchBlock accent_color={$config.accent_color} theme={$config.theme} {camera} />
           {:else if block.type === 'grid'}
             <GridBlock columns={$config.grid.desktop} accent_color={$config.accent_color} theme={$config.theme} />
           {:else if block.type === 'footer'}
