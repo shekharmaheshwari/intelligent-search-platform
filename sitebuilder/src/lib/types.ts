@@ -136,7 +136,7 @@ export function defaultTheme(): ThemeConfig {
     card_style:   'bordered',
     card_radius:  14,
     image_ratio:  'square',
-    image_fit:    'cover',
+    image_fit:    'contain',
     title_lines:  2,
     text_align:   'left',
     hover_effect: true,

@@ -104,7 +104,7 @@ class ThemeConfig(BaseModel):
     card_style:   Literal["bordered", "shadow", "flat"] = "bordered"
     card_radius:  int = Field(14, ge=0, le=24)
     image_ratio:  Literal["square", "portrait", "landscape"] = "square"
-    image_fit:    Literal["cover", "contain"] = "cover"
+    image_fit:    Literal["cover", "contain"] = "contain"
     title_lines:  int = Field(2, ge=1, le=3)
     text_align:   Literal["left", "center"] = "left"
     hover_effect: bool = True
