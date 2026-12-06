@@ -17,7 +17,9 @@
    */
   import { createEventDispatcher } from 'svelte';
   import { indexService } from '../../lib/services/indexes/IndexService';
-  import type { IndexMeta, IngestStatus, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig } from '../../lib/types';
+  import type { IndexMeta, IngestStatus, RestAuthConfig, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig } from '../../lib/types';
+  import RestAuthFields from './RestAuthFields.svelte';
+  import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
@@ -32,6 +34,8 @@
   let method         = pre.method ?? 'GET';
   let headersRaw     = pre.headers ? JSON.stringify(pre.headers, null, 2) : '{}';
   let body           = pre.body ?? '';
+  let auth: RestAuthConfig = withAuthDefaults(pre.auth);
+  let authFieldsError = '';
 
   // ── GSheet fields ─────────────────────────────────────────────────────────────
   const preGsheet = getExistingGsheet(index);
@@ -152,8 +156,10 @@
         if (!url.trim()) { errMsg = 'URL is required'; runState = 'idle'; return; }
         let headers: Record<string, string> = {};
         try { headers = JSON.parse(headersRaw || '{}'); } catch { errMsg = 'Invalid JSON in headers'; runState = 'idle'; return; }
+        const authErr = authFieldsError || validateAuth(auth);
+        if (authErr) { errMsg = authErr; runState = 'idle'; return; }
         const cfg: RestConnectorConfig = {
-          url: url.trim(), method, headers, body: body.trim(),
+          url: url.trim(), method, headers, body: body.trim(), auth,
         };
         await indexService.rebuild(index.id, cfg);
       }
@@ -327,6 +333,8 @@
           <textarea bind:value={body} rows="3" spellcheck="false"
             placeholder={'{\n  "familyCategory": "CELLPHONES",\n  "pageNumber": "1"\n}'} />
         </label>
+
+        <RestAuthFields bind:auth bind:error={authFieldsError} disabled={runState === 'running'} />
 
       </fieldset>
 

@@ -18,6 +18,7 @@ export function getExistingRest(index: IndexMeta): Partial<RestConnectorConfig> 
     headers:       (c.headers as Record<string, string>) ?? {},
     body:          String(c.body ?? ''),
     pre_processor: String(c.pre_processor ?? ''),
+    ...(c.auth ? { auth: c.auth as RestConnectorConfig['auth'] } : {}),
   };
 }
 

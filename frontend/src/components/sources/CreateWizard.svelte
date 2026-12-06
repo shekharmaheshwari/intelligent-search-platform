@@ -25,8 +25,10 @@
   import { indexService } from '../../lib/services/indexes/IndexService';
   import { extensionService } from '../../lib/services/extensions/ExtensionService';
   import { settingsService } from '../../lib/services/settings/SettingsService';
-  import type { RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
+  import type { RestAuthConfig, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
+  import RestAuthFields from './RestAuthFields.svelte';
+  import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
 
   const dispatch = createEventDispatcher<{ done: string; cancel: void }>();
 
@@ -55,6 +57,8 @@
   let restMethod = 'GET';
   let restHeaders = '';
   let restBody = '';
+  let restAuth: RestAuthConfig = withAuthDefaults();
+  let restAuthError = '';
   const headersPlaceholder = '{"Authorization": "Bearer token"}';
   const bodyPlaceholder = '{"key": "value"}';
 
@@ -265,6 +269,9 @@
   function stepTwo() {
     errMsg = '';
     if (connectorType === 'rest' && !restUrl.trim()) { errMsg = 'URL is required'; return; }
+    if (connectorType === 'rest' && (restAuthError || validateAuth(restAuth))) {
+      errMsg = restAuthError || validateAuth(restAuth); return;
+    }
     if (connectorType === 'sitemap' && !sitemapUrl.trim()) { errMsg = 'Sitemap URL is required'; return; }
     if (connectorType === 'gsheet' && !gsheetSpreadsheetId.trim()) { errMsg = 'Spreadsheet ID is required'; return; }
     if (connectorType === 'gsheet' && !gsheetTitleColumn.trim()) { errMsg = 'Title column is required — documents with no title are dropped'; return; }
@@ -348,6 +355,7 @@
           url: restUrl.trim(),
           method: restMethod,
           headers: parsedHeaders,
+          ...(restAuth.type !== 'none' && { auth: restAuth }),
           body: restBody.trim() || undefined,
           ...(resultPath.trim()   && { result_path:  resultPath.trim() }),
           ...(idField.trim()      && { id_field:      idField.trim() }),
@@ -530,6 +538,7 @@
         <label>Request body <span class="hint">(JSON, for POST)</span>
           <textarea bind:value={restBody} rows="3" placeholder={bodyPlaceholder}></textarea>
         </label>
+        <RestAuthFields bind:auth={restAuth} bind:error={restAuthError} />
       {:else if connectorType === 'sitemap'}
         <label>Sitemap URL
           <input bind:value={sitemapUrl} placeholder="https://example.com/sitemap.xml" />

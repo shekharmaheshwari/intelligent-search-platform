@@ -13,6 +13,10 @@
   $: titleField   = String(connector.title_field  ?? 'title');
   $: contentField = String(connector.content_field ?? 'content');
   $: urlField     = String(connector.url_field    ?? 'url');
+  $: auth         = (connector.auth ?? null) as { type?: string; key_in?: string; token_url?: string; grant_type?: string } | null;
+  $: authLabel    = !auth || auth.type === 'none' ? 'None'
+                  : auth.type === 'api_key' ? `API key (${auth.key_in === 'query' ? 'query parameter' : 'header'})`
+                  : `OAuth 2.0 — ${(auth.grant_type ?? 'client_credentials').replace('_', ' ')}`;
   $: fieldMap     = Object.entries((connector.field_map ?? {}) as Record<string, string>)
                       .map(([k, v]) => ({ key: k, value: v }));
 </script>
@@ -26,6 +30,16 @@
     <span class="info-label">Method</span>
     <span class="info-val">{method}</span>
   </div>
+  <div class="info-row">
+    <span class="info-label">Authentication</span>
+    <span class="info-val">{authLabel}</span>
+  </div>
+  {#if auth?.type === 'oauth2' && auth.token_url}
+  <div class="info-row">
+    <span class="info-label">Token URL</span>
+    <span class="info-val">{auth.token_url}</span>
+  </div>
+  {/if}
   {#if resultPath}
   <div class="info-row">
     <span class="info-label">Result path</span>
@@ -62,7 +76,7 @@
     </div>
   </div>
   {/if}
-  <p class="hint">To change URL, method, or headers — use the Rebuild panel.</p>
+  <p class="hint">To change URL, method, headers, or authentication — use the Rebuild panel.</p>
 </div>
 
 <style>

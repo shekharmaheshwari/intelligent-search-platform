@@ -755,6 +755,43 @@ def _snapshot_families(idx_id: str, parents: list[str]) -> list[dict]:
     return out
 
 
+def _refresh_token_saver(idx_id: str, cfg: RestConnectorConfig, active: dict | None = None):
+    """
+    Persist a rotated OAuth 2.0 refresh token back onto the saved REST connector.
+
+    Providers that rotate refresh tokens invalidate the old one on use, so the
+    replacement must be stored or the next scheduled reindex would fail.
+
+    ``active`` is the connector dict the running job writes back to the index on
+    completion (``meta.connectors = [cfg]``). It is updated in place too, so that
+    final write keeps the new token instead of restoring the invalidated one.
+    Returns None when the connector does not use the refresh-token grant.
+    """
+    if not (cfg.auth and cfg.auth.type == "oauth2" and cfg.auth.grant_type == "refresh_token"):
+        return None
+    holder = {"old": cfg.auth.refresh_token}
+
+    async def save(new_rt: str) -> None:
+        active_auth = active.get("auth") if isinstance(active, dict) else None
+        if isinstance(active_auth, dict):
+            active_auth["refresh_token"] = new_rt
+        meta = await index_service.get_index(idx_id)
+        if not meta:
+            return
+        changed = False
+        for c in meta.connectors:
+            auth = c.get("auth") if isinstance(c, dict) and c.get("type", "rest") == "rest" else None
+            if isinstance(auth, dict) and auth.get("refresh_token") == holder["old"]:
+                auth["refresh_token"] = new_rt
+                changed = True
+        if changed:
+            await index_service.update_index(meta)
+            holder["old"] = new_rt
+            log.info("Saved rotated refresh token for REST connector: index_id=%s", idx_id)
+
+    return save
+
+
 def _restore_families(idx_id: str, parents: set[str], snapshot: list[dict]) -> None:
     """Put documents back exactly as in ``snapshot``: drop every current record of
     ``parents`` (including a partial new layout), re-import their old records."""
@@ -1450,7 +1487,8 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
                 # original fields (e.g. urlEncodedFamilyName, skus, manufacturer).
                 # Then _ensure_isp_schema recovers title/url/content from whatever
                 # schema the extension produced.
-                raw = await rest_connector.fetch_raw_items(cfg, pre_processor_exts=pre_proc_exts)
+                raw = await rest_connector.fetch_raw_items(cfg, pre_processor_exts=pre_proc_exts,
+                    on_refresh_token=_refresh_token_saver(idx_id, cfg, connector_cfg))
                 s.total = len(raw)
                 await index_service.set_status(s)
                 raw = await apply_extensions(raw, transform_exts)
@@ -1461,7 +1499,8 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
                     raw = [{**item, **static_fields} for item in raw if isinstance(item, dict)]
                 docs = _ensure_isp_schema(raw)
             else:
-                docs = await rest_connector.fetch_and_parse(cfg, pre_processor_exts=pre_proc_exts)
+                docs = await rest_connector.fetch_and_parse(cfg, pre_processor_exts=pre_proc_exts,
+                    on_refresh_token=_refresh_token_saver(idx_id, cfg, connector_cfg))
                 s.total = len(docs)
                 await index_service.set_status(s)
                 # Stamp static_fields after field_map/value_map (already applied inside fetch_and_parse).
@@ -1709,6 +1748,9 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         for _f in ("static_fields", "field_map", "value_map", "pages_per_worker", "max_workers"):
             if _f in _existing:
                 _merged[_f] = _existing[_f]
+        # auth=None means "not sent" — keep the saved credentials.
+        if _merged.get("auth") is None and _existing.get("auth") is not None:
+            _merged["auth"] = _existing["auth"]
         cfg_dict = _merged
 
         # Persist the connector config immediately so headers/URL are saved
@@ -1726,7 +1768,8 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
             ext_records = await extension_service.list_index_extensions(idx_id)
             pre_proc_exts  = [e for e in ext_records if e.get("type") == "pre_processor"]
             transform_exts = [e for e in ext_records if e.get("type", "transform") == "transform"]
-            raw_items = await rest_connector.fetch_raw_items(rest_cfg, pre_processor_exts=pre_proc_exts)
+            raw_items = await rest_connector.fetch_raw_items(rest_cfg, pre_processor_exts=pre_proc_exts,
+                    on_refresh_token=_refresh_token_saver(idx_id, rest_cfg, cfg_dict))
             if not raw_items:
                 raise ValueError("0 items fetched — API returned no usable data.")
 
@@ -1883,7 +1926,8 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
             ext_records = await extension_service.list_index_extensions(idx_id)
             pre_proc_exts  = [e for e in ext_records if e.get("type") == "pre_processor"]
             transform_exts = [e for e in ext_records if e.get("type", "transform") == "transform"]
-            raw_items = await rest_connector.fetch_raw_items(rest_cfg, pre_processor_exts=pre_proc_exts)
+            raw_items = await rest_connector.fetch_raw_items(rest_cfg, pre_processor_exts=pre_proc_exts,
+                    on_refresh_token=_refresh_token_saver(idx_id, rest_cfg, cfg_dict))
             if not raw_items:
                 raise ValueError("0 items fetched — API returned no usable data.")
 
@@ -1901,7 +1945,8 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
                     items_for_ext = [{**d, **_sf} for d in items_for_ext if isinstance(d, dict)]
                 docs = _ensure_isp_schema(items_for_ext)
             else:
-                docs = await rest_connector.fetch_and_parse(rest_cfg, pre_processor_exts=pre_proc_exts)
+                docs = await rest_connector.fetch_and_parse(rest_cfg, pre_processor_exts=pre_proc_exts,
+                    on_refresh_token=_refresh_token_saver(idx_id, rest_cfg, cfg_dict))
                 if _sf:
                     docs = [{**d, **_sf} for d in docs if isinstance(d, dict)]
                 docs = _ensure_isp_schema(docs)

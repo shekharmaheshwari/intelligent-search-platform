@@ -15,6 +15,53 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 
+class RestAuthConfig(BaseModel):
+    """
+    How the REST connector authenticates before fetching data.
+
+    - ``none``: no extra auth (static ``headers`` still apply).
+    - ``api_key``: send ``key_value`` as a header or query parameter named ``key_name``.
+    - ``oauth2``: call ``token_url`` first, read the token from the response at
+      ``token_field`` (dot path), and send it as ``{token_prefix} {token}`` in
+      ``header_name`` on the data request. The token is cached until shortly
+      before ``expires_in``.
+    """
+    type: Literal["none", "api_key", "oauth2"] = "none"
+
+    # ── API key ──
+    key_name: str = "X-API-Key"
+    key_value: str = ""
+    key_in: Literal["header", "query"] = "header"
+
+    # ── OAuth 2.0 token request ──
+    token_url: str = ""
+    grant_type: Literal["client_credentials", "password", "refresh_token"] = "client_credentials"
+    client_id: str = ""
+    client_secret: str = ""
+    username: str = ""
+    password: str = ""
+    refresh_token: str = ""
+    scope: str = ""
+    audience: str = ""
+    client_auth: Literal["body", "basic"] = Field(
+        default="body",
+        description="Send client_id/client_secret in the form body or as an HTTP Basic header.",
+    )
+    body_format: Literal["form", "json"] = Field(
+        default="form",
+        description="Encoding of the token request body. OAuth 2.0 servers expect form; "
+                    "some custom token APIs expect JSON.",
+    )
+    extra_params: dict[str, str] = Field(
+        default_factory=dict, description="Additional fields sent in the token request body.")
+    token_headers: dict[str, str] = Field(
+        default_factory=dict, description="Additional headers sent on the token request.")
+    token_field: str = Field(
+        default="access_token", description="Dot path to the token in the token response.")
+    token_prefix: str = "Bearer"
+    header_name: str = "Authorization"
+
+
 class RestConnectorConfig(BaseModel):
     """
     Configuration for a REST API data source connector.
@@ -26,6 +73,11 @@ class RestConnectorConfig(BaseModel):
     url: str
     method: str = "GET"
     headers: dict[str, str] = {}
+    auth: Optional[RestAuthConfig] = Field(
+        default=None,
+        description="Optional authentication (API key or OAuth 2.0 token call). "
+                    "None keeps the auth already saved on the connector.",
+    )
     body: str = ""
     result_path: str = ""
     id_field: str = "id"
