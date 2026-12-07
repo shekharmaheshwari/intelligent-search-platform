@@ -122,10 +122,35 @@ export interface ConnectorConfig {
 }
 
 /** Form values for a REST API connector, sent to POST /v1/indexes/{id}/ingest/rest or rebuild. */
+/** How the REST connector authenticates. Mirrors backend ``RestAuthConfig``. */
+export interface RestAuthConfig {
+  type: 'none' | 'api_key' | 'oauth2';
+  key_name?: string;
+  key_value?: string;
+  key_in?: 'header' | 'query';
+  token_url?: string;
+  grant_type?: 'client_credentials' | 'password' | 'refresh_token';
+  client_id?: string;
+  client_secret?: string;
+  username?: string;
+  password?: string;
+  refresh_token?: string;
+  scope?: string;
+  audience?: string;
+  client_auth?: 'body' | 'basic';
+  body_format?: 'form' | 'json';
+  extra_params?: Record<string, string>;
+  token_headers?: Record<string, string>;
+  token_field?: string;
+  token_prefix?: string;
+  header_name?: string;
+}
+
 export interface RestConnectorConfig {
   url: string;
   method: string;
   headers: Record<string, string>;
+  auth?: RestAuthConfig;
   body?: string;
   result_path?: string;
   id_field?: string;

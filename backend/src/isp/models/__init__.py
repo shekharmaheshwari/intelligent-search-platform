@@ -9,6 +9,7 @@ model lives in:
     from isp.models import IndexMeta, SearchRequest, DocumentItem
 """
 from isp.models.index import (  # noqa: F401
+    RestAuthConfig,
     RestConnectorConfig,
     SitemapConnectorConfig,
     GSheetConnectorConfig,

@@ -19,6 +19,8 @@ from __future__ import annotations
 import hashlib, json, logging, time
 import httpx
 from isp.models import RestConnectorConfig
+from isp.services.infra import rest_auth
+from isp.services.infra.rest_auth import RefreshTokenSaver
 
 log = logging.getLogger(__name__)
 
@@ -165,40 +167,53 @@ def _doc_from_item(item: dict, fields: dict[str, str], idx: int) -> dict | None:
     return doc
 
 
-async def _do_request(cfg: RestConnectorConfig):
+async def _do_request(cfg: RestConnectorConfig, on_refresh_token: RefreshTokenSaver | None = None):
     """
     Execute the configured HTTP request and return the parsed JSON body.
 
     Sends a browser-like User-Agent header because some APIs reject non-browser
     clients with 403.  JSON body is sent only for POST/PUT/PATCH.
     """
-    """Make the HTTP request and return the parsed JSON response."""
-    base_headers = {
-        "User-Agent": _BROWSER_UA,
-        "Accept": "application/json, */*",
-    }
-    merged = {**base_headers, **cfg.headers}
+    # httpx.Headers is case-insensitive: a later "authorization" replaces an
+    # earlier "Authorization" instead of both being sent.
+    merged = httpx.Headers({"User-Agent": _BROWSER_UA, "Accept": "application/json, */*"})
+    merged.update(cfg.headers)
     send_json: dict | None = None
     if cfg.body and cfg.method.upper() in ("POST", "PUT", "PATCH"):
         try:
             send_json = json.loads(cfg.body)
-            merged.setdefault("Content-Type", "application/json")
+            if "content-type" not in merged:
+                merged["Content-Type"] = "application/json"
         except json.JSONDecodeError:
             # A configured body that isn't valid JSON is silently dropped —
             # the request goes out bodyless with no trace of why, and the
             # symptom only shows up later as a confusing empty/wrong API response.
             log.warning("_do_request: configured body is not valid JSON, sending request "
                        "without a body: url=%s method=%s", cfg.url, cfg.method, exc_info=True)
+    async def send(force_refresh: bool = False) -> httpx.Response:
+        auth_headers, auth_params = await rest_auth.apply_auth(
+            cfg.auth, client, force_refresh=force_refresh, on_refresh_token=on_refresh_token)
+        headers = httpx.Headers(merged)
+        headers.update(auth_headers)
+        # Merge into the URL's own query string — ``params=`` would replace it
+        # and drop pagination/filter parameters.
+        url = httpx.URL(cfg.url).copy_merge_params(auth_params) if auth_params else cfg.url
+        return await client.request(cfg.method, url, headers=headers, json=send_json)
+
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
-        resp = await client.request(cfg.method, cfg.url, headers=merged, json=send_json)
+        resp = await send()
+        if resp.status_code == 401 and cfg.auth and cfg.auth.type == "oauth2":
+            # Cached token was revoked or expired early — get a fresh one and retry once.
+            resp = await send(force_refresh=True)
         resp.raise_for_status()
         return resp.json()
 
 
-async def fetch_raw_items(cfg: RestConnectorConfig, pre_processor_exts: list[dict] | None = None) -> list[dict]:
+async def fetch_raw_items(cfg: RestConnectorConfig, pre_processor_exts: list[dict] | None = None,
+                          on_refresh_token: RefreshTokenSaver | None = None) -> list[dict]:
     """Fetch and return the raw API items without any field-name mapping."""
     from isp.services.infra.extension_runner import run_pre_processor, apply_pre_processor_extensions
-    data = await _do_request(cfg)
+    data = await _do_request(cfg, on_refresh_token)
     if cfg.pre_processor:
         data = await run_pre_processor(cfg.pre_processor, data)
     if pre_processor_exts:
@@ -210,7 +225,8 @@ async def fetch_raw_items(cfg: RestConnectorConfig, pre_processor_exts: list[dic
     return [item for item in items if isinstance(item, dict)]
 
 
-async def fetch_and_parse(cfg: RestConnectorConfig, pre_processor_exts: list[dict] | None = None) -> list[dict]:
+async def fetch_and_parse(cfg: RestConnectorConfig, pre_processor_exts: list[dict] | None = None,
+                          on_refresh_token: RefreshTokenSaver | None = None) -> list[dict]:
     """
     Fetch from the REST API and return ISP-normalised document dicts.
 
@@ -221,7 +237,7 @@ async def fetch_and_parse(cfg: RestConnectorConfig, pre_processor_exts: list[dic
     4. Build ``DocumentItem``-compatible dicts, preserving unmapped extra fields.
     """
     from isp.services.infra.extension_runner import run_pre_processor, apply_pre_processor_extensions
-    data = await _do_request(cfg)
+    data = await _do_request(cfg, on_refresh_token)
     if cfg.pre_processor:
         data = await run_pre_processor(cfg.pre_processor, data)
     if pre_processor_exts:
