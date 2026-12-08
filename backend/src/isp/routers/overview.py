@@ -21,7 +21,8 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from isp.services.infra.overview import service as overview_service
-from isp.routers.indexes import _resolve_index, _map_external_doc
+from isp.routers.indexes import _resolve_index
+from isp.services.domain.external_results import map_external_doc as _map_external_doc
 from isp.services.infra import typesense_client as ts
 
 router = APIRouter(tags=["search"])
