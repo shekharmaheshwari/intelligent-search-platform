@@ -106,3 +106,5 @@ class PipelineSearchResult:
     found: int
     page: int
     facet_counts: tuple[dict, ...] = ()
+    # Deepest page this tab serves at this page size; None = no pipeline limit.
+    max_page: int | None = None

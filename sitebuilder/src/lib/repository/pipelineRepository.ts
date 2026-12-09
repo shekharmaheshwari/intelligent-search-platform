@@ -43,6 +43,8 @@ export interface PipelineSearchResponse {
   found:        number;
   page:         number;
   facet_counts: { field_name: string; counts: FacetValue[] }[];
+  /** Deepest page this tab serves at this page size; null = no limit. */
+  max_page?:    number | null;
 }
 
 export interface PipelinePublic {

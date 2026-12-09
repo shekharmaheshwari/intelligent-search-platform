@@ -38,6 +38,8 @@ export interface ProviderResult {
   /** Empty for a single index. */
   tabs:         SearchTab[];
   activeTab:    string | null;
+  /** Deepest page this tab can serve (a pipeline's All tab is capped); null = no limit. */
+  maxPage?:     number | null;
 }
 
 export interface SearchProvider {
@@ -45,8 +47,11 @@ export interface SearchProvider {
   search(q: ProviderQuery): Promise<ProviderResult>;
   searchByImage(q: ImageQuery): Promise<ProviderResult>;
   imageSearchAvailable(): Promise<boolean>;
-  /** Facet values before any search (fills values a filtered search leaves out). */
-  baseFacets(): Promise<Record<string, FacetValue[]>>;
+  /**
+   * Facet values before any search (fills values a filtered search leaves out),
+   * for a pipeline tab (`null` = the default tab). An index ignores the tab.
+   */
+  baseFacets(tab: string | null): Promise<Record<string, FacetValue[]>>;
   suggestions(q: string, sessionId: string): Promise<Suggestion[]>;
   /** Personalisation keys, or null to use the legacy ones. */
   affinityDimensions(): Promise<AffinityDimension[] | null>;

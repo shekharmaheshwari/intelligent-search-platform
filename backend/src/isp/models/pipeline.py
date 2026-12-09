@@ -121,6 +121,8 @@ class PipelineSearchResponse(BaseModel):
     found: int
     page: int
     facet_counts: list[dict] = Field(default_factory=list)
+    max_page: int | None = Field(None, description="Deepest page this tab serves at this page size; "
+                                                     "null when the pipeline sets no limit.")
 
     @classmethod
     def from_domain(cls, r: dm.PipelineSearchResult) -> PipelineSearchResponse:

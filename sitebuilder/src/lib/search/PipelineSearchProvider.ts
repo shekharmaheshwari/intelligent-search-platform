@@ -82,6 +82,7 @@ export class PipelineSearchProvider implements SearchProvider {
       facetCounts: toFacetRecord(raw.facet_counts),
       tabs: raw.tabs,
       activeTab: raw.active_tab,
+      maxPage: raw.max_page ?? null,
     };
   }
 
@@ -91,10 +92,10 @@ export class PipelineSearchProvider implements SearchProvider {
 
   async imageSearchAvailable() { return false; }
 
-  /** Facets of a browse over the default tab (shared facets when that is All). */
-  async baseFacets(): Promise<Record<string, FacetValue[]>> {
+  /** Facets of a browse over one tab (`null` = default; All gives the shared facets). */
+  async baseFacets(tab: string | null): Promise<Record<string, FacetValue[]>> {
     const raw = await searchPipeline(this.pipelineId, {
-      q: '*', mode: 'lexical', tab: null, page: 1, per_page: 1, filters: {},
+      q: '*', mode: 'lexical', tab, page: 1, per_page: 1, filters: {},
     });
     return toFacetRecord(raw.facet_counts);
   }

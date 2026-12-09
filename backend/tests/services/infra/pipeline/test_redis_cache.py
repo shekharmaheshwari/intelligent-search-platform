@@ -13,6 +13,7 @@ RESULT = PipelineSearchResult(
     hits=({"document": {"id": "p1", "price": 9.5}, "_source": "phones", "_card": {"title": "P1"}},),
     found=3, page=1,
     facet_counts=({"field_name": "brand", "counts": [{"value": "A", "count": 3}]},),
+    max_page=10,
 )
 
 

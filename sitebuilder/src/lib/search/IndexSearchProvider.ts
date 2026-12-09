@@ -31,7 +31,7 @@ export class IndexSearchProvider implements SearchProvider {
   }
 
   imageSearchAvailable() { return isImageSearchAvailable(this.indexId); }
-  baseFacets()          { return fetchFacets(this.indexId); }
+  baseFacets(_tab?: string | null) { return fetchFacets(this.indexId); }
   suggestions(q: string, sessionId: string) { return fetchSuggestions(this.indexId, q, sessionId); }
   affinityDimensions()  { return fetchAffinityDimensions(this.indexId); }
   sourceOf()            { return this.indexId; }

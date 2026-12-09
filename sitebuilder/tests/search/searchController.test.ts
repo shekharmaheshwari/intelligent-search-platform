@@ -12,18 +12,22 @@ vi.mock('../../src/lib/repository/analyticsRepository.js', () => ({
 }));
 
 import * as ctrl from '../../src/lib/controller/searchController';
-import { activeTab, error, rawItems, tabs, total } from '../../src/lib/stores/searchStore';
+import { activeTab, error, facets, page, rawItems, tabs, total, totalPages } from '../../src/lib/stores/searchStore';
 import { defaultPageConfig } from '../../src/lib/types';
 import type { ProviderQuery, ProviderResult, SearchProvider } from '../../src/lib/search/SearchProvider';
 
-function fakeProvider(kind: 'index' | 'pipeline', answer: (q: ProviderQuery) => ProviderResult) {
+function fakeProvider(
+  kind: 'index' | 'pipeline',
+  answer: (q: ProviderQuery) => ProviderResult,
+  base: (tab: string | null) => Record<string, { value: string; count: number }[]> = () => ({}),
+) {
   const searches: ProviderQuery[] = [];
   const p: SearchProvider = {
     kind,
     search: vi.fn(async q => { searches.push(q); return answer(q); }),
     searchByImage: vi.fn(async () => answer({} as ProviderQuery)),
     imageSearchAvailable: vi.fn(async () => kind === 'index'),
-    baseFacets: vi.fn(async () => ({})),
+    baseFacets: vi.fn(async (tab: string | null) => base(tab)),
     suggestions: vi.fn(async () => []),
     affinityDimensions: vi.fn(async () => null),
     sourceOf: d => d.__source ?? 'idx1',
@@ -69,6 +73,45 @@ describe('searchController with a pipeline', () => {
     expect(ctrl.overviewIndex('all')).toBe('');
   });
 
+  it("doesn't offer All-tab pages the pipeline would refuse", async () => {
+    const { p, searches } = fakeProvider('pipeline', q => ({ ...tabsFor('all'), found: 500, maxPage: q.tab === 'acc' ? null : 10 }));
+    ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1' }, p);
+    await ctrl.load('x');
+    expect(get(totalPages)).toBe(10);                    // not ceil(500 / 12) = 42
+    ctrl.goToPage(11);
+    expect(searches).toHaveLength(1);                    // past the limit: no request
+    ctrl.goToPage(10);
+    await vi.waitFor(() => expect(get(page)).toBe(10));
+    expect(searches.at(-1)!.page).toBe(10);
+  });
+
+  it("switching tab shows that tab's facet values, not the default tab's", async () => {
+    const snapshots: Record<string, Record<string, { value: string; count: number }[]>> = {
+      default: { brand: [{ value: 'Aurora', count: 5 }, { value: 'Nova', count: 2 }] },
+      acc:     { brand: [{ value: 'PadCo', count: 3 }], size: [{ value: 'S', count: 2 }, { value: 'M', count: 1 }] },
+    };
+    const { p } = fakeProvider('pipeline',
+      q => ({ ...tabsFor(q.tab ?? 'all'),
+              facetCounts: q.tab === 'acc' ? { brand: [{ value: 'PadCo', count: 1 }] } : { brand: [{ value: 'Aurora', count: 1 }] } }),
+      tab => snapshots[tab ?? 'default'] ?? {});
+    const cfg = { ...defaultPageConfig(), pipeline_id: 'p1', facets: ['brand', 'size'] };
+    ctrl.init(cfg, p);
+    await Promise.all([ctrl.load(''), ctrl.loadFacets()]);
+    expect(get(facets).size).toEqual([]);                // the default (All) tab has no size facet
+    expect(p.baseFacets).toHaveBeenCalledTimes(1);
+
+    ctrl.setTab('acc');
+    await vi.waitFor(() => expect(get(activeTab)).toBe('acc'));
+    await vi.waitFor(() => expect(get(facets).size?.map(v => v.value)).toEqual(['S', 'M']));
+    expect(get(facets).brand.map(v => v.value)).toEqual(['PadCo']);
+    expect(p.baseFacets).toHaveBeenLastCalledWith('acc');
+
+    ctrl.setTab('all');                                  // back to the default: its snapshot is reused
+    await vi.waitFor(() => expect(get(activeTab)).toBe('all'));
+    await vi.waitFor(() => expect(get(facets).size).toEqual([]));
+    expect(p.baseFacets).toHaveBeenCalledTimes(2);
+  });
+
   it('a failed pipeline search shows the shopper message', async () => {
     const { p } = fakeProvider('pipeline', () => { throw new Error('boom'); });
     ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1' }, p);
@@ -86,6 +129,7 @@ describe('searchController with an index (behaviour unchanged)', () => {
     expect(searches[0]).toMatchObject({ q: 'shoes', tab: null, pinnedHits: ['z'], perPage: 12 });
     expect(get(tabs)).toEqual([]);
     expect(get(activeTab)).toBeNull();
+    expect(get(totalPages)).toBe(1);
     expect(logImpressions).toHaveBeenCalledWith('idx1', expect.any(String), 'shoes', [{ doc_id: 'a', rank: 0 }]);
   });
 

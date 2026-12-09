@@ -21,8 +21,10 @@ let provider: SearchProvider | null = null;
 let perPage     = 12;
 let priceField  = 'price';
 let facetFields: string[] = [];
-/** Unscoped facet snapshot — fills values the current search's facet_counts leaves out. */
+/** Unscoped facet snapshot of the shown tab — fills values its facet_counts leaves out. */
 let baseFacets: Record<string, FacetValue[]> = {};
+/** Snapshots per pipeline tab ('' = the default tab; an index only uses ''). */
+let baseByTab = new Map<string, Promise<Record<string, FacetValue[]>>>();
 /** Pinned doc IDs from a picked suggestion; kept while that query is being paged/filtered. */
 let pinned: string[] = [];
 let requestSeq = 0;
@@ -37,6 +39,19 @@ export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg
   sortFields.set({ price: priceField });
   tabs.set([]);
   activeTab.set(null);
+  baseFacets = {};
+  baseByTab = new Map();
+}
+
+/** The tab's unscoped facets, fetched once per tab (failures give none). */
+function baseFacetsFor(tab: string | null) {
+  const key = tab ?? '';
+  let snap = baseByTab.get(key);
+  if (!snap) {
+    snap = provider ? provider.baseFacets(tab).catch(() => ({})) : Promise.resolve({});
+    baseByTab.set(key, snap);
+  }
+  return snap;
 }
 
 function buildFilters(): Record<string, string[]> {
@@ -122,18 +137,29 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
   try {
     if (trimmed && !image) recordSearch(trimmed);
     const filters = buildFilters();
+    const tab = get(activeTab);
+    baseFacetsFor(tab);                           // fetched alongside the search, once per tab
     const raw: ProviderResult = image
       ? await p.searchByImage({ image: image.dataUrl, q: trimmed, page: pg, perPage, filters })
       : await p.search({
-          q: trimmed, mode: get(mode), filters, page: pg, perPage, tab: get(activeTab),
+          q: trimmed, mode: get(mode), filters, page: pg, perPage, tab,
           actionHistory: getHistory(), pinnedHits: pinned,
         });
     if (seq !== requestSeq) return;               // a newer search has started
+    // The default tab's snapshot is also that tab's, by name.
+    if (tab === null && raw.activeTab && !baseByTab.has(raw.activeTab)) {
+      baseByTab.set(raw.activeTab, baseFacetsFor(null));
+    }
+    const base = await baseFacetsFor(raw.activeTab);
+    if (seq !== requestSeq) return;
+    baseFacets = base;
 
     const docs = raw.docs;
     rawItems.set(docs);
     total.set(raw.found);
-    totalPages.set(Math.ceil(raw.found / perPage));
+    // A pipeline's All tab serves only so many pages; don't offer the rest.
+    const pages = Math.ceil(raw.found / perPage);
+    totalPages.set(raw.maxPage ? Math.min(pages, raw.maxPage) : pages);
     tabs.set(raw.tabs);
     activeTab.set(raw.activeTab);
     // ISP computes hybrid facet_counts from the keyword leg only (e.g. 2 docs while
@@ -194,11 +220,10 @@ export function overviewIndex(tab: string | null): string {
 
 export async function loadFacets() {
   if (!provider) return;
-  try {
-    baseFacets = await provider.baseFacets();
-  } catch {
-    baseFacets = {};
-  }
+  const tab = get(activeTab);
+  const base = await baseFacetsFor(tab);
+  if (get(activeTab) !== tab) return;           // a search has since shown a tab; it set the facets
+  baseFacets = base;
   // Only fill the sidebar if no search response has done it yet.
   facets.update(f => (Object.keys(f).length ? f : mergeFacets(undefined)));
 }

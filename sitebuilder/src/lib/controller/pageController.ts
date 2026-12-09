@@ -50,7 +50,7 @@ export async function loadPipelineFields(id: string): Promise<FieldConfig[]> {
   let tabs: string[] = [];
   try {
     const [facets, info] = await Promise.all([
-      new PipelineSearchProvider(id).baseFacets(),
+      new PipelineSearchProvider(id).baseFacets(null),
       fetchPipelinePublic(id),
     ]);
     fields = Object.keys(facets).map(name => ({ name, type: 'string', searchable: false, facet: true }));

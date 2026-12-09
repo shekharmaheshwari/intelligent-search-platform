@@ -41,6 +41,20 @@ describe('PipelineSearchProvider', () => {
     expect(r.docs[0]).toMatchObject({ id: 'd1', __source: 'phones', __title: 'Aurora X', __price: 799, __image: 'a.png' });
   });
 
+  it('passes on the deepest page the tab serves', async () => {
+    stubFetch({ '/v1/pipelines/p1/search/public': () => pipelineResponse({ max_page: 10 }) });
+    expect((await new PipelineSearchProvider('p1').search(query)).maxPage).toBe(10);
+  });
+
+  it("takes a tab's facet snapshot from that tab", async () => {
+    const { calls } = stubFetch({ '/v1/pipelines/p1/search/public': () => pipelineResponse() });
+    const p = new PipelineSearchProvider('p1');
+    await p.baseFacets('acc');
+    await p.baseFacets(null);
+    expect(calls.map(c => c.body.tab)).toEqual(['acc', null]);
+    expect(calls[0].body).toMatchObject({ q: '*', per_page: 1, filters: {} });
+  });
+
   it('browses with "*" and keyword mode when there is no query', async () => {
     const { calls } = stubFetch({ '/v1/pipelines/p1/search/public': () => pipelineResponse() });
     await new PipelineSearchProvider('p1').search({ ...query, q: '', tab: null });

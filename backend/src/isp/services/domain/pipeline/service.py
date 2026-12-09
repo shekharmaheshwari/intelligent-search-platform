@@ -49,6 +49,11 @@ _COUNT_ONLY = 1
 MAX_SOURCE_FETCH = 250
 
 
+def all_tab_max_page(p: Pipeline, per_page: int) -> int:
+    """Deepest page the merged All tab serves at this page size."""
+    return max(1, min(p.settings.max_all_page, MAX_SOURCE_FETCH // per_page))
+
+
 class PipelineService:
     def __init__(self, repo: PipelineRepository, searcher: SourceSearcher,
                  cache: ResultCache | None = None, cache_ttl_s: int = 30):
@@ -117,10 +122,9 @@ class PipelineService:
         p = await self.get(ref)
         sources = p.enabled_sources()
         active = self._resolve_tab(p, sources, tab)
-        if active == ALL_TAB and (query.page > p.settings.max_all_page
-                                  or query.page * query.per_page > MAX_SOURCE_FETCH):
-            limit = min(p.settings.max_all_page, MAX_SOURCE_FETCH // query.per_page)
-            raise PageTooDeep(f"The All tab serves up to page {limit} at this page size")
+        if active == ALL_TAB and query.page > all_tab_max_page(p, query.per_page):
+            raise PageTooDeep(f"The All tab serves up to page {all_tab_max_page(p, query.per_page)} "
+                              "at this page size")
 
         key = self._cache_key(p, active, query)
         if self._cache:
@@ -192,16 +196,18 @@ class PipelineService:
             merged = get_strategy(p.settings.merge_strategy)(results, query.page * query.per_page)
             hits = merged[(query.page - 1) * query.per_page:]
             found, facets = total, shared_facets(results)
+            max_page = all_tab_max_page(p, query.per_page)
         else:
             r = by_id[active]
             hits = [{**h, "_source": active} for h in r.hits]
-            found, facets = r.found, list(r.facet_counts)
+            found, facets, max_page = r.found, list(r.facet_counts), None
 
         mappings = {s.index_id: s.card_mapping for s in sources}
         hits = [{**h, "_card": card_for(h.get("document", {}), mappings.get(h["_source"], {}))}
                 for h in hits]
         return PipelineSearchResult(active_tab=active, tabs=tuple(tabs), hits=tuple(hits),
-                                    found=found, page=query.page, facet_counts=tuple(facets))
+                                    found=found, page=query.page, facet_counts=tuple(facets),
+                                    max_page=max_page)
 
     @staticmethod
     def _cache_key(p: Pipeline, active: str, query: SourceQuery) -> str:

@@ -32,6 +32,7 @@ def result_from_json(raw: str | bytes) -> PipelineSearchResult:
         found=d["found"],
         page=d["page"],
         facet_counts=tuple(d.get("facet_counts") or ()),
+        max_page=d.get("max_page"),
     )
 
 

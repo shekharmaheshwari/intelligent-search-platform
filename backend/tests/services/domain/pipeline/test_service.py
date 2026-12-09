@@ -90,6 +90,15 @@ def test_all_tab_fetch_never_exceeds_the_per_source_cap():
         _run(svc.search("p1", SourceQuery(q="x", page=deepest + 1, per_page=per_page)))
 
 
+def test_results_report_the_deepest_page_a_tab_serves():
+    # The All tab is limited by max_all_page and by the per-source fetch cap;
+    # a source tab pages its own index, so the pipeline sets no limit.
+    svc, _ = _svc(_pipeline(max_all_page=10))
+    assert _run(svc.search("p1", SourceQuery(q="x", per_page=12))).max_page == 10
+    assert _run(svc.search("p1", SourceQuery(q="x", per_page=50))).max_page == MAX_SOURCE_FETCH // 50
+    assert _run(svc.search("p1", SourceQuery(q="x", per_page=12), tab="acc")).max_page is None
+
+
 # ── Source tabs ──────────────────────────────────────────────────────────────
 
 def test_source_tab_pages_the_active_source_and_counts_the_others():

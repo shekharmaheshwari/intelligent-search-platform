@@ -101,9 +101,11 @@ async def test_search_returns_tabs_hits_and_cards(api):
     assert [(t["key"], t["found"]) for t in body["tabs"]] == [("all", 5), ("phones", 3), ("acc", 2)]
     assert [h["_source"] for h in body["hits"]] == ["phones", "acc", "phones"]
     assert body["hits"][0]["_card"]["title"] == "PHONES-0"
+    assert body["max_page"] == 10                     # pages past this would be refused
 
     acc = (await api.post("/v1/pipelines/mobile-store/search/public", json={"q": "x", "tab": "acc"})).json()
     assert acc["active_tab"] == "acc" and {h["_source"] for h in acc["hits"]} == {"acc"}
+    assert acc["max_page"] is None
 
 
 async def test_public_view_lists_tabs_without_internal_settings(api):
