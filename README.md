@@ -1,12 +1,5 @@
 
-
-
-
-<img width="1280" height="667" alt="isp-demo" src="https://github.com/user-attachments/assets/5a8d87e2-3636-4f99-bc95-98782a6b274d" />
-
-
-
-
+<img width="1280" height="635" alt="isp-demo (1)" src="https://github.com/user-attachments/assets/66d9e767-fd19-450d-8700-bd8f2efe7c14" />
 
 
 
