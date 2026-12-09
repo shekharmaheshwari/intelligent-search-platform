@@ -196,6 +196,18 @@ def test_personalised_browse_scans_pages_reranks_and_paginates(fake, monkeypatch
     assert [h["document"]["id"] for h in out2["hits"]] == ["d1"]
 
 
+def test_personalised_browse_keeps_facets_across_pages(fake):
+    # More hits than one Typesense page: facets are asked for on page 1 only,
+    # and must survive the later pages (they used to come back empty).
+    fake["state"]["meta"] = _meta(boost_rules=[{"any": "rule"}])
+    fake["state"]["pages"] = [[{"document": {"id": f"a{i}"}} for i in range(3)],
+                              [{"document": {"id": f"b{i}"}} for i in range(2)]]
+    out = _run(True, q="", per_page=2, page=1)
+    assert [c[1][3] for c in fake["calls"] if c[0] == "search_documents"] == [1, 2]   # scanned both pages
+    assert out["found"] == 5
+    assert out["facet_counts"] == ["fc"]
+
+
 def test_unknown_index_is_404(fake):
     with pytest.raises(HTTPException) as e:
         asyncio.run(search_router.search_public("nope", SearchRequest(q="x")))

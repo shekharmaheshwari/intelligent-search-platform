@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
   import { dndzone } from 'svelte-dnd-action';
-  import { config, selectedId, reorderBlocks, pipelineTabs } from '../../lib/stores/builderStore.js';
+  import { config, selectedId, reorderBlocks, pipelineTabs, editingTab } from '../../lib/stores/builderStore.js';
+  import { editTab } from '../../lib/controller/pageController.js';
   import NavBlock    from './blocks/NavBlock.svelte';
   import SearchBlock from './blocks/SearchBlock.svelte';
   import GridBlock   from './blocks/GridBlock.svelte';
@@ -58,7 +59,8 @@
             <SearchBlock accent_color={$config.accent_color} theme={$config.theme} {camera} />
           {:else if block.type === 'grid'}
             <GridBlock columns={$config.grid.desktop} accent_color={$config.accent_color} theme={$config.theme}
-                       tabs={$config.pipeline_id ? $pipelineTabs : []} />
+                       tabs={$config.pipeline_id ? $pipelineTabs : []} activeTab={$editingTab}
+                       on:tab={e => editTab(e.detail)} />
           {:else if block.type === 'footer'}
             <FooterBlock footer_text={$config.footer_text} accent_color={$config.accent_color} theme={$config.theme} />
           {/if}

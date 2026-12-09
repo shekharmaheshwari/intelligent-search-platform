@@ -27,6 +27,31 @@ export const PIPELINE_CARD: Pick<CardConfig,
 
 const SUGGESTION_LIMIT = 8;
 
+const CARD_ROLES = ['title', 'price', 'image', 'badge', 'url', 'subtitle'] as const;
+const SEGMENT = /^([^[\]]+)((?:\[\d+\])*)$/;
+
+/** Read a dot path with optional list indexes (`price.amount`, `images[0]`), as ISP does. */
+export function resolvePath(doc: unknown, path: string): unknown {
+  if (!path) return undefined;
+  let cur: any = doc;
+  for (const part of path.split('.')) {
+    const m = SEGMENT.exec(part);
+    if (!m || cur === null || typeof cur !== 'object' || Array.isArray(cur)) return undefined;
+    cur = cur[m[1]];
+    for (const idx of m[2].matchAll(/\[(\d+)\]/g)) {
+      const i = Number(idx[1]);
+      if (!Array.isArray(cur) || i >= cur.length) return undefined;
+      cur = cur[i];
+    }
+  }
+  return cur;
+}
+
+/** Card values for a source's raw document, like ISP's `_card` (unmapped roles use the same-named field). */
+export function cardFor(doc: Record<string, any>, mapping: Record<string, string> = {}): Record<string, unknown> {
+  return Object.fromEntries(CARD_ROLES.map(role => [role, resolvePath(doc, mapping[role] || role)]));
+}
+
 export function toDocument(hit: PipelineHit): Record<string, any> {
   const c = hit._card ?? {};
   return {
@@ -108,6 +133,16 @@ export class PipelineSearchProvider implements SearchProvider {
   }
 
   async affinityDimensions() { return null; }
+
+  /** Raw documents from a source tab's index get that source's card mapping. */
+  async cardMapper(tab: string | null): Promise<(doc: Record<string, any>) => Record<string, any>> {
+    let mapping: Record<string, string> = {};
+    try {
+      mapping = (await this.publicInfo()).tabs.find(t => t.key === tab)?.card_mapping ?? {};
+    } catch { /* fall back to same-named fields */ }
+    const source = tab ?? '';
+    return doc => toDocument({ document: doc, _source: source, _card: cardFor(doc, mapping) });
+  }
 
   sourceOf(doc: Record<string, any>): string { return doc[SOURCE_KEY] ?? ''; }
 

@@ -5,21 +5,23 @@ import {
   rawItems, total, totalPages, page, query, loading, error,
   facets, activeFilters, priceBands, sort, mode,
   suggestions, showSugg, activeSuggIdx,
-  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, PRICE_BANDS,
+  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, shownFacets, activeChat, PRICE_BANDS,
   type FacetOption,
 } from '../stores/searchStore.js';
 import { ApiError } from '../repository/ispRepository.js';
 import { recordImpressions, recordClick as _recordClick, sessionId } from './analyticsController.js';
 import { getHistory, recordSearch, setAffinityDimensions } from '../services/actionHistoryService.js';
 import { pushQueryToUrl } from '../helpers/urlSync.js';
-import { effectiveCard, providerFor } from '../search/pageSource.js';
+import { chatFor, effectiveCard, facetsFor, providerFor } from '../search/pageSource.js';
 import type { ProviderResult, SearchProvider } from '../search/SearchProvider.js';
 import type { FacetValue, PageConfig, SearchMode, SortKey, Suggestion } from '../types.js';
 
 /** What this page searches (an index or a pipeline); null until init(). */
 let provider: SearchProvider | null = null;
+let pageCfg: PageConfig | null = null;
 let perPage     = 12;
 let priceField  = 'price';
+/** Facet fields of the shown tab (the page's own on an index page). */
 let facetFields: string[] = [];
 /** Unscoped facet snapshot of the shown tab — fills values its facet_counts leaves out. */
 let baseFacets: Record<string, FacetValue[]> = {};
@@ -32,6 +34,7 @@ let sugTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg)) {
   provider    = p;
+  pageCfg     = cfg;
   perPage     = cfg.grid.per_page ?? 12;
   priceField  = effectiveCard(cfg).price_field || 'price';
   facetFields = cfg.facets;
@@ -41,6 +44,27 @@ export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg
   activeTab.set(null);
   baseFacets = {};
   baseByTab = new Map();
+  activeChat.set(null);
+  showTab(null, {});
+}
+
+/** Point the sidebar's facet fields and the chat at the tab now shown. */
+function showTab(tab: string | null, base: Record<string, FacetValue[]>) {
+  if (!pageCfg) return;
+  facetFields = facetsFor(pageCfg, tab, Object.keys(base));
+  shownFacets.set(facetFields);
+  void updateChat(tab);
+}
+
+async function updateChat(tab: string | null) {
+  const want = pageCfg ? chatFor(pageCfg, tab) : null;
+  if (!want || !provider) { activeChat.set(null); return; }
+  if (get(activeChat)?.indexId === want.indexId) return;     // same chat: keep the conversation
+  const p = provider;
+  const prepare = await p.cardMapper(tab);
+  // Ignore it if the page or the tab has changed meanwhile.
+  if (p !== provider || chatFor(pageCfg!, get(activeTab) ?? tab)?.indexId !== want.indexId) return;
+  activeChat.set({ ...want, prepare });
 }
 
 /** The tab's unscoped facets, fetched once per tab (failures give none). */
@@ -153,6 +177,7 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
     const base = await baseFacetsFor(raw.activeTab);
     if (seq !== requestSeq) return;
     baseFacets = base;
+    showTab(raw.activeTab, base);
 
     const docs = raw.docs;
     rawItems.set(docs);
@@ -194,10 +219,17 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
 /** Re-run the current query (after a filter/mode change), back on page 1. */
 function reload() { load(get(query), 1); }
 
-/** Pipeline pages: show another tab, for the same query and filters, from page 1. */
-export function setTab(key: string) {
+/**
+ * Pipeline pages: show another tab, for the same query, from page 1. Filters
+ * on fields the new tab doesn't offer are dropped — that source can't filter
+ * on them, so it would be skipped and show nothing.
+ */
+export async function setTab(key: string) {
   if (key === get(activeTab)) return;
   activeTab.set(key);
+  const fields = facetsFor(pageCfg!, key, Object.keys(await baseFacetsFor(key)));
+  if (get(activeTab) !== key) return;              // another tab was picked meanwhile
+  activeFilters.update(f => Object.fromEntries(Object.entries(f).filter(([field]) => fields.includes(field))));
   reload();
 }
 

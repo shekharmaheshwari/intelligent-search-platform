@@ -149,6 +149,14 @@ export interface Block {
   visible: boolean;
 }
 
+/** Settings for one tab of a pipeline page. */
+export interface TabConfig {
+  /** Sidebar facets on this tab; null/absent = every facet field of that source. */
+  facets?: string[] | null;
+  /** Chat on this tab, answered from that source's index (never on the All tab). */
+  chat?:   Partial<ChatConfig>;
+}
+
 export interface PageConfig {
   /** The page searches one index… */
   index_id:     string;
@@ -166,6 +174,8 @@ export interface PageConfig {
   theme:        ThemeConfig;
   blocks:       Block[];
   footer_text:  string;
+  /** Pipeline pages: settings per tab, keyed by the source's index id. */
+  tabs:         Record<string, TabConfig>;
 }
 
 export interface PageRecord {
@@ -266,7 +276,12 @@ export function withDefaults(cfg: PageConfig): PageConfig {
     chat:     { ...d.chat,     ...cfg.chat },
     features: { ...d.features, ...(cfg.features ?? {}) },
     theme:    { ...d.theme,    ...(cfg.theme ?? {}) },
+    tabs:     cfg.tabs ?? {},
   };
+}
+
+export function defaultChat(): ChatConfig {
+  return { enabled: false, title: 'Assistant', placeholder: 'Ask anything…', starters: [], suggestions: true };
 }
 
 export function defaultPageConfig(): PageConfig {
@@ -289,7 +304,7 @@ export function defaultPageConfig(): PageConfig {
       show_in_stock:  true,
     },
     grid: { desktop: 3, tablet: 2, mobile: 1, per_page: 12 },
-    chat: { enabled: false, title: 'Assistant', placeholder: 'Ask anything…', starters: [], suggestions: true },
+    chat: defaultChat(),
     features: defaultFeatures(),
     theme:    defaultTheme(),
     blocks: [
@@ -299,5 +314,6 @@ export function defaultPageConfig(): PageConfig {
       { id: 'footer', type: 'footer', visible: true },
     ],
     footer_text: '',
+    tabs: {},
   };
 }

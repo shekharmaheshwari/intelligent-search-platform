@@ -57,6 +57,11 @@ export interface SearchProvider {
   affinityDimensions(): Promise<AffinityDimension[] | null>;
   /** Index that holds `doc` (analytics are recorded per index). */
   sourceOf(doc: Record<string, any>): string;
+  /**
+   * Turns a raw document from `tab`'s index (e.g. a chat answer's products)
+   * into what the page's cards read. Identity for an index page.
+   */
+  cardMapper(tab: string | null): Promise<(doc: Record<string, any>) => Record<string, any>>;
   /** Index the AI overview runs on for this tab; '' when it can't (several indexes). */
   overviewIndex(activeTab: string | null): string;
 }

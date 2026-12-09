@@ -17,6 +17,8 @@
   export let accent:   string = '#6366f1';
   /** Product clicks open the page's quick-view modal instead of the product link. */
   export let quickView = false;
+  /** Turns a product from this index into what `card` reads (a pipeline source's card mapping). */
+  export let prepare: (doc: Record<string, any>) => Record<string, any> = doc => doc;
 
   /** Cards a direct (suggestion) search returns. */
   const SUGGESTION_RESULTS = 6;
@@ -84,7 +86,7 @@
     try {
       await streamChat(indexId, q, history, ev => {
         if (ev.type === 'text')          updateLast(m => ({ ...m, content: m.content + (ev.content ?? '') }));
-        else if (ev.type === 'products') updateLast(m => ({ ...m, products: ev.products ?? [] }));
+        else if (ev.type === 'products') updateLast(m => ({ ...m, products: (ev.products ?? []).map(prepare) }));
         else if (ev.type === 'error')    updateLast(m => ({ ...m, content: ev.content || 'Something went wrong.' }));
         scrollBottom();
       });
@@ -115,7 +117,7 @@
         actionHistory: getHistory(),
         pinnedHits: s.featured_doc_ids,
       });
-      const products = data.hits.map(h => h.document);
+      const products = data.hits.map(h => prepare(h.document));
       recordSearch(q);
       logProductImpressions(q, products);
       updateLast(m => ({

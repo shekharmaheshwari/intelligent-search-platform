@@ -12,7 +12,7 @@ vi.mock('../../src/lib/repository/analyticsRepository.js', () => ({
 }));
 
 import * as ctrl from '../../src/lib/controller/searchController';
-import { activeTab, error, facets, page, rawItems, tabs, total, totalPages } from '../../src/lib/stores/searchStore';
+import { activeChat, activeFilters, activeTab, error, facets, page, rawItems, shownFacets, tabs, total, totalPages } from '../../src/lib/stores/searchStore';
 import { defaultPageConfig } from '../../src/lib/types';
 import type { ProviderQuery, ProviderResult, SearchProvider } from '../../src/lib/search/SearchProvider';
 
@@ -32,6 +32,7 @@ function fakeProvider(
     affinityDimensions: vi.fn(async () => null),
     sourceOf: d => d.__source ?? 'idx1',
     overviewIndex: t => (kind === 'index' ? 'idx1' : t && t !== 'all' ? t : ''),
+    cardMapper: vi.fn(async (tab: string | null) => (doc: Record<string, any>) => ({ ...doc, __from: tab })),
   };
   return { p, searches };
 }
@@ -112,6 +113,42 @@ describe('searchController with a pipeline', () => {
     expect(p.baseFacets).toHaveBeenCalledTimes(2);
   });
 
+  it("each tab shows its own facets and drops filters the new tab can't apply", async () => {
+    const { p, searches } = fakeProvider('pipeline',
+      q => ({ ...tabsFor(q.tab ?? 'all'), facetCounts: {} }),
+      tab => ({ all: { brand: [] }, phones: { brand: [], storage: [] }, acc: { brand: [], colour: [] } } as any)[tab ?? 'all'] ?? {});
+    ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1', facets: ['brand'], tabs: { acc: { facets: ['colour'] } } }, p);
+    await ctrl.load('x');
+    expect(get(shownFacets)).toEqual(['brand']);
+
+    activeFilters.set({ brand: ['A'] });
+    ctrl.setTab('phones');                               // no settings: every facet of Phones, brand kept
+    await vi.waitFor(() => expect(get(shownFacets)).toEqual(['brand', 'storage']));
+    expect(searches.at(-1)).toMatchObject({ tab: 'phones', filters: { brand: ['A'] } });
+
+    ctrl.setTab('acc');                                  // only colour: the brand filter is dropped
+    await vi.waitFor(() => expect(get(shownFacets)).toEqual(['colour']));
+    expect(searches.at(-1)).toMatchObject({ tab: 'acc', filters: {} });
+    expect(get(activeFilters)).toEqual({});
+  });
+
+  it('chat follows the tab: its index answers, with products mapped to cards', async () => {
+    const { p } = fakeProvider('pipeline', q => tabsFor(q.tab ?? 'all'));
+    ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1',
+      tabs: { acc: { chat: { enabled: true, title: 'Accessory help' } } } }, p);
+    await ctrl.load('x');
+    expect(get(activeChat)).toBeNull();                  // All tab: no chat
+
+    ctrl.setTab('acc');
+    await vi.waitFor(() => expect(get(activeChat)?.indexId).toBe('acc'));
+    const chat = get(activeChat)!;
+    expect(chat.chat).toMatchObject({ enabled: true, title: 'Accessory help' });
+    expect(chat.prepare({ id: 'd' })).toEqual({ id: 'd', __from: 'acc' });
+
+    ctrl.setTab('phones');
+    await vi.waitFor(() => expect(get(activeChat)).toBeNull());
+  });
+
   it('a failed pipeline search shows the shopper message', async () => {
     const { p } = fakeProvider('pipeline', () => { throw new Error('boom'); });
     ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1' }, p);
@@ -122,6 +159,15 @@ describe('searchController with a pipeline', () => {
 });
 
 describe('searchController with an index (behaviour unchanged)', () => {
+  it("the page's chat answers from the index", async () => {
+    const base = defaultPageConfig();
+    const { p } = fakeProvider('index', () => ({ docs: [], found: 0, tabs: [], activeTab: null }));
+    ctrl.init({ ...base, index_id: 'idx1', chat: { ...base.chat, enabled: true } }, p);
+    await vi.waitFor(() => expect(get(activeChat)?.indexId).toBe('idx1'));
+    ctrl.init({ ...base, index_id: 'idx1' }, p);
+    expect(get(activeChat)).toBeNull();
+  });
+
   it('has no tabs and records analytics for the index', async () => {
     const { p, searches } = fakeProvider('index', () => ({ docs: [{ id: 'a' }], found: 1, tabs: [], activeTab: null }));
     ctrl.init({ ...defaultPageConfig(), index_id: 'idx1' }, p);
@@ -130,6 +176,7 @@ describe('searchController with an index (behaviour unchanged)', () => {
     expect(get(tabs)).toEqual([]);
     expect(get(activeTab)).toBeNull();
     expect(get(totalPages)).toBe(1);
+    expect(get(shownFacets)).toEqual(defaultPageConfig().facets);
     expect(logImpressions).toHaveBeenCalledWith('idx1', expect.any(String), 'shoes', [{ doc_id: 'a', rank: 0 }]);
   });
 

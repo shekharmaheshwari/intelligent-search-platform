@@ -20,9 +20,9 @@
   import {
     items, total, totalPages, page, query, loading, error,
     activeFilters, priceBands, sort, mode, suggestions, showSugg, activeSuggIdx,
-    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab,
+    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab, shownFacets, activeChat,
   } from '../../lib/stores/searchStore.js';
-  import { chatEnabled, effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
+  import { effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
   import { recordView } from '../../lib/services/actionHistoryService.js';
   import { readQueryFromUrl } from '../../lib/helpers/urlSync.js';
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
@@ -66,8 +66,9 @@
   $: logoSrc   = safeImage(theme.logo_image);
   $: heroSrc   = theme.hero_style === 'image' ? safeImage(theme.hero_image) : '';
   $: showPrice = feat.price_filter && !!card.price_field;
+  // The shown tab's facet fields (a pipeline page can set them per tab).
   // The price field gets bands instead of raw value checkboxes.
-  $: facetFields = showPrice ? cfg.facets.filter(f => f !== card.price_field) : cfg.facets;
+  $: facetFields = showPrice ? $shownFacets.filter(f => f !== card.price_field) : $shownFacets;
   $: hasSidebar = facetFields.length > 0 || showPrice;
   $: canImage = feat.image_search && $imageSearchAvailable;
   $: from = $total === 0 ? 0 : ($page - 1) * perPage + 1;
@@ -425,8 +426,12 @@
 
   {/each}
 
-{#if chatEnabled(cfg)}
-  <ChatWidget indexId={cfg.index_id} chat={cfg.chat} {card} {accent} quickView={feat.quick_view} />
+{#if $activeChat}
+  <!-- A pipeline page's chat follows the tab; another source starts a new conversation. -->
+  {#key $activeChat.indexId}
+    <ChatWidget indexId={$activeChat.indexId} chat={$activeChat.chat} prepare={$activeChat.prepare}
+                {card} {accent} quickView={feat.quick_view} />
+  {/key}
 {/if}
 
 {#if feat.quick_view}

@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
   import type { ThemeConfig } from '../../../lib/types.js';
   import { defaultTheme } from '../../../lib/types.js';
   import { themeStyle } from '../../../lib/helpers/themeHelper.js';
@@ -10,8 +11,12 @@
   export let columns:      number = 3;
   export let accent_color: string;
   export let theme:        ThemeConfig = defaultTheme();
-  /** Pipeline pages: source tab labels shown above the grid. */
-  export let tabs:         string[] = [];
+  /** Pipeline pages: the tabs shown above the grid. Clicking one picks it for configuring. */
+  export let tabs:         { key: string; label: string }[] = [];
+  /** The tab being configured. */
+  export let activeTab:    string = '';
+
+  const dispatch = createEventDispatcher<{ tab: string }>();
 
   $: style = `${themeStyle(theme, accent_color)};--cols:${columns}`;
 </script>
@@ -19,8 +24,12 @@
 <!-- Mock grid using the same theme variables as the published card. -->
 <div class="block-preview grid-preview" {style}>
   {#if tabs.length}
-    <div class="mock-tabs" aria-label="Result tabs (preview)">
-      {#each tabs as t, i}<span class="mock-tab" class:on={i === 0}>{t}</span>{/each}
+    <div class="mock-tabs" role="tablist" aria-label="Result tabs — pick one to configure its facets and chat">
+      {#each tabs as t}
+        <button type="button" role="tab" class="mock-tab" class:on={t.key === activeTab}
+                aria-selected={t.key === activeTab} title="Configure the {t.label} tab"
+                on:click={() => dispatch('tab', t.key)}>{t.label}</button>
+      {/each}
     </div>
   {/if}
   <div class="mock-grid">
@@ -41,7 +50,9 @@
 
 <style>
   .mock-tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--border); overflow: hidden; }
-  .mock-tab  { padding: 6px 12px; font-size: 12px; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .mock-tab  { padding: 6px 12px; font-size: 12px; color: var(--text-muted); border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+               white-space: nowrap; background: none; font-family: inherit; cursor: pointer; }
+  .mock-tab:hover { color: var(--text); }
   .mock-tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
   .grid-preview { padding: 16px 20px; background: var(--bg); border-radius: 6px; font-family: var(--font); }
   .mock-grid    { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: calc(var(--gap) * 0.6); }

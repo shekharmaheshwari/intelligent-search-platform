@@ -3,6 +3,7 @@
 import { get } from 'svelte/store';
 import {
   config, savedPageId, saving, saveError, ispIndexes, ispPipelines, indexFields, pipelineTabs, patchConfig,
+  editingTab, tabFacetOptions,
 } from '../stores/builderStore.js';
 import { fetchIndexes, fetchIndexFields } from '../repository/ispRepository.js';
 import { fetchPipelinePublic, fetchPipelines } from '../repository/pipelineRepository.js';
@@ -46,34 +47,50 @@ export async function loadPipelineFields(id: string): Promise<FieldConfig[]> {
   const seq = ++fieldsSeq;
   indexFields.set([]);
   pipelineTabs.set([]);
+  tabFacetOptions.set({});
+  editingTab.set('all');
   let fields: FieldConfig[] = [];
-  let tabs: string[] = [];
+  let tabs: { key: string; label: string }[] = [];
   try {
     const [facets, info] = await Promise.all([
       new PipelineSearchProvider(id).baseFacets(null),
       fetchPipelinePublic(id),
     ]);
     fields = Object.keys(facets).map(name => ({ name, type: 'string', searchable: false, facet: true }));
-    tabs = info.tabs.map(t => t.label);
+    tabs = info.tabs.map(t => ({ key: t.key, label: t.label }));
   } catch { /* pipeline gone or ISP unreachable */ }
   if (seq === fieldsSeq) {
     indexFields.set(fields);
     pipelineTabs.set(tabs);
+    if (tabs.length && !tabs.some(t => t.key === 'all')) editingTab.set(tabs[0].key);
   }
   return fields;
+}
+
+/**
+ * Pick the pipeline tab to configure, and load that source's facet fields
+ * (those marked as facets on the index in ISP) the first time.
+ */
+export async function editTab(key: string): Promise<void> {
+  editingTab.set(key);
+  if (key === 'all' || get(tabFacetOptions)[key]) return;
+  let names: string[] = [];
+  try { names = (await fetchIndexFields(key)).filter(f => f.facet).map(f => f.name); } catch { /* index gone */ }
+  tabFacetOptions.update(o => ({ ...o, [key]: names }));
 }
 
 /** Fields for whatever the page is built on (keeps the page's saved choices). */
 export function loadSourceFields(cfg: { index_id: string; pipeline_id: string }): Promise<FieldConfig[]> {
   if (cfg.pipeline_id) return loadPipelineFields(cfg.pipeline_id);
   pipelineTabs.set([]);
+  editingTab.set('all');
   return loadIndexFields(cfg.index_id);
 }
 
 /** Picking another index or pipeline: load its fields and default to all of its facets. */
 export async function onSourceChange(choice: SourceChoice): Promise<void> {
   const patch = sourcePatch(choice);
-  patchConfig(patch);
+  patchConfig({ ...patch, tabs: {} });            // tab settings belong to the old pipeline
   const fields = await loadSourceFields(patch);
   patchConfig({ facets: fields.filter(f => f.facet).map(f => f.name) });
 }

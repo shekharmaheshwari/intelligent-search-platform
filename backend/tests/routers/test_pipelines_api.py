@@ -113,8 +113,9 @@ async def test_public_view_lists_tabs_without_internal_settings(api):
     res = await api.get("/v1/pipelines/mobile-store/public")
     assert res.status_code == 200
     body = res.json()
-    assert body["tabs"] == [{"key": "all", "label": "All"}, {"key": "phones", "label": "Phones"},
-                            {"key": "acc", "label": "Accessories"}]
+    assert body["tabs"] == [{"key": "all", "label": "All", "card_mapping": {}},
+                            {"key": "phones", "label": "Phones", "card_mapping": {"title": "name"}},
+                            {"key": "acc", "label": "Accessories", "card_mapping": {}}]
     assert body["default_tab"] == "all"
     assert "sources" not in body and "settings" not in body
 

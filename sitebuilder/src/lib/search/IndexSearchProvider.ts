@@ -34,6 +34,7 @@ export class IndexSearchProvider implements SearchProvider {
   baseFacets(_tab?: string | null) { return fetchFacets(this.indexId); }
   suggestions(q: string, sessionId: string) { return fetchSuggestions(this.indexId, q, sessionId); }
   affinityDimensions()  { return fetchAffinityDimensions(this.indexId); }
+  async cardMapper(_tab?: string | null) { return (doc: Record<string, any>) => doc; }
   sourceOf()            { return this.indexId; }
   overviewIndex()       { return this.indexId; }
 }

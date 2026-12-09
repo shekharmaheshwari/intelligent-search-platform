@@ -35,10 +35,38 @@ describe('published page built on a pipeline', () => {
 
     await fireEvent.click(tabs[2]);
     await vi.waitFor(() => expect(screen.getAllByRole('tab')[2].getAttribute('aria-selected')).toBe('true'));
-    const searches = calls.filter(c => c.path === '/v1/pipelines/p1/search/public' && c.body.per_page !== 1);
-    expect(searches.at(-1)!.body).toMatchObject({ tab: 'acc', page: 1 });
+    const searches = () => calls.filter(c => c.path === '/v1/pipelines/p1/search/public' && c.body.per_page !== 1);
+    await vi.waitFor(() => expect(searches().at(-1)!.body).toMatchObject({ tab: 'acc', page: 1 }));
     await flush();
     expect(screen.queryByText('Aurora X')).toBeNull();
+  });
+
+  it('shows each tab its own facets, and chat only where that tab has it', async () => {
+    const facetsOf: Record<string, string[]> = { all: ['brand'], phones: ['brand', 'storage'], acc: ['brand', 'colour'] };
+    const facet = (name: string) => ({ field_name: name, counts: [{ value: `${name}-1`, count: 1 }] });
+    stubFetch({
+      '/v1/pipelines/p1/search/public': (_u, body) => pipelineResponse({
+        active_tab: body.tab ?? 'all',
+        facet_counts: facetsOf[body.tab ?? 'all'].map(facet),
+      }),
+      '/v1/pipelines/p1/public': () => ({ tabs: [{ key: 'all', label: 'All' },
+        { key: 'phones', label: 'Phones' }, { key: 'acc', label: 'Accessories', card_mapping: { title: 'name' } }] }),
+      '/v1/analytics/.*': () => ({}),
+    });
+    render(SearchPage, { config: { ...defaultPageConfig(), pipeline_id: 'p1', facets: ['brand'],
+      tabs: { acc: { facets: ['colour'], chat: { enabled: true, title: 'Accessory help' } } } } });
+    const headings = () => screen.queryAllByRole('heading', { level: 4 }).map(h => h.textContent);
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
+    await vi.waitFor(() => expect(headings()).toEqual(['Brand']));
+    expect(screen.queryByLabelText('Open chat assistant')).toBeNull();      // no chat on All
+
+    await fireEvent.click(screen.getAllByRole('tab')[2]);                   // Accessories: its own list + chat
+    await vi.waitFor(() => expect(headings()).toEqual(['Colour']));
+    await vi.waitFor(() => expect(screen.getByLabelText('Open chat assistant')).toBeTruthy());
+
+    await fireEvent.click(screen.getAllByRole('tab')[1]);                   // Phones: no settings → all its facets
+    await vi.waitFor(() => expect(headings()).toEqual(['Brand', 'Storage']));
+    await vi.waitFor(() => expect(screen.queryByLabelText('Open chat assistant')).toBeNull());
   });
 
   it('marks a tab whose source failed', async () => {

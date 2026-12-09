@@ -35,6 +35,27 @@ def test_page_config_needs_exactly_one_source():
             PageConfig(**bad)
 
 
+def test_tab_settings_belong_to_pipeline_pages():
+    cfg = PageConfig(pipeline_id="p1", tabs={
+        "all":          {"facets": ["brand"]},
+        "22ffabfef4d1": {"facets": ["storage", "colour"], "chat": {"enabled": True, "title": "Phone help"}},
+        "847bf1f24c72": {},
+    })
+    assert cfg.tabs["22ffabfef4d1"].chat.title == "Phone help"
+    assert cfg.tabs["847bf1f24c72"].facets is None          # None = every facet of that source
+    assert cfg.tabs["847bf1f24c72"].chat.enabled is False
+    assert PageConfig(index_id="i1").tabs == {}
+
+    for bad, msg in (
+        ({"index_id": "i1", "tabs": {"x": {}}}, "only for pages built on a pipeline"),
+        ({"pipeline_id": "p1", "tabs": {"all": {"chat": {"enabled": True}}}}, "All tab"),
+        ({"pipeline_id": "p1", "tabs": {"bad key!": {}}}, "Invalid tab key"),
+        ({"pipeline_id": "p1", "tabs": {f"t{i}": {} for i in range(22)}}, "At most 21"),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            PageConfig(**bad)
+
+
 class _OneConnPool:
     def __init__(self, conn):
         self.conn = conn
@@ -85,6 +106,13 @@ async def test_pipeline_page_round_trip(env):
     page = res.json()
     assert (page["pipeline_id"], page["index_id"]) == (pipeline_id, "")
     assert page["config"]["pipeline_id"] == pipeline_id
+
+    # tab settings are stored and returned
+    tabs = {"acc": {"facets": ["colour"], "chat": {"enabled": True, "title": "Accessory help"}}}
+    res = await client.put(f"/v1/pages/{page['id']}", json=_body(pipeline_id=pipeline_id, tabs=tabs))
+    assert res.status_code == 200, res.text
+    saved = (await client.get(f"/v1/pages/{page['id']}/public")).json()["config"]["tabs"]["acc"]
+    assert (saved["facets"], saved["chat"]["enabled"], saved["chat"]["title"]) == (["colour"], True, "Accessory help")
 
     listed = (await client.get(f"/v1/pages?pipeline_id={pipeline_id}")).json()
     assert [p["id"] for p in listed] == [page["id"]]

@@ -170,6 +170,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
     if need_full_scan:
         all_hits: list = []
         last_raw: dict = {}
+        first_facets = None
         for _p in range(1, _MAX_BROWSE_PAGES + 1):
             _raw = await asyncio.to_thread(ts.search_documents, meta.id, req.q, "lexical", _p, _FILTER_BATCH,
                                        exclude_vec=exclude_vec, filter_by=ts_filter,
@@ -177,6 +178,8 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
                                        facet_fields=ts_facet_fields if _p == 1 else None,
                                        group_chunks=chunking.is_applied(meta.chunking))
             last_raw = _raw
+            if _p == 1:
+                first_facets = _raw.get("facet_counts")   # only page 1 asks for facets
             page_hits = _raw.get("hits", [])
             if not page_hits:
                 break
@@ -209,7 +212,9 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
             "found": total,
             "page":  req.page,
         }
-        # facet_counts come from page 1 (captured in last_raw only if _p==1 ever set them)
+        # Facets were requested on page 1 only; later pages would overwrite them with none.
+        if first_facets is not None:
+            result["facet_counts"] = first_facets
         return result
 
     # ── Standard path — single Typesense call ────────────────────────────────

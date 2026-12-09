@@ -38,6 +38,14 @@ export const imageSearchAvailable = writable(false);
 export const tabs          = writable<SearchTab[]>([]);
 /** Tab the results are for (`null` until the first pipeline search answers). */
 export const activeTab     = writable<string | null>(null);
+/** Facet fields the sidebar shows (per tab on a pipeline page). */
+export const shownFacets = writable<string[]>([]);
+/** The chat on the shown tab: which index answers, its settings, and how its products become cards. */
+export const activeChat = writable<{
+  indexId: string;
+  chat:    import('../types.js').ChatConfig;
+  prepare: (doc: Record<string, any>) => Record<string, any>;
+} | null>(null);
 /** Item shown in the quick-view modal. */
 export const quickViewItem = writable<Record<string, any> | null>(null);
 

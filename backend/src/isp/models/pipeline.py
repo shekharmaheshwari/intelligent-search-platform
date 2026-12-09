@@ -72,6 +72,9 @@ class PipelineOut(PipelineIn):
 class PublicTab(BaseModel):
     key: str
     label: str
+    # Source tabs: card role → field path, so a storefront can draw cards for
+    # this source's own documents (e.g. chat answers). Empty for All.
+    card_mapping: dict[str, str] = Field(default_factory=dict)
 
 
 class PipelinePublic(BaseModel):
@@ -85,7 +88,8 @@ class PipelinePublic(BaseModel):
 
     @classmethod
     def from_domain(cls, p: dm.Pipeline) -> PipelinePublic:
-        tabs = [PublicTab(key=s.index_id, label=s.label) for s in p.enabled_sources()]
+        tabs = [PublicTab(key=s.index_id, label=s.label, card_mapping=dict(s.card_mapping))
+                for s in p.enabled_sources()]
         if p.settings.show_all_tab:
             tabs.insert(0, PublicTab(key=dm.ALL_TAB, label="All"))
         keys = {t.key for t in tabs}

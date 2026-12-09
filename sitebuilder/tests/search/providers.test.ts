@@ -4,9 +4,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { IndexSearchProvider } from '../../src/lib/search/IndexSearchProvider';
 import {
-  PIPELINE_CARD, PipelineSearchProvider, mergeSuggestions, toDocument, toFacetRecord,
+  PIPELINE_CARD, PipelineSearchProvider, cardFor, mergeSuggestions, resolvePath, toDocument, toFacetRecord,
 } from '../../src/lib/search/PipelineSearchProvider';
-import { chatEnabled, effectiveCard, effectiveFeatures, providerFor } from '../../src/lib/search/pageSource';
+import { chatFor, effectiveCard, effectiveFeatures, facetsFor, providerFor } from '../../src/lib/search/pageSource';
 import { choiceValue, parseChoice, sourcePatch } from '../../src/lib/search/sourceChoice';
 import { defaultPageConfig } from '../../src/lib/types';
 import { pipelineResponse, stubFetch } from '../helpers';
@@ -86,6 +86,23 @@ describe('PipelineSearchProvider', () => {
     expect(p.sourceOf(toDocument({ document: {}, _source: 'acc', _card: {} }))).toBe('acc');
   });
 
+  it("maps a source's raw documents to cards like ISP does", async () => {
+    const doc = { id: 'x', name: 'Pad', price: { amount: 39 }, images: [{ url: 'a.png' }], title: 'raw' };
+    expect(resolvePath(doc, 'images[0].url')).toBe('a.png');
+    expect(resolvePath(doc, 'images[3].url')).toBeUndefined();
+    expect(resolvePath(doc, 'price.amount.x')).toBeUndefined();
+    expect(cardFor(doc, { title: 'name', price: 'price.amount', image: 'images[0].url' }))
+      .toMatchObject({ title: 'Pad', price: 39, image: 'a.png' });
+    expect(cardFor(doc).title).toBe('raw');                                // unmapped: same-named field
+
+    stubFetch({ '/v1/pipelines/p1/public': () => ({ tabs: [{ key: 'all', label: 'All' },
+      { key: 'acc', label: 'Acc', card_mapping: { title: 'name', price: 'price.amount' } }] }) });
+    const toCard = await new PipelineSearchProvider('p1').cardMapper('acc');
+    expect(toCard(doc)).toMatchObject({ id: 'x', __source: 'acc', __title: 'Pad', __price: 39, __image: undefined });
+    const same = await new IndexSearchProvider('i1').cardMapper(null);
+    expect(same(doc)).toBe(doc);
+  });
+
   it('helpers', () => {
     expect(toFacetRecord(undefined)).toEqual({});
     expect(mergeSuggestions([[{ text: 'a' }, { text: 'b' }, { text: 'c' }], [{ text: 'd' }]], 3).map(s => s.text))
@@ -107,11 +124,24 @@ describe('page source', () => {
     expect(effectiveCard(pipelinePage)).toMatchObject(PIPELINE_CARD);
     expect(effectiveCard(pipelinePage).show_price).toBe(base.card.show_price);
     expect(effectiveFeatures(pipelinePage)).toMatchObject({ image_search: false, price_filter: false, ai_overview: true });
-    expect(chatEnabled(pipelinePage)).toBe(false);
     const indexPage = { ...base, index_id: 'i1', chat: { ...base.chat, enabled: true } };
     expect(effectiveCard(indexPage)).toBe(indexPage.card);
     expect(effectiveFeatures(indexPage)).toBe(indexPage.features);
-    expect(chatEnabled(indexPage)).toBe(true);
+    expect(chatFor(indexPage, null)).toEqual({ indexId: 'i1', chat: indexPage.chat });
+    expect(chatFor({ ...indexPage, chat: { ...base.chat, enabled: false } }, null)).toBeNull();
+  });
+
+  it('a pipeline page sets facets and chat per tab', () => {
+    const page = { ...base, pipeline_id: 'p1', facets: ['brand'], chat: { ...base.chat, enabled: true },
+      tabs: { acc: { facets: ['colour'], chat: { enabled: true, title: 'Help' } }, phones: {} } };
+    expect(facetsFor(page, 'all', ['x'])).toEqual(['brand']);              // All: the page's (shared) facets
+    expect(facetsFor(page, null, ['x'])).toEqual(['brand']);
+    expect(facetsFor(page, 'acc', ['brand', 'colour'])).toEqual(['colour']);
+    expect(facetsFor(page, 'phones', ['brand', 'storage'])).toEqual(['brand', 'storage']);  // none set: all of the source's
+    expect(chatFor(page, 'acc')).toMatchObject({ indexId: 'acc', chat: { enabled: true, title: 'Help', suggestions: true } });
+    expect(chatFor(page, 'phones')).toBeNull();
+    expect(chatFor(page, 'all')).toBeNull();                               // page-level chat never applies
+    expect(chatFor(page, null)).toBeNull();
   });
 
   it('the builder picker round-trips index and pipeline choices', () => {

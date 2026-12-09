@@ -49,7 +49,8 @@ export interface PipelineSearchResponse {
 
 export interface PipelinePublic {
   id: string; slug: string; name: string; description: string;
-  tabs: { key: string; label: string }[];
+  /** Source tabs carry their card mapping (card role → field path); All has none. */
+  tabs: { key: string; label: string; card_mapping?: Record<string, string> }[];
   default_tab: string;
 }
 
