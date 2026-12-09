@@ -2,8 +2,6 @@
 
 
 
-https://github.com/user-attachments/assets/7b51ace4-0981-45a9-acdd-592c4b38e11d
-
 <img width="1280" height="667" alt="isp-demo" src="https://github.com/user-attachments/assets/5a8d87e2-3636-4f99-bc95-98782a6b274d" />
 
 
