@@ -11,10 +11,17 @@ that search several sources later. External indexes delegate to
 ``ts.search_external`` (RRF scoped to the index's filter); ISP-managed indexes
 use ``ts.search_with_vec`` / ``ts.search_documents``.
 
+Typesense's client is synchronous, so its calls run in worker threads: a slow
+search never blocks the event loop, and callers that search several indexes
+at once (pipelines) really do run them in parallel.
+
 Query embeddings come from the two-tier cache (LRU → Redis) in
 ``embedding_service``, so repeated identical queries do not call the provider.
 """
 from __future__ import annotations
+
+import asyncio
+
 from isp.models import IndexMeta, SearchRequest
 from isp.services.domain import chunking
 from isp.services.domain.external_results import wrap_external_results
@@ -60,7 +67,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
     # exactly matches a suggestion with featured_doc_ids, use those.
     pinned = list(req.pinned_hits) if req.pinned_hits else []
     if not pinned and not is_browse:
-        pinned = ts.get_featured_doc_ids_for_query(req.q.strip())
+        pinned = await asyncio.to_thread(ts.get_featured_doc_ids_for_query, req.q.strip())
 
     # Build customer context from action history.  The master switch must be on;
     # individual feature flags then gate vector blending, affinity boosts, and
@@ -132,7 +139,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
 
     # Derive facet_by dynamically from schema — no hardcoding
     ts_facet_fields: list[str] = [
-        f for f in ts.get_facet_fields(meta.id)
+        f for f in await asyncio.to_thread(ts.get_facet_fields, meta.id)
         if f not in FACET_EXCLUDE
     ] if not meta.is_external else []
 
@@ -141,7 +148,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
         # Backtick-quoting is required for string facet values but Typesense rejects it
         # on numeric fields ("invalid comparator") — only quote fields whose schema type
         # is a string type; numeric/bool values are emitted bare.
-        _field_types = {f["name"]: f["type"] for f in ts.get_all_fields(meta.id)}
+        _field_types = {f["name"]: f["type"] for f in await asyncio.to_thread(ts.get_all_fields, meta.id)}
         _parts = []
         for field, values in (req.filters or {}).items():
             if not values:
@@ -164,7 +171,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
         all_hits: list = []
         last_raw: dict = {}
         for _p in range(1, _MAX_BROWSE_PAGES + 1):
-            _raw = ts.search_documents(meta.id, req.q, "lexical", _p, _FILTER_BATCH,
+            _raw = await asyncio.to_thread(ts.search_documents, meta.id, req.q, "lexical", _p, _FILTER_BATCH,
                                        exclude_vec=exclude_vec, filter_by=ts_filter,
                                        query_by=ts_query_by,
                                        facet_fields=ts_facet_fields if _p == 1 else None,
@@ -213,7 +220,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
             vec = await embedding_service.embed_query(req.q, model=effective_model)
             if ctx and ctx.vector_seed_ids and vec and get_cc_vector_blending_enabled() and is_browse:
                 vec = await fetch_preference_vector(ctx, [meta.external_collection], vec)
-        raw = ts.search_external(
+        raw = await asyncio.to_thread(ts.search_external,
             meta.external_collection,
             req.q,
             meta.external_filter,
@@ -230,7 +237,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
         if vec:
             if ctx and ctx.vector_seed_ids and get_cc_vector_blending_enabled() and is_browse:
                 vec = await fetch_preference_vector(ctx, [ts.collection_name(meta.id)], vec)
-            raw = ts.search_with_vec(
+            raw = await asyncio.to_thread(ts.search_with_vec,
                 meta.id, req.q, vec, req.page, req.per_page,
                 version_boost=meta.version_boost,
                 exclude_vec=exclude_vec,
@@ -244,7 +251,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
                 group_chunks=chunking.is_applied(meta.chunking),
             )
         else:
-            raw = ts.search_documents(meta.id, req.q, "lexical", req.page, req.per_page,
+            raw = await asyncio.to_thread(ts.search_documents, meta.id, req.q, "lexical", req.page, req.per_page,
                                       exclude_vec=exclude_vec, post_rrf_hook=ctx_hook,
                                       filter_by=ts_filter,
                                       pinned_hits=pinned or None,
@@ -252,7 +259,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
                                       facet_fields=ts_facet_fields or None,
                                       group_chunks=chunking.is_applied(meta.chunking))
     else:
-        raw = ts.search_documents(meta.id, req.q, "lexical", req.page, req.per_page,
+        raw = await asyncio.to_thread(ts.search_documents, meta.id, req.q, "lexical", req.page, req.per_page,
                                   exclude_vec=exclude_vec, post_rrf_hook=ctx_hook,
                                   filter_by=ts_filter,
                                   pinned_hits=pinned or None,

@@ -27,7 +27,8 @@ class SourceSearcher(Protocol):
 
     async def filterable_fields(self, index_id: str) -> set[str]:
         """Fields this source can filter on. A source that lacks a field the
-        shopper filters by is skipped rather than searched unfiltered."""
+        shopper filters by is skipped rather than searched unfiltered.
+        Raises ``LookupError`` when the source does not exist."""
 
 
 class ResultCache(Protocol):

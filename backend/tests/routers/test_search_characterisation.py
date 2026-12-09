@@ -212,6 +212,25 @@ def test_search_service_runs_without_the_router(fake):
     assert out["hits"][0]["document"]["id"] == "hyb"
 
 
+def test_typesense_calls_do_not_block_the_event_loop(fake, monkeypatch):
+    """The Typesense client is synchronous; searches of several indexes must overlap."""
+    import time
+
+    from isp.services.domain import search_service
+
+    def slow_search(*a, **k):
+        time.sleep(0.3)
+        return {"hits": [], "found": 0, "page": 1}
+    monkeypatch.setattr(ts, "search_with_vec", slow_search)
+
+    async def three_at_once():
+        req = SearchRequest(q="aurora")
+        await asyncio.gather(*(search_service.run_search(fake["state"]["meta"], req) for _ in range(3)))
+    start = time.perf_counter()
+    asyncio.run(three_at_once())
+    assert time.perf_counter() - start < 0.6          # one after another would take ≥ 0.9 s
+
+
 @pytest.mark.parametrize("module", ["isp.services.domain.search_service",
                                     "isp.services.domain.external_results"])
 def test_domain_modules_do_not_import_routers(module):

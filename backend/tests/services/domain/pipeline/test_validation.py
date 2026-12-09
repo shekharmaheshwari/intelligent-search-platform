@@ -21,10 +21,12 @@ def _ok() -> Pipeline:
 
 def test_valid_pipeline_has_no_errors():
     assert validate(_ok()) == []
+    assert validate(replace(_ok(), name="x" * 80)) == []
 
 
 @pytest.mark.parametrize("change,message", [
     (lambda p: replace(p, name="  "), "Name is required"),
+    (lambda p: replace(p, name="x" * 81), "Name can be at most 80"),
     (lambda p: replace(p, slug="Mobile Store"), "Slug must be"),
     (lambda p: replace(p, sources=p.sources + (PipelineSource("phones", "Again"),)), "only once"),
     (lambda p: replace(p, sources=(PipelineSource("a", ""),)), "needs a tab label"),

@@ -11,6 +11,7 @@ from isp.services.domain.pipeline.models import ALL_TAB, CARD_ROLES, Pipeline
 
 MAX_SOURCES = 20
 MAX_LABEL = 40
+MAX_NAME = 80
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 
@@ -18,6 +19,8 @@ def validate(p: Pipeline) -> list[str]:
     errors: list[str] = []
     if not p.name.strip():
         errors.append("Name is required")
+    elif len(p.name) > MAX_NAME:
+        errors.append(f"Name can be at most {MAX_NAME} characters")
     if not _SLUG.match(p.slug or ""):
         errors.append("Slug must be lowercase letters, digits and dashes (max 63)")
     if len(p.sources) > MAX_SOURCES:

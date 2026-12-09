@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from dataclasses import asdict, replace
 
 from isp.services.domain.pipeline import filters as filter_rules
@@ -43,6 +44,9 @@ from isp.services.domain.pipeline.validation import validate
 
 # Non-active tabs only need their result count, so they fetch a single hit.
 _COUNT_ONLY = 1
+# Most hits one source returns per call (Typesense's per_page cap). The All tab
+# fetches page × per_page from each source, so deeper pages are refused.
+MAX_SOURCE_FETCH = 250
 
 
 class PipelineService:
@@ -61,11 +65,51 @@ class PipelineService:
             raise PipelineNotFound(ref)
         return p
 
+    async def list(self) -> list[Pipeline]:
+        return await self._repo.list()
+
+    async def create(self, draft: Pipeline) -> Pipeline:
+        """Save a new pipeline under a fresh id (any id on ``draft`` is ignored)."""
+        return await self.save(replace(draft, id=uuid.uuid4().hex[:12]))
+
+    async def update(self, ref: str, draft: Pipeline) -> Pipeline:
+        """Replace an existing pipeline's configuration, keeping its id."""
+        current = await self.get(ref)
+        return await self.save(replace(draft, id=current.id))
+
+    async def delete(self, ref: str) -> None:
+        current = await self.get(ref)
+        await self._repo.delete(current.id)
+
     async def save(self, pipeline: Pipeline) -> Pipeline:
-        errors = validate(pipeline)
+        """Validate, then store. The repository assigns a new ``version``.
+
+        Positions are renumbered 0..n-1 in tab order (ties keep the given
+        order), so every later read returns the tabs in the same order.
+        """
+        errors = validate(pipeline) or await self._check_fixed_filters(pipeline)
         if errors:
             raise InvalidPipeline(errors)
-        return await self._repo.save(pipeline)
+        ordered = sorted(pipeline.sources, key=lambda s: s.position)
+        sources = tuple(replace(s, position=i) for i, s in enumerate(ordered))
+        return await self._repo.save(replace(pipeline, sources=sources))
+
+    async def _check_fixed_filters(self, p: Pipeline) -> list[str]:
+        """A fixed filter on a field the source cannot filter by would never match."""
+        errors = []
+        for s in p.sources:
+            wanted = {f for f, v in s.fixed_filter.items() if v}
+            if not wanted:
+                continue
+            try:
+                available = await self._searcher.filterable_fields(s.index_id)
+            except LookupError:
+                errors.append(f"Unknown source index: {s.index_id}")
+                continue
+            missing = sorted(wanted - available)
+            if missing:
+                errors.append(f"{s.label or s.index_id}: cannot filter on {', '.join(missing)}")
+        return errors
 
     # ── Search ───────────────────────────────────────────────────────────────
 
@@ -73,8 +117,10 @@ class PipelineService:
         p = await self.get(ref)
         sources = p.enabled_sources()
         active = self._resolve_tab(p, sources, tab)
-        if active == ALL_TAB and query.page > p.settings.max_all_page:
-            raise PageTooDeep(f"The All tab serves up to page {p.settings.max_all_page}")
+        if active == ALL_TAB and (query.page > p.settings.max_all_page
+                                  or query.page * query.per_page > MAX_SOURCE_FETCH):
+            limit = min(p.settings.max_all_page, MAX_SOURCE_FETCH // query.per_page)
+            raise PageTooDeep(f"The All tab serves up to page {limit} at this page size")
 
         key = self._cache_key(p, active, query)
         if self._cache:
@@ -104,7 +150,11 @@ class PipelineService:
 
     @staticmethod
     def _resolve_tab(p: Pipeline, sources: list[PipelineSource], tab: str | None) -> str:
-        tab = tab or p.settings.default_tab
+        if tab is None:
+            tab = p.settings.default_tab
+            # The default source may have been disabled or its index deleted.
+            if tab != ALL_TAB and tab not in {s.index_id for s in sources}:
+                tab = ALL_TAB if p.settings.show_all_tab or not sources else sources[0].index_id
         if tab == ALL_TAB:
             if not p.settings.show_all_tab:
                 raise UnknownTab("This pipeline has no All tab")
@@ -115,12 +165,11 @@ class PipelineService:
 
     async def _plan(self, src: PipelineSource, query: SourceQuery, active: str) -> SourceQuery | None:
         """The query this source runs, or None when it cannot match."""
-        if query.filters:
-            wanted = {f for f, v in query.filters.items() if v}
-            if wanted - await self._searcher.filterable_fields(src.index_id):
-                return None
         combined = filter_rules.combine(query.filters, src.fixed_filter)
         if combined is None:
+            return None
+        # A source that cannot filter on a field is skipped, not searched unfiltered.
+        if combined and set(combined) - await self._searcher.filterable_fields(src.index_id):
             return None
         if active == ALL_TAB:
             # Top page × per_page from each source is enough to merge any page.

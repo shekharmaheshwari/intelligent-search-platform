@@ -11,6 +11,7 @@ from isp.services.domain.pipeline.errors import (
     InvalidPipeline,
     PageTooDeep,
     PipelineNotFound,
+    SlugTaken,
     UnknownTab,
 )
 from isp.services.domain.pipeline.models import (
@@ -19,74 +20,14 @@ from isp.services.domain.pipeline.models import (
     PipelineSettings,
     PipelineSource,
     SourceQuery,
-    SourceResult,
 )
-from isp.services.domain.pipeline.service import PipelineService
-
-
-class FakeRepo:
-    def __init__(self, *pipelines):
-        self.items = {p.id: p for p in pipelines}
-
-    async def get(self, ref):
-        return self.items.get(ref) or next((p for p in self.items.values() if p.slug == ref), None)
-
-    async def list(self):
-        return list(self.items.values())
-
-    async def save(self, p):
-        self.items[p.id] = p
-        return p
-
-    async def delete(self, pid):
-        return self.items.pop(pid, None) is not None
-
-
-class FakeSearcher:
-    """Each source has N docs ``<id>-0 .. <id>-N``; records every query."""
-    def __init__(self, sizes, fields=None, fail=()):
-        self.sizes, self.fail, self.calls = sizes, set(fail), []
-        self.fields = fields or {i: {"brand", "price"} for i in sizes}
-
-    async def search(self, index_id, q: SourceQuery):
-        self.calls.append((index_id, q))
-        if index_id in self.fail:
-            raise RuntimeError("boom")
-        n = self.sizes[index_id]
-        start = (q.page - 1) * q.per_page
-        ids = [f"{index_id}-{i}" for i in range(n)][start:start + q.per_page]
-        return SourceResult(
-            index_id=index_id, found=n,
-            hits=tuple({"document": {"id": d, "name": d.upper(), "title": d}} for d in ids),
-            facet_counts=({"field_name": "brand", "counts": [{"value": index_id, "count": n}]},))
-
-    async def filterable_fields(self, index_id):
-        return self.fields[index_id]
-
-
-class SchemaFailingSearcher(FakeSearcher):
-    """``filterable_fields`` raises for some sources and hangs for others."""
-    def __init__(self, *a, broken=(), hanging=(), **kw):
-        super().__init__(*a, **kw)
-        self.broken, self.hanging = set(broken), set(hanging)
-
-    async def filterable_fields(self, index_id):
-        if index_id in self.broken:
-            raise ConnectionError("schema lookup failed")
-        if index_id in self.hanging:
-            await asyncio.sleep(10)
-        return await super().filterable_fields(index_id)
-
-
-class FakeCache:
-    def __init__(self):
-        self.store = {}
-
-    async def get(self, key):
-        return self.store.get(key)
-
-    async def set(self, key, value, ttl_s):
-        self.store[key] = value
+from isp.services.domain.pipeline.service import MAX_SOURCE_FETCH, PipelineService
+from tests.services.domain.pipeline.fakes import (
+    FakeCache,
+    FakeRepo,
+    FakeSearcher,
+    SchemaFailingSearcher,
+)
 
 
 def _pipeline(**settings):
@@ -139,6 +80,16 @@ def test_all_tab_page_is_capped():
         _run(svc.search("p1", SourceQuery(q="x", page=3)))
 
 
+def test_all_tab_fetch_never_exceeds_the_per_source_cap():
+    svc, s = _svc(_pipeline(max_all_page=50))
+    per_page = 50
+    deepest = MAX_SOURCE_FETCH // per_page
+    _run(svc.search("p1", SourceQuery(q="x", page=deepest, per_page=per_page)))
+    assert max(q.per_page for _, q in s.calls) == MAX_SOURCE_FETCH
+    with pytest.raises(PageTooDeep):
+        _run(svc.search("p1", SourceQuery(q="x", page=deepest + 1, per_page=per_page)))
+
+
 # ── Source tabs ──────────────────────────────────────────────────────────────
 
 def test_source_tab_pages_the_active_source_and_counts_the_others():
@@ -161,6 +112,14 @@ def test_default_tab_from_settings_and_hidden_all_tab():
         _run(svc.search("p1", SourceQuery(q="x"), tab="all"))
 
 
+def test_default_source_removed_later_falls_back():
+    p = replace(_pipeline(default_tab="gone"))              # e.g. its index was deleted
+    svc, _ = _svc(p)
+    assert _run(svc.search("p1", SourceQuery(q="x"))).active_tab == "all"
+    svc, _ = _svc(replace(p, settings=PipelineSettings(show_all_tab=False, default_tab="gone")))
+    assert _run(svc.search("p1", SourceQuery(q="x"))).active_tab == "phones"
+
+
 def test_unknown_or_disabled_tab_is_rejected():
     p = _pipeline()
     p = replace(p, sources=(p.sources[0], replace(p.sources[1], enabled=False), p.sources[2]))
@@ -178,7 +137,9 @@ def test_unknown_or_disabled_tab_is_rejected():
 def test_fixed_filter_is_added_to_that_source_only():
     p = _pipeline()
     p = replace(p, sources=(p.sources[0], replace(p.sources[1], fixed_filter={"in_stock": ["true"]}), p.sources[2]))
-    svc, s = _svc(p)
+    searcher = FakeSearcher({"phones": 2, "acc": 5, "watch": 1},
+                            fields={"phones": {"brand"}, "acc": {"brand", "in_stock"}, "watch": {"brand"}})
+    svc, s = _svc(p, searcher=searcher)
     _run(svc.search("p1", SourceQuery(q="x", filters={"brand": ["A"]})))
     got = {i: q.filters for i, q in s.calls}
     assert got["acc"] == {"brand": ["A"], "in_stock": ["true"]}
@@ -192,6 +153,15 @@ def test_source_without_the_filtered_field_is_skipped_not_searched_unfiltered():
     r = _run(svc.search("p1", SourceQuery(q="x", filters={"brand": ["A"]})))
     assert {i for i, _ in s.calls} == {"phones", "acc"}
     assert {t.key: t.found for t in r.tabs}["watch"] == 0
+
+
+def test_source_whose_fixed_filter_field_vanished_is_skipped():
+    p = _pipeline()
+    p = replace(p, sources=(replace(p.sources[0], fixed_filter={"in_stock": ["true"]}),) + p.sources[1:])
+    svc, s = _svc(p)                                         # phones cannot filter on in_stock
+    r = _run(svc.search("p1", SourceQuery(q="x")))
+    assert "phones" not in {i for i, _ in s.calls}
+    assert {t.key: t.found for t in r.tabs}["phones"] == 0
 
 
 def test_impossible_filter_combination_skips_the_source():
@@ -254,3 +224,53 @@ def test_save_validates_before_storing():
     assert any("Slug" in err for err in e.value.errors)
     saved = _run(svc.save(replace(_pipeline(), name="Renamed")))
     assert _run(svc.get("p1")).name == saved.name == "Renamed"
+
+
+def test_save_rejects_fixed_filter_on_a_field_the_source_cannot_filter():
+    p = _pipeline()
+    p = replace(p, sources=(replace(p.sources[0], fixed_filter={"colour": ["red"], "brand": ["A"]}),)
+                + p.sources[1:])
+    svc, _ = _svc()
+    with pytest.raises(InvalidPipeline) as e:
+        _run(svc.save(p))
+    assert e.value.errors == ["Phones: cannot filter on colour"]
+
+
+def test_create_update_delete():
+    svc, _ = _svc()
+    created = _run(svc.create(replace(_pipeline(), id="ignored", slug="second")))
+    assert created.id not in ("ignored", "p1") and len(created.id) == 12
+    assert created.version
+    updated = _run(svc.update("second", replace(created, id="other", name="Second")))
+    assert updated.id == created.id and updated.name == "Second"
+    assert updated.version != created.version
+    assert {p.slug for p in _run(svc.list())} == {"mobile-store", "second"}
+    _run(svc.delete("second"))
+    with pytest.raises(PipelineNotFound):
+        _run(svc.get(created.id))
+    with pytest.raises(PipelineNotFound):
+        _run(svc.update("second", created))
+
+
+def test_slug_conflict_comes_from_the_repository():
+    svc, _ = _svc()
+    with pytest.raises(SlugTaken):
+        _run(svc.create(_pipeline()))                        # "mobile-store" already exists
+
+
+def test_save_reports_a_missing_source_with_a_fixed_filter_as_invalid():
+    p = _pipeline()
+    p = replace(p, sources=p.sources + (PipelineSource("gone", "Gone", 3, fixed_filter={"brand": ["A"]}),))
+    svc, _ = _svc()
+    with pytest.raises(InvalidPipeline) as e:
+        _run(svc.save(p))
+    assert e.value.errors == ["Unknown source index: gone"]
+
+
+def test_save_renumbers_positions_in_tab_order_keeping_ties_stable():
+    p = _pipeline()
+    p = replace(p, sources=(replace(p.sources[0], position=5), replace(p.sources[1], position=0),
+                            replace(p.sources[2], position=0)))
+    svc, _ = _svc()
+    saved = _run(svc.save(p))
+    assert [(s.index_id, s.position) for s in saved.sources] == [("acc", 0), ("watch", 1), ("phones", 2)]

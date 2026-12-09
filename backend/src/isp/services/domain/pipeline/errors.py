@@ -21,6 +21,10 @@ class PageTooDeep(PipelineError):
     pass
 
 
+class SlugTaken(PipelineError):
+    pass
+
+
 class InvalidPipeline(PipelineError):
     def __init__(self, errors: list[str]):
         super().__init__("; ".join(errors))
