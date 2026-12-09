@@ -1,3 +1,10 @@
+<!-- Demo video -->
+<p align="center">
+  <video src="https://github.com/shekharmaheshwari/intelligent-search-platform/raw/main/docs/media/isp-demo.mp4" controls muted width="100%"></video>
+</p>
+
+▶️ **[Watch the demo (2 min)](docs/media/isp-demo.mp4)**
+
 
 
 https://github.com/user-attachments/assets/043c7f27-8d8f-4a94-b5b8-059f42818fcd
