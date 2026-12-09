@@ -1,0 +1,57 @@
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * What the published page searches. The search controller only talks to this
+ * interface, so a page can be built on one index or on a pipeline (several
+ * indexes, a tab each) without the controller knowing which.
+ */
+import type { AffinityDimension, CustomerAction, FacetValue, SearchMode, Suggestion } from '../types.js';
+
+export interface SearchTab {
+  key:   string;
+  label: string;
+  found: number;
+  /** Set when that source failed or timed out; the other tabs still answer. */
+  error: string | null;
+}
+
+export interface ProviderQuery {
+  q:              string;
+  mode:           SearchMode;
+  filters:        Record<string, string[]>;
+  page:           number;
+  perPage:        number;
+  /** Pipeline tab to show (`null` = the pipeline's default). Ignored by an index. */
+  tab:            string | null;
+  actionHistory?: CustomerAction[];
+  pinnedHits?:    string[];
+}
+
+export interface ImageQuery {
+  image: string; q: string; page: number; perPage: number; filters: Record<string, string[]>;
+}
+
+export interface ProviderResult {
+  docs:         Record<string, any>[];
+  found:        number;
+  facetCounts?: Record<string, FacetValue[]>;
+  /** Empty for a single index. */
+  tabs:         SearchTab[];
+  activeTab:    string | null;
+}
+
+export interface SearchProvider {
+  readonly kind: 'index' | 'pipeline';
+  search(q: ProviderQuery): Promise<ProviderResult>;
+  searchByImage(q: ImageQuery): Promise<ProviderResult>;
+  imageSearchAvailable(): Promise<boolean>;
+  /** Facet values before any search (fills values a filtered search leaves out). */
+  baseFacets(): Promise<Record<string, FacetValue[]>>;
+  suggestions(q: string, sessionId: string): Promise<Suggestion[]>;
+  /** Personalisation keys, or null to use the legacy ones. */
+  affinityDimensions(): Promise<AffinityDimension[] | null>;
+  /** Index that holds `doc` (analytics are recorded per index). */
+  sourceOf(doc: Record<string, any>): string;
+  /** Index the AI overview runs on for this tab; '' when it can't (several indexes). */
+  overviewIndex(activeTab: string | null): string;
+}

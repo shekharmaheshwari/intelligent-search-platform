@@ -12,7 +12,7 @@ FastAPI lifespan handler on every startup; all ``CREATE TABLE`` statements use
 from __future__ import annotations
 import asyncpg
 from isp.config import settings
-from isp.services.infra.pipeline.schema import PIPELINE_DDL
+from isp.services.infra.pipeline.schema import PIPELINE_DDL, SITE_PAGES_PIPELINE_DDL
 
 _pool: asyncpg.Pool | None = None
 
@@ -307,6 +307,7 @@ async def init_db() -> None:
         """)
         # Pipelines (routers/pipelines.py): one search API over several indexes.
         await conn.execute(PIPELINE_DDL)
+        await conn.execute(SITE_PAGES_PIPELINE_DDL)
         # Seed intent labels for the four known ISP indexes (idempotent).
         for col_name, label in [
             ("isp_22ffabfef4d1", "device"),

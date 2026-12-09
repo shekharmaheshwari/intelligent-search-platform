@@ -11,7 +11,7 @@ defaults so pages saved before them still load.
 """
 from __future__ import annotations
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class CardConfig(BaseModel):
@@ -117,7 +117,9 @@ class Block(BaseModel):
 
 
 class PageConfig(BaseModel):
-    index_id:     str
+    # A page searches one index, or one pipeline (several indexes, a tab each).
+    index_id:     str = ""
+    pipeline_id:  str = ""
     page_title:   str = "Search"
     slug:         str = ""
     accent_color: str = "#6366f1"
@@ -137,14 +139,22 @@ class PageConfig(BaseModel):
     footer_text: str = ""
 
 
+    @model_validator(mode="after")
+    def _one_source(self) -> PageConfig:
+        if bool(self.index_id) == bool(self.pipeline_id):
+            raise ValueError("A page needs either an index_id or a pipeline_id (not both)")
+        return self
+
+
 class CreatePageRequest(BaseModel):
     config: PageConfig
 
 
 class PageRecord(BaseModel):
-    id:         str
-    index_id:   str
-    slug:       str
+    id:          str
+    index_id:    str = ""
+    pipeline_id: str = ""
+    slug:        str
     config:     PageConfig
     url:        str = ""          # public URL of the published page
     created_at: str = ""

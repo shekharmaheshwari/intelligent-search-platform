@@ -150,7 +150,10 @@ export interface Block {
 }
 
 export interface PageConfig {
+  /** The page searches one index… */
   index_id:     string;
+  /** …or one ISP pipeline (several indexes, a tab each). Exactly one is set. */
+  pipeline_id:  string;
   page_title:   string;
   slug:         string;
   accent_color: string;
@@ -166,11 +169,20 @@ export interface PageConfig {
 }
 
 export interface PageRecord {
-  id:       string;
-  index_id: string;
+  id:          string;
+  index_id:    string;
+  pipeline_id: string;
   slug:     string;
   config:   PageConfig;
   url:      string;
+}
+
+/** An ISP pipeline as listed by /v1/pipelines (the fields the builder uses). */
+export interface ISPPipeline {
+  id:      string;
+  slug:    string;
+  name:    string;
+  sources: { index_id: string; label: string; enabled: boolean }[];
 }
 
 // Shape of an ISP index returned by /v1/indexes
@@ -260,6 +272,7 @@ export function withDefaults(cfg: PageConfig): PageConfig {
 export function defaultPageConfig(): PageConfig {
   return {
     index_id:     '',
+    pipeline_id:  '',
     page_title:   'My Store',
     slug:         '',
     accent_color: '#6366f1',

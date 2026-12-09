@@ -10,6 +10,9 @@ export function stateToSearch(s: AppState): string {
   if (s.view === 'configure') {
     p.set('view', 'configure');
     if (s.detailTab && s.detailTab !== 'overview') p.set('tab', s.detailTab);
+  } else if (s.view === 'pipeline') {
+    p.set('view', 'pipeline');
+    if (s.selectedPipelineId) p.set('pipeline', s.selectedPipelineId);
   } else if (s.view === 'extensions' || s.view === 'settings' || s.view === 'agent' || s.view === 'analytics') {
     p.set('view', s.view);
   }
@@ -29,6 +32,7 @@ export function searchToState(search: string): Partial<AppState> {
   if (view === 'configure' && indexId) {
     return { view: 'configure', selectedIndexId: indexId, detailTab: tab ?? 'overview' };
   }
+  if (view === 'pipeline')   return { view: 'pipeline',   selectedIndexId: null, selectedPipelineId: p.get('pipeline') };
   if (view === 'agent')      return { view: 'agent',      selectedIndexId: null };
   if (view === 'extensions') return { view: 'extensions', selectedIndexId: null };
   if (view === 'settings')   return { view: 'settings',   selectedIndexId: null };
@@ -42,4 +46,14 @@ export function isTabSwitch(prevSearch: string, next: AppState): boolean {
   return next.view === 'configure'
     && prevSearch.includes(`index=${next.selectedIndexId}`)
     && prevSearch.includes('view=configure');
+}
+
+/**
+ * True when moving to ``target`` would close the pipeline that is open now
+ * (another view, or another pipeline), so unsaved edits need a confirmation.
+ */
+export function leavesOpenPipeline(current: AppState, openPipelineId: string | null, target: Partial<AppState>): boolean {
+  if (current.view !== 'pipeline') return false;
+  if (target.view !== 'pipeline') return true;
+  return (target.selectedPipelineId ?? null) !== openPipelineId;
 }

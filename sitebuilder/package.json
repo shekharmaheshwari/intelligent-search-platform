@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev --port 4321",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@astrojs/node": "^8.3.4",
@@ -13,5 +14,11 @@
     "astro": "^4.15.0",
     "svelte": "^4.2.18",
     "svelte-dnd-action": "^0.9.47"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^3.1.2",
+    "@testing-library/svelte": "^4.2.3",
+    "jsdom": "^29.1.1",
+    "vitest": "^2.1.9"
   }
 }

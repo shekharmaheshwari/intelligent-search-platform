@@ -15,13 +15,14 @@
   import {
     init, load, loadFacets, loadAffinityDimensions, loadImageSearchAvailability, clearFilters, goToPage,
     debouncedSuggest, cancelSuggest, navigateSugg, matchSuggestion, closeSugg, recordClick,
-    setMode, setSort, setImage,
+    setMode, setSort, setImage, setTab, overviewIndex,
   } from '../../lib/controller/searchController.js';
   import {
     items, total, totalPages, page, query, loading, error,
     activeFilters, priceBands, sort, mode, suggestions, showSugg, activeSuggIdx,
-    imageQuery, imageSearchAvailable, quickViewItem,
+    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab,
   } from '../../lib/stores/searchStore.js';
+  import { chatEnabled, effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
   import { recordView } from '../../lib/services/actionHistoryService.js';
   import { readQueryFromUrl } from '../../lib/helpers/urlSync.js';
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
@@ -30,7 +31,10 @@
   export let config: PageConfig;
 
   $: cfg = withDefaults(config);
-  $: feat = cfg.features;
+  // Pipeline pages read cards from each source's mapping and drop one-index features.
+  $: feat = effectiveFeatures(cfg);
+  $: card = effectiveCard(cfg);
+  $: overviewFor = overviewIndex($activeTab);
 
   let drawerOpen = false;
   let queryLocal = '';
@@ -61,9 +65,9 @@
   $: brand     = cfg.logo_text || cfg.page_title;
   $: logoSrc   = safeImage(theme.logo_image);
   $: heroSrc   = theme.hero_style === 'image' ? safeImage(theme.hero_image) : '';
-  $: showPrice = feat.price_filter && !!cfg.card.price_field;
+  $: showPrice = feat.price_filter && !!card.price_field;
   // The price field gets bands instead of raw value checkboxes.
-  $: facetFields = showPrice ? cfg.facets.filter(f => f !== cfg.card.price_field) : cfg.facets;
+  $: facetFields = showPrice ? cfg.facets.filter(f => f !== card.price_field) : cfg.facets;
   $: hasSidebar = facetFields.length > 0 || showPrice;
   $: canImage = feat.image_search && $imageSearchAvailable;
   $: from = $total === 0 ? 0 : ($page - 1) * perPage + 1;
@@ -180,8 +184,8 @@
   // ── Results ───────────────────────────────────────────────────────────────
   function onCardClick(e: CustomEvent<{ item: Record<string, any>; rank: number }>) {
     const { item, rank } = e.detail;
-    recordClick(item.id ?? '', rank);
-    recordView(item, cfg.card);
+    recordClick(item, rank);
+    recordView(item, card);
     if (feat.quick_view) quickViewItem.set(item);
   }
 
@@ -323,6 +327,20 @@
 
         <main class="grid-area">
 
+          {#if $tabs.length}
+            <div class="result-tabs" role="tablist" aria-label="Results by source">
+              {#each $tabs as t (t.key)}
+                <button role="tab" class="result-tab" class:tab-on={t.key === $activeTab}
+                        aria-selected={t.key === $activeTab} disabled={$loading && t.key !== $activeTab}
+                        on:click={() => setTab(t.key)}
+                        title={t.error ? `${t.label} is unavailable right now` : undefined}>
+                  {t.label}
+                  <span class="tab-count">{t.error ? '–' : t.found.toLocaleString()}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+
           <div class="toolbar">
             <p class="result-range">
               {#if $loading}Searching…
@@ -350,8 +368,10 @@
             </div>
           </div>
 
-          {#if feat.ai_overview && !$error}
-            <AIOverview indexId={cfg.index_id} {accent} quickView={feat.quick_view} />
+          {#if feat.ai_overview && !$error && overviewFor}
+            {#key overviewFor}
+              <AIOverview indexId={overviewFor} {accent} quickView={feat.quick_view} />
+            {/key}
           {/if}
 
           {#if $error}
@@ -368,10 +388,10 @@
             </div>
           {:else}
             <div class="product-grid" class:is-loading={$loading} style={colsCss(cfg.grid)}>
-              {#each $items as item, i (item.id ?? i)}
+              {#each $items as item, i (`${item.__source ?? ''}:${item.id ?? i}`)}
                 <GenericProductCard
                   {item}
-                  card={cfg.card}
+                  {card}
                   {accent}
                   quickView={feat.quick_view}
                   rank={($page - 1) * perPage + i}
@@ -405,12 +425,12 @@
 
   {/each}
 
-{#if cfg.chat?.enabled}
-  <ChatWidget indexId={cfg.index_id} chat={cfg.chat} card={cfg.card} {accent} quickView={feat.quick_view} />
+{#if chatEnabled(cfg)}
+  <ChatWidget indexId={cfg.index_id} chat={cfg.chat} {card} {accent} quickView={feat.quick_view} />
 {/if}
 
 {#if feat.quick_view}
-  <QuickView card={cfg.card} {accent} />
+  <QuickView {card} {accent} />
 {/if}
 
 <!-- Filter drawer (mobile/tablet) -->
@@ -523,6 +543,18 @@
   .sidebar-clear { width:100%; margin-bottom:16px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius);
                    background:var(--surface); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
   .sidebar-clear:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* pipeline tabs (one per source, plus All) */
+  .result-tabs  { display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
+  .result-tab   { flex-shrink:0; display:inline-flex; align-items:center; gap:8px; padding:10px 16px; margin-bottom:-1px;
+                  background:none; border:none; border-bottom:2px solid transparent; font:inherit; font-size:14px; font-weight:500;
+                  color:var(--text-muted); cursor:pointer; white-space:nowrap; }
+  .result-tab:hover:not(:disabled) { color:var(--text); }
+  .result-tab.tab-on { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  .result-tab:disabled { cursor:default; opacity:0.6; }
+  .tab-count    { font-size:12px; font-weight:500; padding:1px 8px; border-radius:999px;
+                  background:color-mix(in srgb, var(--text) 7%, transparent); color:var(--text-muted); }
+  .tab-on .tab-count { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); }
 
   /* toolbar */
   .toolbar      { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px; }

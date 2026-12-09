@@ -1,7 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 import { writable, derived } from 'svelte/store';
-import type { PageConfig, Block, ISPIndex, FieldConfig } from '../types.js';
+import type { PageConfig, Block, ISPIndex, ISPPipeline, FieldConfig } from '../types.js';
 import { defaultPageConfig } from '../types.js';
 
 export const config      = writable<PageConfig>(defaultPageConfig());
@@ -10,6 +10,9 @@ export const savedPageId = writable<string>('');
 export const saving      = writable(false);
 export const saveError   = writable('');
 export const ispIndexes  = writable<ISPIndex[]>([]);
+export const ispPipelines = writable<ISPPipeline[]>([]);
+/** Tab labels of the chosen pipeline, for the canvas preview (empty for an index). */
+export const pipelineTabs = writable<string[]>([]);
 export const indexFields = writable<FieldConfig[]>([]);
 
 export const facetFields  = derived(indexFields, $f => $f.filter(f => f.facet).map(f => f.name));

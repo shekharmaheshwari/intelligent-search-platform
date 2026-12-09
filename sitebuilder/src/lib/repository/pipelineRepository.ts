@@ -1,0 +1,66 @@
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * ISP pipelines (`/v1/pipelines`): one search over several indexes, a tab each.
+ * Listing needs the ISP login (builder); search and the tab list are public.
+ */
+import type { FacetValue, ISPPipeline, SearchMode } from '../types.js';
+import { authHeaders, markUnauthorized } from '../auth.js';
+import { ApiError } from './ispRepository.js';
+
+const BASE = import.meta.env.PUBLIC_ISP_API_URL ?? 'http://localhost:8001';
+const enc = encodeURIComponent;
+
+async function _request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders() },
+    body:    body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    if (res.status === 401) markUnauthorized();
+    let detail = '';
+    try { const d = (await res.json()).detail; if (typeof d === 'string') detail = d; } catch { /* not JSON */ }
+    throw new ApiError(res.status, detail || `Pipeline ${method} ${path} → HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export interface PipelineTab { key: string; label: string; found: number; error: string | null }
+
+export interface PipelineHit {
+  document: Record<string, any>;
+  /** Index id of the source this hit came from. */
+  _source:  string;
+  /** Card values mapped per source in ISP (title, price, image, badge, url, subtitle). */
+  _card:    Record<string, unknown>;
+}
+
+export interface PipelineSearchResponse {
+  active_tab:   string;
+  tabs:         PipelineTab[];
+  hits:         PipelineHit[];
+  found:        number;
+  page:         number;
+  facet_counts: { field_name: string; counts: FacetValue[] }[];
+}
+
+export interface PipelinePublic {
+  id: string; slug: string; name: string; description: string;
+  tabs: { key: string; label: string }[];
+  default_tab: string;
+}
+
+export function fetchPipelines(): Promise<ISPPipeline[]> {
+  return _request('GET', '/v1/pipelines');
+}
+
+export function fetchPipelinePublic(ref: string): Promise<PipelinePublic> {
+  return _request('GET', `/v1/pipelines/${enc(ref)}/public`);
+}
+
+export function searchPipeline(ref: string, body: {
+  q: string; tab: string | null; page: number; per_page: number; mode: SearchMode; filters: Record<string, string[]>;
+}): Promise<PipelineSearchResponse> {
+  return _request('POST', `/v1/pipelines/${enc(ref)}/search/public`, body);
+}

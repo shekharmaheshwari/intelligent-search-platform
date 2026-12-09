@@ -12,6 +12,7 @@
   import { FONTS, PAGE_WIDTHS, SCHEMES, safeImage, type ColorScheme } from '../../lib/helpers/themeHelper.js';
   import { logoToDataUrl } from '../../lib/helpers/logoUpload.js';
   import OptionButtons from './OptionButtons.svelte';
+  import { isPipelinePage } from '../../lib/search/pageSource.js';
   import ColorField from './ColorField.svelte';
 
   type Opt<K extends keyof ThemeConfig> = { value: ThemeConfig[K]; label: string }[];
@@ -27,6 +28,10 @@
   const ALIGN: Opt<'text_align'>    = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }];
   const BUTTONS: Opt<'button_shape'>  = [{ value: 'pill', label: 'Pill' }, { value: 'rounded', label: 'Rounded' }, { value: 'square', label: 'Square' }];
   const PRICE: Opt<'price_color'>     = [{ value: 'text', label: 'Text' }, { value: 'accent', label: 'Accent' }, { value: 'custom', label: 'Custom' }];
+  // Pipeline pages search several indexes: cards use each source's mapping
+  // (set in ISP), and features that need a single index are off.
+  $: pipelinePage = isPipelinePage($config);
+
   const BADGE: Opt<'badge_style'>     = [{ value: 'light', label: 'Light' }, { value: 'accent', label: 'Accent' }, { value: 'dark', label: 'Dark' }, { value: 'custom', label: 'Custom' }];
   const FOOTER: Opt<'footer_style'>   = [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'accent', label: 'Accent' }, { value: 'custom', label: 'Custom' }];
   const ANNOUNCE: Opt<'announcement_style'> = [{ value: 'accent', label: 'Accent' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'custom', label: 'Custom' }];
@@ -303,12 +308,16 @@
       <div class="divider"></div>
 
       <div class="field-group">
-        <label class="check-row">
-          <input type="checkbox" checked={$config.features.image_search}
-                 on:change={e => patchFeatures({ image_search: e.currentTarget.checked })} />
-          Photo search
-        </label>
-        <span class="hint">The camera button only appears if image search is enabled for this index in ISP.</span>
+        {#if pipelinePage}
+          <span class="hint">Photo search isn't available on pipeline pages — it searches a single index.</span>
+        {:else}
+          <label class="check-row">
+            <input type="checkbox" checked={$config.features.image_search}
+                   on:change={e => patchFeatures({ image_search: e.currentTarget.checked })} />
+            Photo search
+          </label>
+          <span class="hint">The camera button only appears if image search is enabled for this index in ISP.</span>
+        {/if}
       </div>
     {/if}
 
@@ -321,16 +330,19 @@
                  on:change={e => patchFeatures({ ai_overview: e.currentTarget.checked })} />
           AI overview above results
         </label>
+        {#if pipelinePage}<span class="hint">Shown on a source's tab; the All tab mixes indexes, so it has none.</span>{/if}
         <label class="check-row">
           <input type="checkbox" checked={$config.features.sort}
                  on:change={e => patchFeatures({ sort: e.currentTarget.checked })} />
           Sort dropdown
         </label>
-        <label class="check-row">
-          <input type="checkbox" checked={$config.features.price_filter}
-                 on:change={e => patchFeatures({ price_filter: e.currentTarget.checked })} />
-          Price-range filter
-        </label>
+        {#if !pipelinePage}
+          <label class="check-row">
+            <input type="checkbox" checked={$config.features.price_filter}
+                   on:change={e => patchFeatures({ price_filter: e.currentTarget.checked })} />
+            Price-range filter
+          </label>
+        {/if}
         <label class="check-row">
           <input type="checkbox" checked={$config.features.quick_view}
                  on:change={e => patchFeatures({ quick_view: e.currentTarget.checked })} />
@@ -461,6 +473,9 @@
 
       <div class="field-group">
         <label>Card fields</label>
+        {#if pipelinePage}
+          <span class="hint">Each source's title, price, image, badge and link come from its field mapping in ISP (Pipelines → the source's tab).</span>
+        {:else}
         <div class="sub-field">
           <span>URL</span>
           <select value={$config.card.url_field}
@@ -491,6 +506,7 @@
             {/each}
           </select>
         </div>
+        {/if}
         <label class="check-row">
           <input type="checkbox" checked={$config.card.show_price}
                  on:change={e => patchCard({ show_price: e.currentTarget.checked })} />
@@ -507,6 +523,7 @@
         <div class="divider"></div>
         <div class="field-group">
           <label>Sidebar facets</label>
+          {#if pipelinePage}<span class="hint">Fields every source in the pipeline shares.</span>{/if}
           {#each $facetFields as f}
             <label class="check-row">
               <input type="checkbox" checked={$config.facets.includes(f)}
@@ -521,12 +538,16 @@
 
       <div class="field-group">
         <label>Chat assistant</label>
+        {#if pipelinePage}
+          <span class="hint">The chat assistant answers from a single index, so it isn't available on pipeline pages.</span>
+        {:else}
         <label class="check-row">
           <input type="checkbox" checked={$config.chat.enabled}
                  on:change={e => patchChat({ enabled: e.currentTarget.checked })} />
           Enable chat
         </label>
-        {#if $config.chat.enabled}
+        {/if}
+        {#if $config.chat.enabled && !pipelinePage}
           <input class="mt-4" type="text" placeholder="Assistant title"
                  value={$config.chat.title}
                  on:input={e => patchChat({ title: e.currentTarget.value })} />

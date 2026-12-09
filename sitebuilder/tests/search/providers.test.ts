@@ -1,0 +1,112 @@
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { IndexSearchProvider } from '../../src/lib/search/IndexSearchProvider';
+import {
+  PIPELINE_CARD, PipelineSearchProvider, mergeSuggestions, toDocument, toFacetRecord,
+} from '../../src/lib/search/PipelineSearchProvider';
+import { chatEnabled, effectiveCard, effectiveFeatures, providerFor } from '../../src/lib/search/pageSource';
+import { choiceValue, parseChoice, sourcePatch } from '../../src/lib/search/sourceChoice';
+import { defaultPageConfig } from '../../src/lib/types';
+import { pipelineResponse, stubFetch } from '../helpers';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const query = { q: 'charger', mode: 'hybrid' as const, filters: { brand: ['A'] }, page: 2, perPage: 12, tab: 'acc' };
+
+describe('IndexSearchProvider (the existing index search, unchanged)', () => {
+  it('sends the same request as before and ignores tabs', async () => {
+    const { calls } = stubFetch({ '/v1/indexes/idx1/search/public': () => ({ hits: [{ document: { id: 'x' } }], found: 1, page: 2 }) });
+    const r = await new IndexSearchProvider('idx1').search({ ...query, pinnedHits: ['p'] });
+    expect(calls[0].body).toEqual({ q: 'charger', mode: 'hybrid', page: 2, per_page: 12, filters: { brand: ['A'] }, pinned_hits: ['p'] });
+    expect(r).toEqual({ docs: [{ id: 'x' }], found: 1, facetCounts: undefined, tabs: [], activeTab: null });
+  });
+
+  it('attributes everything to its index', () => {
+    const p = new IndexSearchProvider('idx1');
+    expect(p.sourceOf({ id: 'x' })).toBe('idx1');
+    expect(p.overviewIndex()).toBe('idx1');
+  });
+});
+
+describe('PipelineSearchProvider', () => {
+  it('searches the pipeline with the tab and maps hits, tabs and facets', async () => {
+    const { calls } = stubFetch({ '/v1/pipelines/p1/search/public': () => pipelineResponse() });
+    const r = await new PipelineSearchProvider('p1').search(query);
+    expect(calls[0]).toMatchObject({ method: 'POST', body: { q: 'charger', tab: 'acc', page: 2, per_page: 12, mode: 'hybrid', filters: { brand: ['A'] } } });
+    expect(r.tabs.map(t => t.key)).toEqual(['all', 'phones', 'acc']);
+    expect(r.activeTab).toBe('all');
+    expect(r.facetCounts).toEqual({ brand: [{ value: 'Aurora', count: 2 }] });
+    expect(r.docs[0]).toMatchObject({ id: 'd1', __source: 'phones', __title: 'Aurora X', __price: 799, __image: 'a.png' });
+  });
+
+  it('browses with "*" and keyword mode when there is no query', async () => {
+    const { calls } = stubFetch({ '/v1/pipelines/p1/search/public': () => pipelineResponse() });
+    await new PipelineSearchProvider('p1').search({ ...query, q: '', tab: null });
+    expect(calls[0].body).toMatchObject({ q: '*', mode: 'lexical', tab: null });
+  });
+
+  it('merges typeahead from every source tab, skipping repeats and failures', async () => {
+    stubFetch({
+      '/v1/pipelines/p1/public': () => ({ tabs: [{ key: 'all', label: 'All' }, { key: 'phones', label: 'Phones' },
+                                                 { key: 'acc', label: 'Acc' }, { key: 'broken', label: 'B' }] }),
+      '/v1/suggest': url => {
+        const id = url.searchParams.get('index_id');
+        if (id === 'broken') return new Response('', { status: 500 });
+        return { suggestions: id === 'phones' ? [{ text: 'Aurora' }, { text: 'Nova' }] : [{ text: 'aurora' }, { text: 'Pad' }] };
+      },
+    });
+    const s = await new PipelineSearchProvider('p1').suggestions('au', 'sess');
+    expect(s.map(x => x.text)).toEqual(['Aurora', 'Nova', 'Pad']);
+  });
+
+  it('has no photo search, no personalisation keys, and an overview only on source tabs', async () => {
+    const p = new PipelineSearchProvider('p1');
+    expect(await p.imageSearchAvailable()).toBe(false);
+    expect(await p.affinityDimensions()).toBeNull();
+    await expect(p.searchByImage({ image: '', q: '', page: 1, perPage: 1, filters: {} })).rejects.toThrow();
+    expect(p.overviewIndex('acc')).toBe('acc');
+    expect(p.overviewIndex('all')).toBe('');
+    expect(p.overviewIndex(null)).toBe('');
+    expect(p.sourceOf(toDocument({ document: {}, _source: 'acc', _card: {} }))).toBe('acc');
+  });
+
+  it('helpers', () => {
+    expect(toFacetRecord(undefined)).toEqual({});
+    expect(mergeSuggestions([[{ text: 'a' }, { text: 'b' }, { text: 'c' }], [{ text: 'd' }]], 3).map(s => s.text))
+      .toEqual(['a', 'd', 'b']);
+  });
+});
+
+describe('page source', () => {
+  const base = defaultPageConfig();
+  const pipelinePage = { ...base, pipeline_id: 'p1', chat: { ...base.chat, enabled: true } };
+
+  it('picks the provider for what the page is built on', () => {
+    expect(providerFor({ index_id: 'i1', pipeline_id: '' })).toBeInstanceOf(IndexSearchProvider);
+    expect(providerFor({ index_id: '', pipeline_id: 'p1' })).toBeInstanceOf(PipelineSearchProvider);
+    expect(providerFor({ index_id: '', pipeline_id: '' })).toBeNull();
+  });
+
+  it('pipeline pages use mapped card fields and drop one-index features', () => {
+    expect(effectiveCard(pipelinePage)).toMatchObject(PIPELINE_CARD);
+    expect(effectiveCard(pipelinePage).show_price).toBe(base.card.show_price);
+    expect(effectiveFeatures(pipelinePage)).toMatchObject({ image_search: false, price_filter: false, ai_overview: true });
+    expect(chatEnabled(pipelinePage)).toBe(false);
+    const indexPage = { ...base, index_id: 'i1', chat: { ...base.chat, enabled: true } };
+    expect(effectiveCard(indexPage)).toBe(indexPage.card);
+    expect(effectiveFeatures(indexPage)).toBe(indexPage.features);
+    expect(chatEnabled(indexPage)).toBe(true);
+  });
+
+  it('the builder picker round-trips index and pipeline choices', () => {
+    expect(choiceValue({ index_id: 'i1', pipeline_id: '' })).toBe('index:i1');
+    expect(choiceValue({ index_id: '', pipeline_id: 'p1' })).toBe('pipeline:p1');
+    expect(choiceValue({ index_id: '', pipeline_id: '' })).toBe('');
+    expect(sourcePatch(parseChoice('pipeline:p1'))).toEqual({ index_id: '', pipeline_id: 'p1' });
+    expect(sourcePatch(parseChoice('index:i1'))).toEqual({ index_id: 'i1', pipeline_id: '' });
+    expect(sourcePatch(parseChoice(''))).toEqual({ index_id: '', pipeline_id: '' });
+    expect(parseChoice('bogus')).toBeNull();
+  });
+});

@@ -35,3 +35,21 @@ PIPELINE_DDL = """
     );
     CREATE INDEX IF NOT EXISTS search_pipeline_sources_index_id ON search_pipeline_sources (index_id);
 """
+
+
+# Site Builder pages can be built on a pipeline instead of an index. Runs after
+# PIPELINE_DDL. Existing pages keep their index; exactly one source is set.
+SITE_PAGES_PIPELINE_DDL = """
+    ALTER TABLE site_pages ALTER COLUMN index_id DROP NOT NULL;
+    ALTER TABLE site_pages
+        ADD COLUMN IF NOT EXISTS pipeline_id VARCHAR(12)
+        REFERENCES search_pipelines(id) ON DELETE CASCADE;
+    CREATE INDEX IF NOT EXISTS site_pages_pipeline_id ON site_pages (pipeline_id);
+    DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'site_pages_one_source') THEN
+            ALTER TABLE site_pages ADD CONSTRAINT site_pages_one_source
+                CHECK ((index_id IS NULL) <> (pipeline_id IS NULL));
+        END IF;
+    END $$;
+"""

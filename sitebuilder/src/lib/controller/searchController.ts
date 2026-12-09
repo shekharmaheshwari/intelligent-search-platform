@@ -5,20 +5,19 @@ import {
   rawItems, total, totalPages, page, query, loading, error,
   facets, activeFilters, priceBands, sort, mode,
   suggestions, showSugg, activeSuggIdx,
-  imageQuery, imageSearchAvailable, sortFields, PRICE_BANDS,
+  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, PRICE_BANDS,
   type FacetOption,
 } from '../stores/searchStore.js';
-import {
-  searchIndexPublic, searchIndexByImage, isImageSearchAvailable,
-  fetchFacets, fetchSuggestions, fetchAffinityDimensions, ApiError,
-  type SearchResponse,
-} from '../repository/ispRepository.js';
+import { ApiError } from '../repository/ispRepository.js';
 import { recordImpressions, recordClick as _recordClick, sessionId } from './analyticsController.js';
 import { getHistory, recordSearch, setAffinityDimensions } from '../services/actionHistoryService.js';
 import { pushQueryToUrl } from '../helpers/urlSync.js';
+import { effectiveCard, providerFor } from '../search/pageSource.js';
+import type { ProviderResult, SearchProvider } from '../search/SearchProvider.js';
 import type { FacetValue, PageConfig, SearchMode, SortKey, Suggestion } from '../types.js';
 
-let indexId     = '';
+/** What this page searches (an index or a pipeline); null until init(). */
+let provider: SearchProvider | null = null;
 let perPage     = 12;
 let priceField  = 'price';
 let facetFields: string[] = [];
@@ -29,13 +28,15 @@ let pinned: string[] = [];
 let requestSeq = 0;
 let sugTimer: ReturnType<typeof setTimeout> | null = null;
 
-export function init(cfg: PageConfig) {
-  indexId     = cfg.index_id;
+export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg)) {
+  provider    = p;
   perPage     = cfg.grid.per_page ?? 12;
-  priceField  = cfg.card.price_field || 'price';
+  priceField  = effectiveCard(cfg).price_field || 'price';
   facetFields = cfg.facets;
   mode.set(cfg.features.search_mode);
   sortFields.set({ price: priceField });
+  tabs.set([]);
+  activeTab.set(null);
 }
 
 function buildFilters(): Record<string, string[]> {
@@ -104,7 +105,8 @@ function errorMessage(err: unknown, isImage: boolean): string {
  * Pass `pinnedHits` when a suggestion with featured docs was picked.
  */
 export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = {}) {
-  if (!indexId) return;
+  const p = provider;
+  if (!p) return;
   const trimmed = q.trim();
   if (trimmed !== get(query)) pinned = [];
   if (opts.pinnedHits) pinned = opts.pinnedHits;
@@ -120,30 +122,37 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
   try {
     if (trimmed && !image) recordSearch(trimmed);
     const filters = buildFilters();
-    const raw: SearchResponse = image
-      ? await searchIndexByImage(indexId, { image: image.dataUrl, q: trimmed, page: pg, perPage, filters })
-      : await searchIndexPublic(indexId, {
-          q: trimmed, mode: get(mode), filters, page: pg, perPage,
+    const raw: ProviderResult = image
+      ? await p.searchByImage({ image: image.dataUrl, q: trimmed, page: pg, perPage, filters })
+      : await p.search({
+          q: trimmed, mode: get(mode), filters, page: pg, perPage, tab: get(activeTab),
           actionHistory: getHistory(), pinnedHits: pinned,
         });
     if (seq !== requestSeq) return;               // a newer search has started
 
-    const docs = raw.hits.map(h => h.document);
+    const docs = raw.docs;
     rawItems.set(docs);
     total.set(raw.found);
     totalPages.set(Math.ceil(raw.found / perPage));
+    tabs.set(raw.tabs);
+    activeTab.set(raw.activeTab);
     // ISP computes hybrid facet_counts from the keyword leg only (e.g. 2 docs while
     // the hybrid results hold 30), so for hybrid text searches show every value
     // without counts rather than misleading ones.
     const countsReliable = !!image || !trimmed || get(mode) !== 'hybrid';
-    facets.set(mergeFacets(raw.facet_counts, countsReliable));
+    facets.set(mergeFacets(raw.facetCounts, countsReliable));
 
     if (trimmed && docs.length && !image) {
+      // Analytics are per index: a pipeline page records each source's hits under it.
       const offset = (pg - 1) * perPage;
-      recordImpressions(indexId, trimmed, docs.map((doc, i) => ({
-        doc_id: doc.id ?? String(offset + i),
-        rank:   offset + i,
-      })));
+      const bySource = new Map<string, { doc_id: string; rank: number }[]>();
+      docs.forEach((doc, i) => {
+        const src = p.sourceOf(doc);
+        if (!src) return;
+        if (!bySource.has(src)) bySource.set(src, []);
+        bySource.get(src)!.push({ doc_id: doc.id ?? String(offset + i), rank: offset + i });
+      });
+      for (const [src, list] of bySource) recordImpressions(src, trimmed, list);
     }
   } catch (err) {
     if (seq !== requestSeq) return;
@@ -159,6 +168,13 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
 /** Re-run the current query (after a filter/mode change), back on page 1. */
 function reload() { load(get(query), 1); }
 
+/** Pipeline pages: show another tab, for the same query and filters, from page 1. */
+export function setTab(key: string) {
+  if (key === get(activeTab)) return;
+  activeTab.set(key);
+  reload();
+}
+
 export function goToPage(pg: number) {
   const last = get(totalPages);
   if (pg < 1 || (last && pg > last) || pg === get(page)) return;
@@ -166,14 +182,20 @@ export function goToPage(pg: number) {
   if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-export function recordClick(docId: string, rank: number) {
-  _recordClick(indexId, get(query), docId, rank);
+export function recordClick(item: Record<string, any>, rank: number) {
+  const src = provider?.sourceOf(item);
+  if (src) _recordClick(src, get(query), item.id ?? '', rank);
+}
+
+/** Index the AI overview runs on for the current tab ('' = no overview). */
+export function overviewIndex(tab: string | null): string {
+  return provider?.overviewIndex(tab) ?? '';
 }
 
 export async function loadFacets() {
-  if (!indexId) return;
+  if (!provider) return;
   try {
-    baseFacets = await fetchFacets(indexId);
+    baseFacets = await provider.baseFacets();
   } catch {
     baseFacets = {};
   }
@@ -183,16 +205,16 @@ export async function loadFacets() {
 
 /** Load the index's affinity dimensions so view events use the keys ISP personalises on. */
 export async function loadAffinityDimensions() {
-  if (!indexId) return;
+  if (!provider) return;
   try {
-    setAffinityDimensions(await fetchAffinityDimensions(indexId));
+    setAffinityDimensions(await provider.affinityDimensions());
   } catch {
     setAffinityDimensions(null);      // fall back to legacy keys
   }
 }
 
 export async function loadImageSearchAvailability() {
-  imageSearchAvailable.set(indexId ? await isImageSearchAvailable(indexId) : false);
+  imageSearchAvailable.set(provider ? await provider.imageSearchAvailable() : false);
 }
 
 export function toggleFilter(field: string, value: string) {
@@ -233,7 +255,7 @@ export function debouncedSuggest(q: string) {
   if (!q || q.length < 2) { suggestions.set([]); showSugg.set(false); return; }
   sugTimer = setTimeout(async () => {
     let s: Suggestion[] = [];
-    try { s = await fetchSuggestions(indexId, q, sessionId); } catch { /* typeahead is best-effort */ }
+    try { s = provider ? await provider.suggestions(q, sessionId) : []; } catch { /* typeahead is best-effort */ }
     suggestions.set(s);
     showSugg.set(s.length > 0);
     activeSuggIdx.set(-1);
