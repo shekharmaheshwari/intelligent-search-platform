@@ -1,7 +1,16 @@
 
-<img width="1280" height="635" alt="isp-demo (1)" src="https://github.com/user-attachments/assets/66d9e767-fd19-450d-8700-bd8f2efe7c14" />
+<table>
+  <tr>
+    <th>End-to-end demo</th>
+    <th>Feature tour</th>
+  </tr>
+  <tr>
+    <td><img width="100%" alt="ISP end-to-end demo" src="https://github.com/user-attachments/assets/66d9e767-fd19-450d-8700-bd8f2efe7c14" /></td>
+    <td><img width="100%" alt="ISP feature tour" src="https://github.com/user-attachments/assets/70ac0d2e-a109-448d-806c-ca3d582081e6" /></td>
+  </tr>
+</table>
 
-<img width="1440" height="810" alt="isp-tour" src="https://github.com/user-attachments/assets/70ac0d2e-a109-448d-806c-ca3d582081e6" />
+
 
 
 
