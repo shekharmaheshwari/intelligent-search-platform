@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search Pipelines — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Search Pipelines</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#what">What it is</a></li>
+        <li><a href="#concepts">Concepts</a></li>
+        <li><a href="#settings">Settings</a></li>
+        <li><a href="#flow">How a search runs</a></li>
+        <li><a href="#api">API</a></li>
+        <li><a href="#admin">Admin UI</a></li>
+        <li><a href="#sitebuilder">Site Builder pages</a></li>
+        <li><a href="#code">Code &amp; tables</a></li>
+        <li><a href="#testing">Testing</a></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <a class="back-link" href="index.html">← Back to docs</a>
+      <h1>Search Pipelines</h1>
+      <p class="page-subtitle">One search API over several indexes, with a tab per index and an optional merged All tab.</p>
+
+      <h2 id="what">What it is</h2>
+      <p>
+        A <strong>pipeline</strong> puts several indexes (its <em>sources</em>) behind one search API. Each source becomes a
+        <strong>tab</strong>, and an optional <strong>All</strong> tab merges every source into one ranked list. A storefront makes one
+        call and gets the active tab's hits plus a result count for every tab.
+      </p>
+      <p>
+        Example: a <em>Mobile store</em> pipeline over the <em>Phones</em>, <em>Tablets</em>, <em>Smartwatches</em> and
+        <em>Accessories</em> indexes. Each source keeps its own ranking, boosts and personalisation. The pipeline only decides which
+        sources to call, how to merge them and what to show on a card.
+      </p>
+
+      <h2 id="concepts">Concepts</h2>
+      <table>
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Source</strong></td><td>An index in the pipeline, with a tab label, position, on/off switch, fixed filter and card mapping.</td></tr>
+          <tr><td><strong>Tab</strong></td><td><code>all</code> (merged) or a source's index id. <code>tab: null</code> in a search means the pipeline's default tab.</td></tr>
+          <tr><td><strong>Fixed filter</strong></td><td>Always applied to one source, e.g. <code>{"brand": ["Apple"]}</code>. When the shopper filters the same field, only values in both survive. If none survive, that source is skipped.</td></tr>
+          <tr><td><strong>Card mapping</strong></td><td>Card role (<code>title</code>, <code>price</code>, <code>image</code>, <code>badge</code>, <code>url</code>, <code>subtitle</code>) → field path in that source's documents, e.g. <code>images[0].url</code>. Unmapped roles fall back to a field with the same name. Each hit carries the result as <code>_card</code>.</td></tr>
+          <tr><td><strong>Merge strategy</strong></td><td>How the All tab orders hits: <code>rrf</code> (reciprocal rank fusion on each hit's rank in its source, k = 60) or <code>interleave</code> (round-robin). Scores from different indexes aren't comparable, so only ranks are used.</td></tr>
+          <tr><td><strong>Version</strong></td><td>Changes on every save. It is part of the cache key, so an edit takes effect immediately.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="settings">Settings</h2>
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Allowed</th></tr></thead>
+        <tbody>
+          <tr><td><code>show_all_tab</code></td><td><code>true</code></td><td></td></tr>
+          <tr><td><code>default_tab</code></td><td><code>all</code></td><td><code>all</code> (needs <code>show_all_tab</code>) or an enabled source</td></tr>
+          <tr><td><code>merge_strategy</code></td><td><code>rrf</code></td><td><code>rrf</code>, <code>interleave</code></td></tr>
+          <tr><td><code>source_timeout_s</code></td><td><code>1.5</code></td><td>0.1 – 10</td></tr>
+          <tr><td><code>max_concurrency</code></td><td><code>8</code></td><td>1 – 32</td></tr>
+          <tr><td><code>max_all_page</code></td><td><code>10</code></td><td>1 – 50</td></tr>
+        </tbody>
+      </table>
+      <p>Other limits: at most 20 sources, names up to 80 characters, tab labels up to 40 characters and unique within the pipeline. Slugs are lowercase letters, digits and dashes.</p>
+
+      <h2 id="flow">How a search runs</h2>
+      <pre>POST /v1/pipelines/{ref}/search/public  {q, tab, page, per_page, mode, filters}
+  │
+  ├─ resolve tab (null → default; default falls back if its source is gone)
+  ├─ All tab: refuse page &gt; max_page (400)
+  ├─ cache hit? → return   (Redis, 30 s, key = pipeline id + version + tab + query)
+  │
+  ├─ fan out to every enabled source (bounded concurrency, per-source timeout)
+  │     each source, inside the fan-out:
+  │       combine shopper filters with its fixed filter  → no overlap: skip
+  │       filter on a field it lacks                      → skip
+  │       All tab:      fetch top page × per_page hits
+  │       active tab:   fetch the requested page
+  │       other tabs:   count only (per_page = 1)
+  │
+  └─ shape the response
+        tabs:   one per source with found / error, plus All (sum of sources)
+        hits:   All → merged list sliced to the page; source tab → that source's page
+        facets: All → fields every searched source has, counts summed;
+                source tab → that source's facets
+        each hit: {document, _source, _card}</pre>
+      <div class="notice">
+        <strong>One slow index never breaks the page.</strong> A source that fails or times out sets <code>error</code> on its tab. The other tabs still answer.
+      </div>
+      <p>
+        <strong>Paging the All tab.</strong> To merge page <em>n</em>, each source returns its top <em>n × per_page</em> hits. That costs
+        more on deeper pages, so the All tab serves up to <code>min(max_all_page, 250 // per_page)</code> pages (250 is Typesense's per-page cap).
+        Every response includes this limit as <code>max_page</code> (<code>null</code> on source tabs), so clients don't offer pages that would be refused.
+      </p>
+
+      <h2 id="api">API</h2>
+      <p>All <code>{ref}</code> segments accept the pipeline's id or its slug.</p>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td><code>/v1/pipelines</code></td><td>login</td><td>List pipelines</td></tr>
+          <tr><td>POST</td><td><code>/v1/pipelines</code></td><td>login</td><td>Create (201)</td></tr>
+          <tr><td>GET</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Full pipeline, including fixed filters and settings</td></tr>
+          <tr><td>PUT</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Replace</td></tr>
+          <tr><td>DELETE</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Delete (204). Also deletes Site Builder pages built on it</td></tr>
+          <tr><td>GET</td><td><code>/v1/pipelines/{ref}/public</code></td><td><strong>open</strong></td><td>Tabs and default tab for a storefront (no filters or limits)</td></tr>
+          <tr><td>POST</td><td><code>/v1/pipelines/{ref}/search/public</code></td><td><strong>open</strong></td><td>Search</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Errors: <code>404</code> unknown pipeline; <code>409</code> slug taken; <code>422 {"errors": [...]}</code> failed validation
+        (e.g. a fixed filter on a field the source can't filter on); <code>400</code> unknown tab, or a page past the All tab's limit.
+      </p>
+      <pre>curl -X POST http://localhost:8001/v1/pipelines/mobile-store/search/public \
+  -H "Content-Type: application/json" \
+  -d '{"q": "charger", "tab": null, "page": 1, "per_page": 12, "mode": "hybrid", "filters": {}}'</pre>
+      <pre>{
+  "active_tab": "all",
+  "tabs": [
+    {"key": "all",          "label": "All",         "found": 661, "error": null},
+    {"key": "22ffabfef4d1", "label": "Phones",      "found": 51,  "error": null},
+    {"key": "847bf1f24c72", "label": "Accessories", "found": 580, "error": "timeout"}
+  ],
+  "hits": [{"document": {...}, "_source": "22ffabfef4d1", "_card": {"title": "...", "price": 799}}],
+  "found": 661,
+  "page": 1,
+  "max_page": 10,
+  "facet_counts": [{"field_name": "brand", "counts": [{"value": "Apple", "count": 40}]}]
+}</pre>
+      <p>Request limits: <code>per_page</code> 1 – 50, <code>page</code> ≥ 1, <code>mode</code> <code>hybrid</code> | <code>lexical</code> | <code>semantic</code>. A browse with no query should send <code>q: "*"</code> and <code>mode: "lexical"</code>.</p>
+
+      <h2 id="admin">Admin UI</h2>
+      <p><strong>Sidebar → Pipelines → +</strong> creates a pipeline. The editor has these tabs:</p>
+      <ul>
+        <li><strong>Sources</strong>: name and slug, then add indexes, reorder them, switch them on or off, and remove them.</li>
+        <li><strong>One tab per source</strong>: its label, fixed filter and card mapping.</li>
+        <li><strong>Search test</strong>: run a query and see the tabs, counts and merged results as a storefront would.</li>
+        <li><strong>API</strong>: the search and tabs URLs to copy, with the request and response shape.</li>
+      </ul>
+      <p>Code: <code>frontend/src/features/pipelines/</code> follows a repository → store → components pattern. The store drops a save's result if the user has since switched to another pipeline.</p>
+
+      <h2 id="sitebuilder">Site Builder pages</h2>
+      <p>In the <a href="siteBuilder.html">Site Builder</a>, the index picker also lists <strong>Pipelines (a tab per source)</strong>. A page built on a pipeline:</p>
+      <ul>
+        <li>shows a tab bar with each tab's count. A source that failed shows <code>–</code>.</li>
+        <li>shows the facets the page creator picked, with values from the selected tab. The builder offers the fields every source shares.</li>
+        <li>fills cards from each hit's <code>_card</code>, so the card-field pickers are replaced by a hint pointing to the pipeline's card mapping.</li>
+        <li>records impressions and clicks under the index each result came from.</li>
+        <li>runs the AI overview only on a single-source tab.</li>
+        <li>turns off photo search, the price filter and the chat assistant, which each work on one index.</li>
+      </ul>
+      <p>A page stores either <code>index_id</code> or <code>pipeline_id</code>. The database enforces exactly one, and deleting a pipeline deletes its pages.</p>
+
+      <h2 id="code">Code &amp; tables</h2>
+      <pre>backend/src/isp/
+  services/domain/pipeline/     ← no I/O; ports are Protocols
+    models.py  validation.py  errors.py
+    service.py                  ← create/update/delete/list, search
+    fanout.py                   ← bounded, timed concurrent calls
+    filters.py  mapping.py  facets.py
+    merge/  rrf.py  interleave.py  registry.py
+    ports.py                    ← PipelineRepository, SourceSearcher, ResultCache, MergeStrategy
+  services/infra/pipeline/      ← adapters
+    schema.py                   ← DDL (run by init_db)
+    pg_repository.py  index_searcher.py  redis_cache.py
+    wiring.py                   ← composition root (get_pipeline_service)
+  models/pipeline.py            ← API schemas
+  routers/pipelines.py          ← /v1/pipelines</pre>
+      <p>
+        Add a merge strategy by writing a function <code>(results, limit) -&gt; list[hit]</code> in <code>merge/</code> and adding it to
+        <code>_STRATEGIES</code> in <code>merge/registry.py</code> (or calling <code>register</code>). Validation accepts any registered name.
+      </p>
+      <table>
+        <thead><tr><th>Table</th><th>Columns</th></tr></thead>
+        <tbody>
+          <tr><td><code>search_pipelines</code></td><td>id, slug (unique), name, description, settings JSONB, version, created_at, updated_at</td></tr>
+          <tr><td><code>search_pipeline_sources</code></td><td>pipeline_id, index_id, label, position, enabled, fixed_filter JSONB, card_mapping JSONB. Deleting an index removes it from every pipeline.</td></tr>
+          <tr><td><code>site_pages</code></td><td>Nullable <code>pipeline_id</code> (cascade on pipeline delete) and nullable <code>index_id</code>. The <code>site_pages_one_source</code> CHECK requires exactly one.</td></tr>
+        </tbody>
+      </table>
+      <p>The tables are named <code>search_*</code> because some dev databases still hold unrelated <code>pipelines</code> tables from an earlier experiment.</p>
+
+      <h2 id="testing">Testing</h2>
+      <pre>cd backend &amp;&amp; PYTHONPATH=src uv run --with pytest --with pytest-asyncio \
+  python -m pytest tests/services/domain/pipeline tests/services/infra/pipeline \
+  tests/routers/test_pipelines_api.py tests/routers/test_pages_pipeline.py -q
+
+cd frontend &amp;&amp; npx vitest run tests/features/pipelines
+cd sitebuilder &amp;&amp; npm test</pre>
+      <p>Domain tests use in-memory fakes. Postgres tests run inside a transaction that is rolled back, and are skipped when the database is unreachable.</p>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>

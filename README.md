@@ -79,6 +79,7 @@ Browser (Admin UI / External App)
 | **Editorial boost** | Per-document ranking signals (`popularity`, `is_featured`, `boost_queries_equal`, `boost_queries_contains`) stored as top-level Typesense fields and applied after RRF fusion. |
 | **intent_label** | Free-text field on each index that maps it to a PLP tab (e.g. `device`, `accessory`, `smartwatch`, `tablet`). Drives self-configuring tab intent detection — no hardcoded keywords or collection IDs. |
 | **slug** | Human-readable URL alias for an index (e.g. `tablets`). Auto-generated from the index name on creation and back-filled for existing indexes on first startup after upgrade. All index routes accept either a slug or a hex ID — both always work. |
+| **Search pipeline** | Several indexes behind one search API, with a tab per index and an optional merged **All** tab. Each index keeps its own ranking; a failing index only marks its tab. See [Search Pipelines](docs/searchPipelines.md). |
 | **Google Sheets connector** | Connector type `gsheet` — fetches rows from a Google Spreadsheet using a service account. Column mapping, field renames, and row-id generation are all configured at ingest time; no schema changes required. |
 
 ---
@@ -216,6 +217,21 @@ curl -X POST http://localhost:8001/v1/indexes/9ed56100f220/search/public \
 # List documents — no vec in response
 curl http://localhost:8001/v1/indexes/tablets/documents/public?page=1&per_page=20
 ```
+
+### Search pipelines
+
+A pipeline searches several indexes in one call (admin: **sidebar → Pipelines**). `tab` picks what `hits` holds: `all` merges every source, an index id returns that source's page, and `null` uses the pipeline's default tab. `tabs` always carries each tab's result count, and an `error` for a source that failed or timed out.
+
+```bash
+curl -X POST http://localhost:8001/v1/pipelines/mobile-store/search/public \
+  -H "Content-Type: application/json" \
+  -d '{"q": "charger", "tab": "all", "page": 1, "per_page": 12, "mode": "hybrid"}'
+
+# Tab keys, labels and default tab, for drawing the tab bar
+curl http://localhost:8001/v1/pipelines/mobile-store/public
+```
+
+See [Search Pipelines](docs/searchPipelines.md) for settings, merge strategies, paging limits and the admin API.
 
 ---
 
@@ -556,7 +572,8 @@ Telemetry is also skipped automatically under CI and tests. The API log states o
 - [Analytics-Driven Learning](docs/analyticsDataLearning.md)
 - [Sitemap Indexing](docs/sitemapIndexingDetails.md)
 - [Google Sheets Connector](docs/gsheet-connector.md)
-- [Site Builder](sitebuilder/README.md) — build and publish storefront search pages on an index (sidebar → Site Builder)
+- [Search Pipelines](docs/searchPipelines.md) — one search API over several indexes, a tab per index (sidebar → Pipelines)
+- [Site Builder](sitebuilder/README.md) — build and publish storefront search pages on an index or a pipeline (sidebar → Site Builder)
 
 ### Operations & security
 - [Secrets Strategy](docs/secrets-strategy.md) — `SECRET_PROVIDER=env|vault|aws`, Vault ↔ AWS migration

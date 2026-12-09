@@ -5,8 +5,8 @@
 
 # Site Builder
 
-Build a storefront search page on any ISP index, with no code, and publish it at
-`/p/<id>`. Open it from ISP: **sidebar → Site Builder ↗**. The index you're viewing
+Build a storefront search page on any ISP index or [search pipeline](../docs/searchPipelines.md),
+with no code, and publish it at `/p/<id>`. Open it from ISP: **sidebar → Site Builder ↗**. The index you're viewing
 is pre-selected.
 
 A published page includes hybrid/semantic/keyword search, typeahead with keyboard
@@ -15,17 +15,43 @@ the chat assistant, browse personalisation from the shopper's action history, an
 search analytics. Page creators control the look: colour schemes and custom colours,
 logo, announcement bar, hero, card style, page width, font and more.
 
+## Pages on a pipeline
+
+Pick a pipeline under **Pipelines (a tab per source)** in the builder's source picker.
+The published page searches every source in one call and shows a tab bar with each
+tab's result count (`–` for a source that failed). Compared with a page on one index:
+
+- **Facets**: the builder offers the fields every source shares. Values and counts
+  come from the selected tab.
+- **Cards**: filled from the pipeline's card mapping for each source, so the
+  card-field pickers are replaced by a hint.
+- **Analytics**: impressions and clicks are recorded under the index each result
+  came from.
+- **AI overview**: shown only on a single-source tab.
+- **Turned off**: photo search, the price filter and the chat assistant, which each
+  work on one index. The builder shows a hint in their place.
+- **Paging**: the All tab offers only as many pages as the pipeline serves (`max_page`).
+
+A page stores either an `index_id` or a `pipeline_id`, never both. Deleting the
+pipeline deletes its pages.
+
+In code, the published page searches through a `SearchProvider`
+(`src/lib/search/`): `IndexSearchProvider` or `PipelineSearchProvider`, chosen by
+`providerFor(config)`. The search controller only uses that interface.
+
 ## How it fits into ISP
 
 | Part | Where |
 |---|---|
 | Builder UI + published pages (Astro SSR, Node) | `sitebuilder/` — this folder, port **4321** |
 | Page storage + API (`/v1/pages`, table `site_pages`) | `backend/src/isp/routers/pages.py`, `models/page.py` |
+| Pipeline search (`/v1/pipelines/{ref}/search/public`) | `backend/src/isp/routers/pipelines.py` |
 | Sidebar link | `frontend/src/components/sources/SourcesSidebar.svelte` |
 
 - **Editing** pages (`/v1/pages…`) needs the ISP login when `AUTH_ENABLED=true`.
-- **Published pages** read `GET /v1/pages/{id}/public`, which needs no login, so
-  shoppers don't sign in.
+- **Published pages** read `GET /v1/pages/{id}/public` and search through the
+  public index or pipeline endpoints. None of these need a login, so shoppers
+  don't sign in.
 - **Login hand-off**: ISP keeps its JWT in localStorage, which is per-origin. The
   sidebar link therefore passes it as `#isp_token=…` (a URL fragment is never sent
   to a server). The builder stores it and removes it from the address bar. If it is
@@ -46,6 +72,7 @@ cd sitebuilder
 cp .env.example .env
 npm install
 npm run dev                             # http://localhost:4321/builder
+npm test                                # vitest (tests/)
 ```
 
 ## Configuration

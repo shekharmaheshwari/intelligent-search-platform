@@ -199,6 +199,39 @@ CREATE INDEX search_events_created           ON search_events (created_at);
 
 ---
 
+### Tables: `search_pipelines` and `search_pipeline_sources`
+A [search pipeline](searchPipelines.md) puts several indexes behind one search API, with a tab per index. Created by `init_db` from `services/infra/pipeline/schema.py`.
+
+```sql
+CREATE TABLE search_pipelines (
+    id          VARCHAR(12)  PRIMARY KEY,
+    slug        TEXT         NOT NULL UNIQUE,         -- used in /v1/pipelines/{ref}
+    name        VARCHAR(80)  NOT NULL,
+    description TEXT         NOT NULL DEFAULT '',
+    settings    JSONB        NOT NULL DEFAULT '{}',   -- show_all_tab, default_tab, merge_strategy, limits
+    version     VARCHAR(32)  NOT NULL,                -- changes on every save; part of the cache key
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE search_pipeline_sources (
+    pipeline_id  VARCHAR(12) NOT NULL REFERENCES search_pipelines(id) ON DELETE CASCADE,
+    index_id     VARCHAR(12) NOT NULL REFERENCES indexes(id) ON DELETE CASCADE,
+    label        VARCHAR(40) NOT NULL,                -- tab label, unique per pipeline
+    position     INTEGER     NOT NULL DEFAULT 0,      -- tab order; renumbered 0..n-1 on save
+    enabled      BOOLEAN     NOT NULL DEFAULT TRUE,
+    fixed_filter JSONB       NOT NULL DEFAULT '{}',   -- field → allowed values, always applied
+    card_mapping JSONB       NOT NULL DEFAULT '{}',   -- card role → field path
+    PRIMARY KEY (pipeline_id, index_id)
+);
+```
+
+- Deleting an index removes it from every pipeline.
+- The tables are named `search_*` because some dev databases still hold unrelated `pipelines` / `pipeline_indexes` tables from an earlier experiment.
+- **`site_pages`** (Site Builder) has a nullable `pipeline_id` column → `search_pipelines(id) ON DELETE CASCADE`. Its `index_id` is nullable too, and the `site_pages_one_source` CHECK constraint requires exactly one of the two.
+
+---
+
 ## Slug and Intent Label
 
 ### Slug

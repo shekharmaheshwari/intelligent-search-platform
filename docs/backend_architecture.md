@@ -217,6 +217,8 @@ backend/
       __init__.py             ← barrel re-export (from isp.models import X — unchanged for all callers)
       index.py                ← IndexMeta, IndexCreate, IngestStatus, ConnectorConfig, RestConnectorConfig, SitemapConnectorConfig, ConnectorAdd
       search.py               ← SearchRequest, DocumentItem
+      pipeline.py             ← /v1/pipelines request/response schemas ↔ pipeline domain models
+      page.py                 ← Site Builder pages (on an index or a pipeline)
 
     routers/
       __init__.py
@@ -226,6 +228,8 @@ backend/
       catalog.py              ← /v1/catalog — PLP search, facets, typeahead, intent detection
       extensions.py           ← /v1/extensions — global library + per-index assignment
       settings.py             ← /v1/settings — embedding model management
+      pipelines.py            ← /v1/pipelines — pipeline CRUD, tabs and search
+      pages.py                ← /v1/pages — Site Builder pages
 
     services/
       __init__.py
@@ -235,6 +239,8 @@ backend/
         index_service.py      ← indexes + ingest_status + deleted_splits CRUD; auto-discovery
         extension_service.py  ← extensions + index_extensions CRUD; file-based seed helpers
         settings_service.py   ← app_settings CRUD; model catalogue; runtime config sync
+        search_service.py     ← text search over one index (used by the search router and pipelines)
+        pipeline/             ← search pipelines: plain Python, ports are Protocols (see searchPipelines.md)
 
       infra/                  ← thin wrappers around external systems; no PostgreSQL ownership
         __init__.py
@@ -245,6 +251,7 @@ backend/
         rest_connector.py     ← httpx REST fetch; field-map renames; DocumentItem normalisation
         sitemap_connector.py  ← httpx sitemap crawl; BeautifulSoup HTML extraction
         job_lock.py           ← Redis distributed lock for ingest/rebuild (acquire/release/heartbeat)
+        pipeline/             ← pipeline adapters: Postgres repo, index searcher, Redis cache, wiring
 
   extensions/
     catalog_mapper.js         ← seeded JS extension: REST API → catalog schema (run_order 0)
@@ -302,6 +309,19 @@ index_extensions
   run_order    INTEGER        -- lower runs first
   enabled      BOOLEAN
   PRIMARY KEY (index_id, extension_id)
+
+search_pipelines
+  id        VARCHAR(12) PK
+  slug      TEXT UNIQUE
+  name      VARCHAR(80)
+  settings  JSONB         -- show_all_tab, default_tab, merge_strategy, limits
+  version   VARCHAR(32)   -- changes on every save; part of the result cache key
+
+search_pipeline_sources
+  pipeline_id  VARCHAR(12) → search_pipelines.id ON DELETE CASCADE
+  index_id     VARCHAR(12) → indexes.id          ON DELETE CASCADE
+  label, position, enabled, fixed_filter JSONB, card_mapping JSONB
+  PRIMARY KEY (pipeline_id, index_id)
 
 app_settings
   key   TEXT PK
@@ -441,6 +461,16 @@ Hostname is `socket.gethostname()` — stable within one Docker container across
 
 ---
 
+### Search Pipelines (Ports and Adapters)
+
+`services/domain/pipeline/` has no I/O. It talks to storage, index search and the
+cache through Protocols in `ports.py`, implemented in `services/infra/pipeline/`
+and assembled in `wiring.get_pipeline_service`, which tests override. Sources are
+called concurrently, each with its own timeout. A failing source marks its tab
+with an error instead of failing the search. See [Search Pipelines](searchPipelines.md).
+
+---
+
 ## API Routes
 
 | Method | Path                                        | Description                                      |
@@ -475,6 +505,11 @@ Hostname is `socket.gethostname()` — stable within one Docker container across
 | GET    | `/v1/catalog/search`                        | PLP product search across all ISP collections    |
 | GET    | `/v1/catalog/facets`                        | Facet counts (type, tags, segment)               |
 | GET    | `/v1/catalog/typeahead`                     | Live typeahead suggestions                       |
+| GET    | `/v1/pipelines`                             | List search pipelines                            |
+| POST   | `/v1/pipelines`                             | Create a pipeline                                |
+| GET/PUT/DELETE | `/v1/pipelines/{ref}`               | Get / replace / delete a pipeline (id or slug)   |
+| GET    | `/v1/pipelines/{ref}/public`                | Tabs and default tab for a storefront (no auth)  |
+| POST   | `/v1/pipelines/{ref}/search/public`         | Search every source; one tab per source (no auth) |
 | GET    | `/health`                                   | Liveness probe                                   |
 
 ---

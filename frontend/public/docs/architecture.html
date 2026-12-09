@@ -268,8 +268,23 @@
           <tr><td><code>/v1/pages…</code></td><td>Create and edit pages (ISP login). Stored in the <code>site_pages</code> table as one JSON config per page.</td></tr>
           <tr><td><code>GET /v1/pages/{id}/public</code></td><td>The published page's config, read server-side when <code>/p/&lt;id&gt;</code> is rendered. No login.</td></tr>
           <tr><td>Public index endpoints</td><td>Search, facets, suggestions, AI overview, chat and image search — the same endpoints the PLP uses.</td></tr>
+          <tr><td>Public pipeline endpoints</td><td>Pages built on a <a href="pipelines.html" style="color:#7c6cf4">search pipeline</a> search every source in one call (<code>POST /v1/pipelines/{ref}/search/public</code>) and draw a tab per source.</td></tr>
         </tbody>
       </table>
+      <p>
+        The published page searches through a <code>SearchProvider</code> interface (<code>IndexSearchProvider</code> or
+        <code>PipelineSearchProvider</code>), so the search controller doesn't depend on what the page is built on.
+      </p>
+
+      <!-- ── Search Pipelines ─────────────────────────────────────────── -->
+      <h2>Search Pipelines — ports and adapters</h2>
+      <p>
+        <code>services/domain/pipeline/</code> has no I/O. It talks to storage, index search and the result cache through Protocols in
+        <code>ports.py</code>, implemented in <code>services/infra/pipeline/</code> (Postgres repository, index searcher, Redis cache) and
+        assembled in <code>wiring.get_pipeline_service</code>, which tests override. Sources are called concurrently with a bounded pool and
+        a timeout each; a failing source marks its tab with an error instead of failing the search. Merge strategies (<code>rrf</code>,
+        <code>interleave</code>) are plain functions in a registry. See <a href="pipelines.html" style="color:#7c6cf4">Search Pipelines</a>.
+      </p>
     </div>
   </div>
   <script>
