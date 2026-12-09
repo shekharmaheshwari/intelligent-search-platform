@@ -10,8 +10,10 @@ setting the Site Builder UI saves must exist here — and new fields must have
 defaults so pages saved before them still load.
 """
 from __future__ import annotations
+
+import re
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class CardConfig(BaseModel):
@@ -40,6 +42,20 @@ class ChatConfig(BaseModel):
     # Typeahead in the chat input; picking a suggestion runs a direct search
     # instead of an LLM /chat call.
     suggestions: bool = True
+
+
+# A pipeline page's tab key: "all" or a source's index id.
+TAB_KEY = r"^[A-Za-z0-9_-]{1,64}$"
+MAX_TABS = 21          # the All tab + a pipeline's 20 sources
+
+
+class TabConfig(BaseModel):
+    """Per-tab settings on a pipeline page."""
+    # Sidebar facets on this tab. None = every facet field of that source
+    # (the All tab always uses the page's `facets`).
+    facets: list[str] | None = None
+    # Chat on this tab, answered from that source's index. Not on the All tab.
+    chat:   ChatConfig = Field(default_factory=ChatConfig)
 
 
 class FeaturesConfig(BaseModel):
@@ -117,7 +133,9 @@ class Block(BaseModel):
 
 
 class PageConfig(BaseModel):
-    index_id:     str
+    # A page searches one index, or one pipeline (several indexes, a tab each).
+    index_id:     str = ""
+    pipeline_id:  str = ""
     page_title:   str = "Search"
     slug:         str = ""
     accent_color: str = "#6366f1"
@@ -128,6 +146,8 @@ class PageConfig(BaseModel):
     chat:         ChatConfig = Field(default_factory=ChatConfig)
     features:     FeaturesConfig = Field(default_factory=FeaturesConfig)
     theme:        ThemeConfig = Field(default_factory=ThemeConfig)
+    # Pipeline pages only: settings per tab, keyed by source index id.
+    tabs:         dict[str, TabConfig] = Field(default_factory=dict)
     blocks:      list[Block] = Field(default_factory=lambda: [
         Block(id="nav",    type="nav"),
         Block(id="search", type="search"),
@@ -137,14 +157,37 @@ class PageConfig(BaseModel):
     footer_text: str = ""
 
 
+    @model_validator(mode="after")
+    def _one_source(self) -> PageConfig:
+        if bool(self.index_id) == bool(self.pipeline_id):
+            raise ValueError("A page needs either an index_id or a pipeline_id (not both)")
+        return self
+
+    @model_validator(mode="after")
+    def _tabs(self) -> PageConfig:
+        if not self.tabs:
+            return self
+        if not self.pipeline_id:
+            raise ValueError("Tab settings are only for pages built on a pipeline")
+        if len(self.tabs) > MAX_TABS:
+            raise ValueError(f"At most {MAX_TABS} tabs can have settings")
+        for key, tab in self.tabs.items():
+            if not re.match(TAB_KEY, key):
+                raise ValueError(f"Invalid tab key '{key}'")
+            if key == "all" and tab.chat.enabled:
+                raise ValueError("Chat answers from one index, so the All tab can't have it")
+        return self
+
+
 class CreatePageRequest(BaseModel):
     config: PageConfig
 
 
 class PageRecord(BaseModel):
-    id:         str
-    index_id:   str
-    slug:       str
+    id:          str
+    index_id:    str = ""
+    pipeline_id: str = ""
+    slug:        str
     config:     PageConfig
     url:        str = ""          # public URL of the published page
     created_at: str = ""

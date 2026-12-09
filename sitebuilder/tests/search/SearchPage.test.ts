@@ -1,0 +1,98 @@
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, fireEvent, screen } from '@testing-library/svelte';
+import SearchPage from '../../src/components/renderer/SearchPage.svelte';
+import { defaultPageConfig } from '../../src/lib/types';
+import { flush, pipelineResponse, stubFetch } from '../helpers';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('published page built on a pipeline', () => {
+  it('shows a tab per source with counts and cards from the pipeline mapping', async () => {
+    const { calls } = stubFetch({
+      '/v1/pipelines/p1/search/public': (_u, body) => pipelineResponse(body.tab === 'acc' ? {
+        active_tab: 'acc', found: 1,
+        hits: [{ document: { id: 'd1' }, _source: 'acc', _card: { title: 'Pad', price: 39 } }],
+      } : {}),
+      '/v1/pipelines/p1/public': () => ({ tabs: [] }),
+      '/v1/analytics/.*': () => ({}),
+    });
+    const base = defaultPageConfig();
+    render(SearchPage, { config: { ...base, pipeline_id: 'p1', chat: { ...base.chat, enabled: true } } });
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map(t => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['All 3', 'Phones 2', 'Accessories 1']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Aurora X')).toBeTruthy();       // title from the pipeline's card mapping
+    // duplicate document ids from different sources both render
+    expect(screen.getByText('Pad')).toBeTruthy();
+    // one-index features are off: no chat button, no photo search
+    expect(screen.queryByLabelText(/chat/i)).toBeNull();
+    expect(calls.some(c => c.path.includes('/search/image'))).toBe(false);
+
+    await fireEvent.click(tabs[2]);
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')[2].getAttribute('aria-selected')).toBe('true'));
+    const searches = () => calls.filter(c => c.path === '/v1/pipelines/p1/search/public' && c.body.per_page !== 1);
+    await vi.waitFor(() => expect(searches().at(-1)!.body).toMatchObject({ tab: 'acc', page: 1 }));
+    await flush();
+    expect(screen.queryByText('Aurora X')).toBeNull();
+  });
+
+  it('shows each tab its own facets, and chat only where that tab has it', async () => {
+    const facetsOf: Record<string, string[]> = { all: ['brand'], phones: ['brand', 'storage'], acc: ['brand', 'colour'] };
+    const facet = (name: string) => ({ field_name: name, counts: [{ value: `${name}-1`, count: 1 }] });
+    stubFetch({
+      '/v1/pipelines/p1/search/public': (_u, body) => pipelineResponse({
+        active_tab: body.tab ?? 'all',
+        facet_counts: facetsOf[body.tab ?? 'all'].map(facet),
+      }),
+      '/v1/pipelines/p1/public': () => ({ tabs: [{ key: 'all', label: 'All' },
+        { key: 'phones', label: 'Phones' }, { key: 'acc', label: 'Accessories', card_mapping: { title: 'name' } }] }),
+      '/v1/analytics/.*': () => ({}),
+    });
+    render(SearchPage, { config: { ...defaultPageConfig(), pipeline_id: 'p1', facets: ['brand'],
+      tabs: { acc: { facets: ['colour'], chat: { enabled: true, title: 'Accessory help' } } } } });
+    const headings = () => screen.queryAllByRole('heading', { level: 4 }).map(h => h.textContent);
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
+    await vi.waitFor(() => expect(headings()).toEqual(['Brand']));
+    expect(screen.queryByLabelText('Open chat assistant')).toBeNull();      // no chat on All
+
+    await fireEvent.click(screen.getAllByRole('tab')[2]);                   // Accessories: its own list + chat
+    await vi.waitFor(() => expect(headings()).toEqual(['Colour']));
+    await vi.waitFor(() => expect(screen.getByLabelText('Open chat assistant')).toBeTruthy());
+
+    await fireEvent.click(screen.getAllByRole('tab')[1]);                   // Phones: no settings → all its facets
+    await vi.waitFor(() => expect(headings()).toEqual(['Brand', 'Storage']));
+    await vi.waitFor(() => expect(screen.queryByLabelText('Open chat assistant')).toBeNull());
+  });
+
+  it('marks a tab whose source failed', async () => {
+    stubFetch({
+      '/v1/pipelines/p1/search/public': () => pipelineResponse({
+        tabs: [{ key: 'all', label: 'All', found: 2, error: null }, { key: 'acc', label: 'Accessories', found: 0, error: 'timeout' }],
+      }),
+    });
+    render(SearchPage, { config: { ...defaultPageConfig(), pipeline_id: 'p1' } });
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
+    const failed = screen.getAllByRole('tab')[1];
+    expect(failed.textContent).toContain('–');
+    expect(failed.getAttribute('title')).toMatch(/unavailable/);
+  });
+});
+
+describe('published page built on an index', () => {
+  it('has no tabs', async () => {
+    const { calls } = stubFetch({
+      '/v1/indexes/i1/search/public': () => ({ hits: [{ document: { id: 'x', title: 'Shoe' } }], found: 1, page: 1 }),
+      '/v1/indexes/i1': () => ({ affinity_dimensions: [] }),
+      '/v1/indexes/i1/.*': () => ({ facets: {}, enabled: false }),
+    });
+    render(SearchPage, { config: { ...defaultPageConfig(), index_id: 'i1' } });
+    await vi.waitFor(() => expect(screen.getByText('Shoe')).toBeTruthy());
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(calls.some(c => c.path.startsWith('/v1/pipelines'))).toBe(false);
+  });
+});

@@ -6,8 +6,12 @@
   import { onMount } from 'svelte';
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
-  import { config, selectedId, savedPageId, saving, saveError, ispIndexes } from '../../lib/stores/builderStore.js';
-  import { loadIndexes, loadIndexFields, onIndexChange as ctrlIndexChange, loadAllPages, publish as ctrlPublish, removePage as ctrlRemovePage } from '../../lib/controller/pageController.js';
+  import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
+  import {
+    loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
+    loadAllPages, publish as ctrlPublish, removePage as ctrlRemovePage,
+  } from '../../lib/controller/pageController.js';
+  import { choiceValue, parseChoice } from '../../lib/search/sourceChoice.js';
   import { fetchPage } from '../../lib/repository/pagesRepository.js';
   import type { PageRecord } from '../../lib/types.js';
   import { withDefaults } from '../../lib/types.js';
@@ -26,23 +30,26 @@
     const [, list] = await Promise.all([
       loadIndexes().catch(() => undefined),
       loadAllPages().catch(() => [] as PageRecord[]),
+      loadPipelines(),
     ]);
     pages = list ?? [];
 
     const params  = new URLSearchParams(window.location.search);
     const preload = params.get('page');
     const index   = params.get('index');       // opened from an index in ISP
+    const pipeline = params.get('pipeline');   // …or from a pipeline
     if (preload) {
       const record = pages.find(p => p.id === preload) ?? await fetchPage(preload).catch(() => null);
       if (record) loadPage(record);
+    } else if (pipeline && $ispPipelines.some(p => p.id === pipeline)) {
+      await ctrlSourceChange({ kind: 'pipeline', id: pipeline });
     } else if (index && $ispIndexes.some(i => i.id === index)) {
-      await ctrlIndexChange(index);
+      await ctrlSourceChange({ kind: 'index', id: index });
     }
   });
 
-  async function onIndexChange(e: Event) {
-    const id = (e.target as HTMLSelectElement).value;
-    await ctrlIndexChange(id);
+  async function onSourceChange(e: Event) {
+    await ctrlSourceChange(parseChoice((e.target as HTMLSelectElement).value));
   }
 
   async function publish() {
@@ -63,7 +70,7 @@
     config.set(withDefaults(p.config));
     savedPageId.set(p.id);
     // Field list for the card dropdowns and the facet checklist (keeps the page's saved facets).
-    loadIndexFields(p.config.index_id);
+    loadSourceFields($config);
     publishedUrl = p.url;
     showPages = false;
   }
@@ -95,11 +102,21 @@
   <header class="topbar">
     <div class="topbar-left">
       <a class="logo" href="/console">✦ Site Builder</a>
-      <select class="index-select" value={$config.index_id} on:change={onIndexChange}>
-        <option value="">Select an index…</option>
-        {#each $ispIndexes as idx}
-          <option value={idx.id}>{idx.name}</option>
-        {/each}
+      <select class="index-select" aria-label="What this page searches"
+              value={choiceValue($config)} on:change={onSourceChange}>
+        <option value="">Select an index or pipeline…</option>
+        <optgroup label="Indexes">
+          {#each $ispIndexes as idx}
+            <option value="index:{idx.id}">{idx.name}</option>
+          {/each}
+        </optgroup>
+        {#if $ispPipelines.length}
+          <optgroup label="Pipelines (a tab per source)">
+            {#each $ispPipelines as p}
+              <option value="pipeline:{p.id}">{p.name}</option>
+            {/each}
+          </optgroup>
+        {/if}
       </select>
     </div>
 
@@ -110,7 +127,7 @@
       <button class="btn-settings" on:click={() => selectedId.set(null)} title="Page settings">
         ⚙
       </button>
-      <button class="btn-publish" on:click={publish} disabled={!$config.index_id || $saving}>
+      <button class="btn-publish" on:click={publish} disabled={!choiceValue($config) || $saving}>
         {$saving ? 'Saving…' : $savedPageId ? 'Update' : 'Publish'}
       </button>
     </div>

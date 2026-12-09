@@ -48,6 +48,11 @@ class AppStateStore extends StoreBase<AppState> {
     this.update(s => ({ ...s, view: 'detail' }));
   }
 
+  /** Open the pipeline editor; ``null`` for a new pipeline. */
+  openPipeline(id: string | null): void {
+    this.update(s => ({ ...s, view: 'pipeline', selectedIndexId: null, selectedPipelineId: id }));
+  }
+
   /** Navigate to the analytics panel. */
   navigateToAnalytics(): void {
     this.update(s => ({ ...s, view: 'analytics', selectedIndexId: null }));

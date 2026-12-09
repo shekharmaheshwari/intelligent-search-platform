@@ -70,8 +70,8 @@
 
             <div class="card-body">
               <div class="meta-row">
-                <span class="meta-label">Index</span>
-                <span class="meta-val">{p.index_id}</span>
+                <span class="meta-label">{p.pipeline_id ? 'Pipeline' : 'Index'}</span>
+                <span class="meta-val">{p.pipeline_id || p.index_id}</span>
               </div>
               {#if p.config.slug}
                 <div class="meta-row">

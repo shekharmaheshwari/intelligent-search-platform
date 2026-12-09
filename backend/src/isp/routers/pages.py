@@ -4,7 +4,8 @@
 """
 /v1/pages — Site Builder pages.
 
-A page is a storefront search page built on one index: its layout, theme and
+A page is a storefront search page built on one index or one pipeline
+(several indexes, a tab each — see ``routers/pipelines.py``): its layout, theme and
 search features are a ``PageConfig`` stored as JSON in ``site_pages``. The
 Site Builder app (``sitebuilder/``) edits pages through these routes and renders
 published pages at ``{SITEBUILDER_URL}/p/{id-or-slug}``.
@@ -13,7 +14,7 @@ Auth: every route needs an admin JWT when ``AUTH_ENABLED=true`` — except
 ``GET /v1/pages/{id}/public``, which the published page calls for shoppers
 (whitelisted in ``isp.auth.middleware``).
 
-Pages are addressed by id or slug. Deleting an index deletes its pages.
+Pages are addressed by id or slug. Deleting an index or a pipeline deletes its pages.
 """
 from __future__ import annotations
 import json
@@ -28,7 +29,7 @@ from isp.services.infra.database import get_pool
 
 router = APIRouter(prefix="/pages", tags=["site-builder"])
 
-_COLUMNS = "id, index_id, slug, config, created_at, updated_at"
+_COLUMNS = "id, index_id, pipeline_id, slug, config, created_at, updated_at"
 
 
 def _to_record(row: asyncpg.Record) -> PageRecord:
@@ -36,7 +37,8 @@ def _to_record(row: asyncpg.Record) -> PageRecord:
     cfg = PageConfig(**(json.loads(raw) if isinstance(raw, str) else raw))
     return PageRecord(
         id=row["id"],
-        index_id=row["index_id"],
+        index_id=row["index_id"] or "",
+        pipeline_id=row["pipeline_id"] or "",
         slug=row["slug"] or "",
         config=cfg,
         url=f"{settings.sitebuilder_url.rstrip('/')}/p/{row['id']}",
@@ -45,9 +47,18 @@ def _to_record(row: asyncpg.Record) -> PageRecord:
     )
 
 
-async def _require_index(conn: asyncpg.Connection, index_id: str) -> None:
-    if not await conn.fetchval("SELECT 1 FROM indexes WHERE id = $1", index_id):
-        raise HTTPException(404, f"Index '{index_id}' not found")
+async def _require_source(conn: asyncpg.Connection, cfg: PageConfig) -> None:
+    """The page's index or pipeline must exist (PageConfig guarantees exactly one is set)."""
+    if cfg.pipeline_id:
+        if not await conn.fetchval("SELECT 1 FROM search_pipelines WHERE id = $1", cfg.pipeline_id):
+            raise HTTPException(404, f"Pipeline '{cfg.pipeline_id}' not found")
+    elif not await conn.fetchval("SELECT 1 FROM indexes WHERE id = $1", cfg.index_id):
+        raise HTTPException(404, f"Index '{cfg.index_id}' not found")
+
+
+def _source_columns(cfg: PageConfig) -> tuple[str | None, str | None]:
+    """(index_id, pipeline_id) column values; the unused one is NULL."""
+    return (cfg.index_id or None, cfg.pipeline_id or None)
 
 
 def _slug_conflict(cfg: PageConfig) -> HTTPException:
@@ -55,10 +66,17 @@ def _slug_conflict(cfg: PageConfig) -> HTTPException:
 
 
 @router.get("", summary="List pages")
-async def list_pages(index_id: str | None = Query(None, description="Only pages built on this index")) -> list[PageRecord]:
+async def list_pages(
+    index_id: str | None = Query(None, description="Only pages built on this index"),
+    pipeline_id: str | None = Query(None, description="Only pages built on this pipeline"),
+) -> list[PageRecord]:
     pool = await get_pool()
     async with pool.acquire() as conn:
-        if index_id:
+        if pipeline_id:
+            rows = await conn.fetch(
+                f"SELECT {_COLUMNS} FROM site_pages WHERE pipeline_id = $1 ORDER BY updated_at DESC", pipeline_id,
+            )
+        elif index_id:
             rows = await conn.fetch(
                 f"SELECT {_COLUMNS} FROM site_pages WHERE index_id = $1 ORDER BY updated_at DESC", index_id,
             )
@@ -72,15 +90,15 @@ async def create_page(body: CreatePageRequest) -> PageRecord:
     cfg = body.config
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await _require_index(conn, cfg.index_id)
+        await _require_source(conn, cfg)
         try:
             row = await conn.fetchrow(
                 f"""
-                INSERT INTO site_pages (index_id, slug, config)
-                VALUES ($1, $2, $3::jsonb)
+                INSERT INTO site_pages (index_id, pipeline_id, slug, config)
+                VALUES ($1, $2, $3, $4::jsonb)
                 RETURNING {_COLUMNS}
                 """,
-                cfg.index_id, cfg.slug or None, json.dumps(cfg.model_dump()),
+                *_source_columns(cfg), cfg.slug or None, json.dumps(cfg.model_dump()),
             )
         except asyncpg.UniqueViolationError:
             raise _slug_conflict(cfg)
@@ -108,15 +126,16 @@ async def update_page(page_id: str, body: CreatePageRequest) -> PageRecord:
     cfg = body.config
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await _require_index(conn, cfg.index_id)
+        await _require_source(conn, cfg)
         try:
             row = await conn.fetchrow(
                 f"""
-                UPDATE site_pages SET index_id = $1, slug = $2, config = $3::jsonb, updated_at = NOW()
-                WHERE id = $4 OR slug = $4
+                UPDATE site_pages
+                SET index_id = $1, pipeline_id = $2, slug = $3, config = $4::jsonb, updated_at = NOW()
+                WHERE id = $5 OR slug = $5
                 RETURNING {_COLUMNS}
                 """,
-                cfg.index_id, cfg.slug or None, json.dumps(cfg.model_dump()), page_id,
+                *_source_columns(cfg), cfg.slug or None, json.dumps(cfg.model_dump()), page_id,
             )
         except asyncpg.UniqueViolationError:
             raise _slug_conflict(cfg)

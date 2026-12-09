@@ -1,7 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 import { writable, derived } from 'svelte/store';
-import type { PageConfig, Block, ISPIndex, FieldConfig } from '../types.js';
+import type { PageConfig, Block, ChatConfig, ISPIndex, ISPPipeline, FieldConfig } from '../types.js';
 import { defaultPageConfig } from '../types.js';
 
 export const config      = writable<PageConfig>(defaultPageConfig());
@@ -10,6 +10,13 @@ export const savedPageId = writable<string>('');
 export const saving      = writable(false);
 export const saveError   = writable('');
 export const ispIndexes  = writable<ISPIndex[]>([]);
+export const ispPipelines = writable<ISPPipeline[]>([]);
+/** Tabs of the chosen pipeline (canvas preview and per-tab settings); empty for an index. */
+export const pipelineTabs = writable<{ key: string; label: string }[]>([]);
+/** Pipeline pages: the tab whose facets and chat the properties panel edits. */
+export const editingTab = writable<string>('all');
+/** Facet fields of each source tab's index, loaded when that tab is edited. */
+export const tabFacetOptions = writable<Record<string, string[]>>({});
 export const indexFields = writable<FieldConfig[]>([]);
 
 export const facetFields  = derived(indexFields, $f => $f.filter(f => f.facet).map(f => f.name));
@@ -44,6 +51,23 @@ export function toggleFacet(field: string) {
     const has = c.facets.includes(field);
     return { ...c, facets: has ? c.facets.filter(f => f !== field) : [...c.facets, field] };
   });
+}
+/**
+ * Tick or untick a facet on a source tab. A tab without its own list shows
+ * every facet of its source, so the first change starts from all of `options`.
+ */
+export function toggleTabFacet(tab: string, field: string, options: string[]) {
+  config.update(c => {
+    const cur = c.tabs?.[tab]?.facets ?? options;
+    const facets = cur.includes(field) ? cur.filter(f => f !== field) : [...cur, field];
+    return { ...c, tabs: { ...c.tabs, [tab]: { ...c.tabs?.[tab], facets } } };
+  });
+}
+export function patchTabChat(tab: string, patch: Partial<ChatConfig>) {
+  config.update(c => ({
+    ...c,
+    tabs: { ...c.tabs, [tab]: { ...c.tabs?.[tab], chat: { ...c.tabs?.[tab]?.chat, ...patch } } },
+  }));
 }
 export function patchTheme(patch: Partial<PageConfig['theme']>) {
   config.update(c => ({ ...c, theme: { ...c.theme, ...patch } }));

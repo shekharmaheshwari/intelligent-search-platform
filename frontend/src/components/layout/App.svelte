@@ -19,7 +19,7 @@
    */
   import { onMount, onDestroy } from 'svelte';
   import { appStateStore, indexesStore } from '../../lib/store';
-  import { stateToSearch, searchToState, isTabSwitch } from './App.helpers';
+  import { stateToSearch, searchToState, isTabSwitch, leavesOpenPipeline } from './App.helpers';
   import Header from './Header.svelte';
   import SourcesSidebar from '../sources/SourcesSidebar.svelte';
   import SourceContent from '../sources/SourceContent.svelte';
@@ -30,6 +30,10 @@
   import AgentPanel from '../settings/AgentPanel.svelte';
   import DocsHome from './DocsHome.svelte';
   import AnalyticsPanel from '../analytics/AnalyticsPanel.svelte';
+  import PipelinesNav from '../../features/pipelines/components/PipelinesNav.svelte';
+  import PipelineEditor from '../../features/pipelines/components/PipelineEditor.svelte';
+  import { pipelinesStore } from '../../features/pipelines/pipelines-store';
+  import { isDirty } from '../../features/pipelines/draft';
 
   let showWizard = false;
   let windowWidth = 1024;
@@ -38,6 +42,25 @@
 
   $: state = $appStateStore;
   $: idxState = $indexesStore;
+  $: pipeState = $pipelinesStore;
+
+  // ── Pipelines ────────────────────────────────────────────────────────────────
+
+  /** Ask before leaving a pipeline with unsaved edits. */
+  function canLeavePipeline(): boolean {
+    const s = pipelinesStore.getValue();
+    if (!s.draft || !isDirty(s.draft, s.saved)) return true;
+    return window.confirm('Discard unsaved changes to this pipeline?');
+  }
+
+  function openPipeline(id: string | null) {
+    if (state.view === 'pipeline' && id !== null && id === pipeState.openId) return;
+    if (!canLeavePipeline()) return;
+    if (id) pipelinesStore.open(id);
+    else pipelinesStore.startNew();
+    appStateStore.openPipeline(id);
+    if (isMobile) sidebarVisible = false;
+  }
 
   // ── Delete confirmation ──────────────────────────────────────────────────────
   let pendingDeleteId: string | null = null;
@@ -85,6 +108,7 @@
   onMount(async () => {
     window.addEventListener('popstate', onPopstate);
     const fromUrl = searchToState(window.location.search);
+    pipelinesStore.loadList();
     await initLoad();
     // URL-derived state overrides the auto-selected first index
     if (fromUrl.view !== 'dashboard' || fromUrl.selectedIndexId) {
@@ -98,7 +122,18 @@
     if (typeof window !== 'undefined') window.removeEventListener('popstate', onPopstate);
   });
 
+  /** Run a navigation away from the pipeline editor, unless the admin keeps their edits. */
+  function leavePipelineThen(go: () => void) {
+    if (state.view === 'pipeline') {
+      if (!canLeavePipeline()) return;
+      pipelinesStore.close();
+    }
+    go();
+  }
+
   function selectSource(id: string) {
+    if (state.view === 'pipeline' && !canLeavePipeline()) return;
+    if (state.view === 'pipeline') pipelinesStore.close();
     appStateStore.selectIndex(id);
     if (isMobile) sidebarVisible = false;
   }
@@ -148,6 +183,15 @@
         appStateStore.setDetailTab(partial.detailTab);
       }
       if (isMobile) sidebarVisible = false;
+    } else if (partial.view === 'pipeline') {
+      const id = partial.selectedPipelineId ?? null;
+      const p = pipelinesStore.getValue();
+      const alreadyOpen = p.draft !== null && p.openId === id;
+      if (!alreadyOpen) {
+        if (id) pipelinesStore.open(id); else pipelinesStore.startNew();
+      }
+      appStateStore.openPipeline(id);
+      if (isMobile) sidebarVisible = false;
     } else if (partial.view === 'analytics') {
       appStateStore.navigateToAnalytics();
       if (isMobile) sidebarVisible = false;
@@ -166,7 +210,16 @@
   }
 
   function onPopstate(): void {
-    applyUrlState(searchToState(window.location.search));
+    const target = searchToState(window.location.search);
+    if (leavesOpenPipeline(state, pipelinesStore.getValue().openId, target)) {
+      if (!canLeavePipeline()) {
+        // Stay: put the editor's URL back on top of the history stack.
+        history.pushState(null, '', window.location.pathname + _prevSearch);
+        return;
+      }
+      pipelinesStore.close();
+    }
+    applyUrlState(target);
     _prevSearch = stateToSearch(appStateStore.getValue());
   }
 </script>
@@ -184,11 +237,21 @@
         on:select={e => selectSource(e.detail)}
         on:create={() => showWizard = true}
         on:delete={e => deleteSource(e.detail)}
-        on:agent={() => appStateStore.navigateTo('agent', null)}
-        on:analytics={() => appStateStore.navigateToAnalytics()}
-        on:extensions={() => appStateStore.navigateTo('extensions', null)}
-        on:settings={() => appStateStore.navigateTo('settings', null)}
-      />
+        on:agent={() => leavePipelineThen(() => appStateStore.navigateTo('agent', null))}
+        on:analytics={() => leavePipelineThen(() => appStateStore.navigateToAnalytics())}
+        on:extensions={() => leavePipelineThen(() => appStateStore.navigateTo('extensions', null))}
+        on:settings={() => leavePipelineThen(() => appStateStore.navigateTo('settings', null))}
+      >
+        <svelte:fragment slot="sections">
+          <PipelinesNav
+            pipelines={pipeState.list}
+            selectedId={state.view === 'pipeline' ? pipeState.openId : null}
+            error={pipeState.listError}
+            on:open={e => openPipeline(e.detail)}
+            on:create={() => openPipeline(null)}
+          />
+        </svelte:fragment>
+      </SourcesSidebar>
     </div>
 
     <div class="main" class:mobile-hidden={isMobile && sidebarVisible}>
@@ -199,6 +262,12 @@
         <div class="extensions-wrap">
           <AgentPanel />
         </div>
+      {:else if state.view === 'pipeline'}
+        <PipelineEditor
+          indexes={idxState.indexes}
+          on:saved={e => appStateStore.openPipeline(e.detail)}
+          on:deleted={() => appStateStore.navigateTo('dashboard', null)}
+        />
       {:else if state.view === 'analytics'}
         <div class="extensions-wrap">
           <AnalyticsPanel indexes={idxState.indexes} />

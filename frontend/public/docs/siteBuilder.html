@@ -77,6 +77,7 @@
       <ul>
         <li><a href="index.html">← All docs</a></li>
         <li><a href="#what">What it is</a></li>
+        <li><a href="#pipelines">Pages on a pipeline</a></li>
         <li><a href="#fit">How it fits in</a></li>
         <li><a href="#run">Run</a></li>
         <li><a href="#config">Configuration</a></li>
@@ -88,11 +89,11 @@
     <div class="content">
       <a class="back-link" href="index.html">← Back to docs</a>
       <h1>Site Builder</h1>
-      <p class="page-subtitle">Build and publish storefront search pages on any index — no code — with search, facets, AI overview, chat and photo search.</p>
+      <p class="page-subtitle">Build and publish storefront search pages on any index or pipeline — no code — with search, facets, AI overview, chat and photo search.</p>
 
       <h2 id="what">What it is</h2>
       <p>
-        The Site Builder builds a storefront search page on any ISP index — with no code — and publishes it at
+        The Site Builder builds a storefront search page on any ISP index or <a href="pipelines.html">search pipeline</a> — with no code — and publishes it at
         <code>/p/&lt;id&gt;</code>. Open it from ISP: <strong>sidebar → Site Builder ↗</strong>; the index you're viewing is pre-selected.
       </p>
       <p>A published page includes:</p>
@@ -108,6 +109,40 @@
         grid columns per device, page width, font and more. Every ISP feature on the page is on by default and can be turned off.
       </p>
 
+      <h2 id="pipelines">Pages on a pipeline</h2>
+      <p>
+        Pick a pipeline under <strong>Pipelines (a tab per source)</strong> in the builder's source picker. The published page searches
+        every source in one call and shows a tab bar with each tab's result count (<code>–</code> for a source that failed).
+        Compared with a page on one index:
+      </p>
+      <ul>
+        <li><strong>Per-tab facets and chat</strong>: click a tab on the canvas, or use <strong>Configure tab</strong> in the properties panel, to set that tab's facets and chat.
+          <ul>
+            <li><strong>All tab</strong>: facets are chosen from the fields every source shares. It has no chat, because chat answers from one index.</li>
+            <li><strong>Source tab</strong>: facets are chosen from the fields marked as facets on that index in ISP. All of them are shown until you change the list. Chat can be turned on with its own title, placeholder and suggestions, and answers from that index.</li>
+            <li>On the published page, the sidebar and the chat button follow the active tab. Switching tabs drops filters the new tab doesn't offer, and changing source starts a new conversation.</li>
+          </ul>
+        </li>
+        <li><strong>Cards</strong>: filled from the pipeline's card mapping for each source, so the card-field pickers are replaced by a hint. Chat products use the same mapping.</li>
+        <li><strong>Analytics</strong>: impressions and clicks are recorded under the index each result came from.</li>
+        <li><strong>AI overview</strong>: shown only on a single-source tab.</li>
+        <li><strong>Turned off</strong>: photo search and the price filter, which each work on one index. The builder shows a hint in their place.</li>
+        <li><strong>Paging</strong>: the All tab offers only as many pages as the pipeline serves (<code>max_page</code>).</li>
+      </ul>
+      <p>
+        Per-tab settings are stored in the page's <code>tabs</code>, keyed by the source's index id. <code>facets: null</code> (or no entry)
+        means every facet of that source; the All tab uses the page's <code>facets</code> and can't have chat.
+      </p>
+      <pre>"tabs": {
+  "847bf1f24c72": { "facets": ["category", "manufacturer"], "chat": { "enabled": true, "title": "Accessory help" } },
+  "22ffabfef4d1": { "facets": null, "chat": { "enabled": false } }
+}</pre>
+      <p>
+        In code, the published page searches through a <code>SearchProvider</code> (<code>sitebuilder/src/lib/search/</code>):
+        <code>IndexSearchProvider</code> or <code>PipelineSearchProvider</code>, chosen by <code>providerFor(config)</code>.
+        The search controller only uses that interface.
+      </p>
+
       <h2 id="fit">How it fits into ISP</h2>
       <table>
         <thead><tr><th>Part</th><th>Where</th></tr></thead>
@@ -119,9 +154,9 @@
       </table>
       <ul>
         <li><strong>Editing</strong> pages needs the ISP login when <code>AUTH_ENABLED=true</code>.</li>
-        <li><strong>Published pages</strong> read <code>GET /v1/pages/{id}/public</code>, which needs no login, so shoppers don't sign in. Search, facets, chat and image search use the existing public index endpoints.</li>
+        <li><strong>Published pages</strong> read <code>GET /v1/pages/{id}/public</code>, which needs no login, so shoppers don't sign in. Search, facets, chat and image search use the existing public index endpoints; pipeline pages use the public pipeline endpoints.</li>
         <li><strong>Login hand-off:</strong> ISP keeps its JWT in localStorage, which is per-origin, so the sidebar link passes it as <code>#isp_token=…</code>. A URL fragment is never sent to a server. The builder stores it and removes it from the address bar; if it's missing or expired, the builder asks you to reopen it from ISP.</li>
-        <li>A page belongs to one index; deleting the index deletes its pages. An optional <code>slug</code> must be unique.</li>
+        <li>A page belongs to one index or one pipeline, never both (enforced by the database). Deleting the index or pipeline deletes its pages. An optional <code>slug</code> must be unique.</li>
       </ul>
 
       <h2 id="run">Run</h2>
@@ -131,7 +166,8 @@
       <pre>cd sitebuilder
 cp .env.example .env
 npm install
-npm run dev                             # http://localhost:4321/builder</pre>
+npm run dev                             # http://localhost:4321/builder
+npm test                                # vitest (tests/)</pre>
       <table>
         <thead><tr><th>Path</th><th>What</th></tr></thead>
         <tbody>
@@ -157,8 +193,8 @@ npm run dev                             # http://localhost:4321/builder</pre>
       <table>
         <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
         <tbody>
-          <tr><td>GET</td><td><code>/v1/pages?index_id=</code></td><td>List pages, newest first; optionally only those on one index.</td></tr>
-          <tr><td>POST</td><td><code>/v1/pages</code></td><td>Create a page. Body: the page config (index, slug, theme, card, grid, chat, features…). 404 if the index doesn't exist, 409 if the slug is taken.</td></tr>
+          <tr><td>GET</td><td><code>/v1/pages?index_id=&amp;pipeline_id=</code></td><td>List pages, newest first; optionally only those on one index or one pipeline.</td></tr>
+          <tr><td>POST</td><td><code>/v1/pages</code></td><td>Create a page. Body: the page config (<code>index_id</code> or <code>pipeline_id</code>, slug, theme, card, grid, chat, features, and <code>tabs</code> on pipeline pages…). 404 if the index or pipeline doesn't exist, 422 if both or neither are set or the tab settings are invalid, 409 if the slug is taken.</td></tr>
           <tr><td>GET</td><td><code>/v1/pages/{id}</code></td><td>Get a page (admin).</td></tr>
           <tr><td>GET</td><td><code>/v1/pages/{id}/public</code></td><td>Get a published page's config. <strong>No auth.</strong></td></tr>
           <tr><td>PUT</td><td><code>/v1/pages/{id}</code></td><td>Replace a page's config.</td></tr>

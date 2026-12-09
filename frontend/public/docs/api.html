@@ -409,19 +409,62 @@
         </tbody>
       </table>
 
+      <h2>Search Pipelines</h2>
+      <p>One search over several indexes, with a tab per index. <code>{ref}</code> is the pipeline id or slug. Admin routes need the JWT when auth is on. See <a href="pipelines.html" style="color:#7c6cf4">Search Pipelines</a>.</p>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pipelines</td>
+            <td>List pipelines.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/pipelines</td>
+            <td>Create. Body: <code>{ name, slug, description?, sources: [{ index_id, label, position, enabled, fixed_filter, card_mapping }], settings }</code>. 422 <code>{ errors: [...] }</code> if invalid, 409 if the slug is taken. 201.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pipelines/{ref}</td>
+            <td>Full pipeline, including fixed filters and settings.</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/pipelines/{ref}</td>
+            <td>Replace a pipeline. Positions are renumbered and the version changes, so cached results are dropped.</td>
+          </tr>
+          <tr>
+            <td><span class="method del">DELETE</span></td>
+            <td class="path-cell">/v1/pipelines/{ref}</td>
+            <td>Delete a pipeline and the Site Builder pages built on it. 204.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/pipelines/{ref}/public</td>
+            <td><code>{ id, slug, name, description, tabs: [{ key, label, card_mapping }], default_tab }</code> for drawing a tab bar. <code>card_mapping</code> (source tabs) lets a storefront draw cards for that source's own documents, e.g. chat products. <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/pipelines/{ref}/search/public</td>
+            <td>Body: <code>{ q, tab, page, per_page (1–50), mode, filters }</code>; <code>tab</code> is <code>all</code>, a source index id, or <code>null</code> for the default. Returns <code>{ active_tab, tabs: [{ key, label, found, error }], hits: [{ document, _source, _card }], found, page, max_page, facet_counts }</code>. A failed source sets <code>error</code> on its tab; the others still answer. 400 for an unknown tab or a page past <code>max_page</code>. <strong>No auth.</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
       <h2>Site Builder Pages</h2>
       <table>
         <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
         <tbody>
           <tr>
             <td><span class="method get">GET</span></td>
-            <td class="path-cell">/v1/pages?index_id=</td>
-            <td>List Site Builder pages, newest first; optionally only those on one index.</td>
+            <td class="path-cell">/v1/pages?index_id=&amp;pipeline_id=</td>
+            <td>List Site Builder pages, newest first; optionally only those on one index or one pipeline.</td>
           </tr>
           <tr>
             <td><span class="method post">POST</span></td>
             <td class="path-cell">/v1/pages</td>
-            <td>Create a page from its config (index, slug, theme, card, grid, chat, features). 404 if the index doesn't exist, 409 if the slug is taken. 201.</td>
+            <td>Create a page from its config (<code>index_id</code> or <code>pipeline_id</code>, slug, theme, card, grid, chat, features, and on pipeline pages <code>tabs</code>: per-tab <code>{ facets, chat }</code> keyed by index id). 404 if the index or pipeline doesn't exist, 422 if both or neither are set or the tab settings are invalid (tabs on an index page, chat on the All tab, more than 21 tabs), 409 if the slug is taken. 201.</td>
           </tr>
           <tr>
             <td><span class="method get">GET</span></td>

@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Query
 from isp.services.domain import chunking, index_service
 from isp.services.infra import embedding_service
 from isp.services.infra import typesense_client as ts
-from isp.routers.indexes import _wrap_external_results
+from isp.services.domain.external_results import wrap_external_results as _wrap_external_results
 
 router = APIRouter(prefix="/content", tags=["content-api"])
 

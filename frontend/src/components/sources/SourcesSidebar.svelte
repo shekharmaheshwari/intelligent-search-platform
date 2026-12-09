@@ -104,6 +104,9 @@
     {/if}
   </div>
 
+  <!-- Further sidebar sections (e.g. Pipelines) supplied by the layout. -->
+  <slot name="sections" />
+
   <div class="sidebar-footer">
     <button class="footer-link" on:click={() => dispatch('agent')}>
       <span class="footer-icon">✦</span> Agent

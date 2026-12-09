@@ -26,6 +26,8 @@ Auth is implemented as a fully decoupled Starlette middleware (`isp/auth/middlew
 │                                                                   │
 │  /v1/catalog/*, /v1/analytics/*,           → open (no auth)       │
 │  /v1/intent/*, /v1/indexes/*/search/public   (PLP-facing routes)  │
+│  POST /v1/pipelines/*/search/public,                              │
+│  GET  /v1/pipelines/*/public                                      │
 │                                                                   │
 │  All other /v1/*                           → JWT required         │
 │  (indexes, rebuild, extensions, settings)    (Bearer header)      │

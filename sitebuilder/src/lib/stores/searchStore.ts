@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { writable, derived } from 'svelte/store';
 import type { Suggestion, SearchMode, SortKey } from '../types.js';
+import type { SearchTab } from '../search/SearchProvider.js';
 
 /** A facet option; `count` is null when ISP gave no count for it in the current search. */
 export type FacetOption = { value: string; count: number | null };
@@ -33,6 +34,18 @@ export const activeSuggIdx = writable(-1);
 /** Photo attached to the search box; while set, searches rank by visual similarity. */
 export const imageQuery    = writable<ImageQuery | null>(null);
 export const imageSearchAvailable = writable(false);
+/** Pipeline pages: a tab per source (plus "All"), each with its result count. Empty for an index. */
+export const tabs          = writable<SearchTab[]>([]);
+/** Tab the results are for (`null` until the first pipeline search answers). */
+export const activeTab     = writable<string | null>(null);
+/** Facet fields the sidebar shows (per tab on a pipeline page). */
+export const shownFacets = writable<string[]>([]);
+/** The chat on the shown tab: which index answers, its settings, and how its products become cards. */
+export const activeChat = writable<{
+  indexId: string;
+  chat:    import('../types.js').ChatConfig;
+  prepare: (doc: Record<string, any>) => Record<string, any>;
+} | null>(null);
 /** Item shown in the quick-view modal. */
 export const quickViewItem = writable<Record<string, any> | null>(null);
 

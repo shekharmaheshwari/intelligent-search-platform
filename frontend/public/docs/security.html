@@ -370,6 +370,8 @@ aws secretsmanager create-secret --name isp/JWT_SECRET \
 │  /v1/indexes/*/chat, */search/overview                            │
 │  /v1/indexes/*/search/image/public  (rate limited per IP)         │
 │  GET /v1/pages/*/public             (Site Builder pages)          │
+│  POST /v1/pipelines/*/search/public (pipeline search)             │
+│  GET  /v1/pipelines/*/public        (pipeline tabs)               │
 │                                                                   │
 │  All other /v1/*                           → OAuth2 JWT required  │
 │  (indexes, rebuild, extensions, settings)    (Bearer header)      │
@@ -468,7 +470,7 @@ PUBLIC_AUTH_ENABLED=false</code></pre>
       </div>
 
       <h2 id="api-keys">API keys — infrastructure ready, enforcement coming</h2>
-      <p>The API key system is fully built but not yet enforced. PLP-facing routes (<code>/search/public</code>, <code>/search/image/public</code>, <code>/catalog</code>, <code>/analytics</code>, <code>/intent</code>, <code>/chat</code>, <code>/search/overview</code>, and <code>GET /v1/pages/{id}/public</code> for published Site Builder pages) are currently open without any key. Chat and AI Overview call the configured LLM, so their cost is bounded by Settings: AI Overview returns <code>409</code> with no LLM call unless it is switched on, and repeated overview queries are served from cache. Photo search calls the image embedding provider, so the public endpoint is rate limited to 30 searches per minute per client IP (Redis; skipped if Redis is down), shopper photos are capped at 5 MB, and they are never stored. The page-config route is read-only. API key enforcement will be added in a future update once the key management UI is built.</p>
+      <p>The API key system is fully built but not yet enforced. PLP-facing routes (<code>/search/public</code>, <code>/search/image/public</code>, <code>/catalog</code>, <code>/analytics</code>, <code>/intent</code>, <code>/chat</code>, <code>/search/overview</code>, <code>GET /v1/pages/{id}/public</code> for published Site Builder pages, and the pipeline routes <code>POST /v1/pipelines/{ref}/search/public</code> and <code>GET /v1/pipelines/{ref}/public</code>) are currently open without any key. A pipeline search fans out to at most 20 sources with a bounded pool and per-source timeouts, caps how deep the All tab pages, and caches results for 30 seconds; the public tabs route hides fixed filters and settings. Chat and AI Overview call the configured LLM, so their cost is bounded by Settings: AI Overview returns <code>409</code> with no LLM call unless it is switched on, and repeated overview queries are served from cache. Photo search calls the image embedding provider, so the public endpoint is rate limited to 30 searches per minute per client IP (Redis; skipped if Redis is down), shopper photos are capped at 5 MB, and they are never stored. The page-config route is read-only. API key enforcement will be added in a future update once the key management UI is built.</p>
       <h3>What's already built</h3>
       <ul>
         <li><code>api_keys</code> table in PostgreSQL — stores SHA-256 hashes, never plaintext</li>
