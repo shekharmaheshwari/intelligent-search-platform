@@ -1,4 +1,10 @@
 
+
+https://github.com/user-attachments/assets/38d489f6-d9df-4ae9-8e31-c0c567706314
+
+
+
+
 # Intelligent Search Platform (ISP)
 
 A self-contained search backend that indexes content from REST APIs and sitemaps into [Typesense](https://typesense.org/), generates vector embeddings with a pluggable model ([Voyage AI](https://www.voyageai.com/) by default; OpenAI, RexBERT, or any OpenAI-compatible endpoint selectable in the UI), and exposes hybrid (lexical + semantic) search. Ships with a Svelte management UI, a JavaScript extension pipeline for field normalisation and merchandising, and public API endpoints for external consumers.
