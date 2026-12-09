@@ -21,19 +21,38 @@ Pick a pipeline under **Pipelines (a tab per source)** in the builder's source p
 The published page searches every source in one call and shows a tab bar with each
 tab's result count (`–` for a source that failed). Compared with a page on one index:
 
-- **Facets**: the builder offers the fields every source shares. Values and counts
-  come from the selected tab.
+- **Per-tab facets and chat**: click a tab on the canvas, or use **Configure tab**
+  in the properties panel, to set that tab's facets and chat.
+  - **All tab**: facets are chosen from the fields every source shares. It has no
+    chat, because chat answers from one index.
+  - **Source tab**: facets are chosen from the fields marked as facets on that index
+    in ISP. All of them are shown until you change the list. Chat can be turned on
+    with its own title, placeholder and suggestions, and answers from that index.
+  - On the published page, the sidebar and the chat button follow the active tab.
+    Switching tabs drops filters the new tab doesn't offer, and changing source
+    starts a new conversation.
 - **Cards**: filled from the pipeline's card mapping for each source, so the
-  card-field pickers are replaced by a hint.
+  card-field pickers are replaced by a hint. Chat products use the same mapping.
 - **Analytics**: impressions and clicks are recorded under the index each result
   came from.
 - **AI overview**: shown only on a single-source tab.
-- **Turned off**: photo search, the price filter and the chat assistant, which each
-  work on one index. The builder shows a hint in their place.
+- **Turned off**: photo search and the price filter, which each work on one index.
+  The builder shows a hint in their place.
 - **Paging**: the All tab offers only as many pages as the pipeline serves (`max_page`).
 
 A page stores either an `index_id` or a `pipeline_id`, never both. Deleting the
-pipeline deletes its pages.
+pipeline deletes its pages. Per-tab settings are stored in the page's `tabs`, keyed
+by the source's index id:
+
+```json
+"tabs": {
+  "847bf1f24c72": { "facets": ["category", "manufacturer"], "chat": { "enabled": true, "title": "Accessory help" } },
+  "22ffabfef4d1": { "facets": null, "chat": { "enabled": false } }
+}
+```
+
+`facets: null` (or no entry) means every facet of that source. The All tab uses
+the page's `facets`, and can't have chat.
 
 In code, the published page searches through a `SearchProvider`
 (`src/lib/search/`): `IndexSearchProvider` or `PipelineSearchProvider`, chosen by

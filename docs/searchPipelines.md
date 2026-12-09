@@ -87,7 +87,7 @@ All `{ref}` segments accept the pipeline's id or its slug.
 | GET | `/v1/pipelines/{ref}` | login | Full pipeline, including fixed filters and settings |
 | PUT | `/v1/pipelines/{ref}` | login | Replace |
 | DELETE | `/v1/pipelines/{ref}` | login | Delete (204). Also deletes Site Builder pages built on it |
-| GET | `/v1/pipelines/{ref}/public` | open | Tabs and default tab for a storefront (no filters or limits) |
+| GET | `/v1/pipelines/{ref}/public` | open | Tabs, each source tab's `card_mapping`, and the default tab for a storefront (no filters or limits) |
 | POST | `/v1/pipelines/{ref}/search/public` | open | Search |
 
 Errors: `404` unknown pipeline; `409` slug taken; `422 {"errors": [...]}` failed
@@ -144,14 +144,21 @@ In the Site Builder, the index picker also lists **Pipelines (a tab per source)*
 A page built on a pipeline:
 
 - shows a tab bar with each tab's count. A source that failed shows `–`.
-- shows the facets the page creator picked, with values from the selected tab.
-  The builder offers the fields every source shares.
+- sets facets and chat **per tab**. In the builder, click a tab on the canvas (or
+  use **Configure tab**):
+  - The All tab's facets are chosen from the fields every source shares. It has
+    no chat, because chat answers from one index.
+  - A source tab's facets are chosen from the fields marked as facets on that
+    index. All of them are shown until changed. Its chat answers from that index.
+  - Settings are stored in the page's `tabs`, keyed by index id. The published
+    page's sidebar and chat button follow the active tab. Switching tabs drops
+    filters the new tab doesn't offer.
 - fills cards from each hit's `_card`, so the card-field pickers are replaced by
-  a hint pointing to the pipeline's card mapping.
+  a hint pointing to the pipeline's card mapping. Chat products get the same
+  mapping from the tab's `card_mapping` in `GET /public`.
 - records impressions and clicks under the index each result came from.
 - runs the AI overview only on a single-source tab.
-- turns off photo search, the price filter and the chat assistant, which each
-  work on one index.
+- turns off photo search and the price filter, which each work on one index.
 
 A page stores either `index_id` or `pipeline_id`. The database enforces exactly
 one, and deleting a pipeline deletes its pages.

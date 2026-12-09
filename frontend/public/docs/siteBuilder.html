@@ -116,13 +116,27 @@
         Compared with a page on one index:
       </p>
       <ul>
-        <li><strong>Facets</strong>: the builder offers the fields every source shares. Values and counts come from the selected tab.</li>
-        <li><strong>Cards</strong>: filled from the pipeline's card mapping for each source, so the card-field pickers are replaced by a hint.</li>
+        <li><strong>Per-tab facets and chat</strong>: click a tab on the canvas, or use <strong>Configure tab</strong> in the properties panel, to set that tab's facets and chat.
+          <ul>
+            <li><strong>All tab</strong>: facets are chosen from the fields every source shares. It has no chat, because chat answers from one index.</li>
+            <li><strong>Source tab</strong>: facets are chosen from the fields marked as facets on that index in ISP. All of them are shown until you change the list. Chat can be turned on with its own title, placeholder and suggestions, and answers from that index.</li>
+            <li>On the published page, the sidebar and the chat button follow the active tab. Switching tabs drops filters the new tab doesn't offer, and changing source starts a new conversation.</li>
+          </ul>
+        </li>
+        <li><strong>Cards</strong>: filled from the pipeline's card mapping for each source, so the card-field pickers are replaced by a hint. Chat products use the same mapping.</li>
         <li><strong>Analytics</strong>: impressions and clicks are recorded under the index each result came from.</li>
         <li><strong>AI overview</strong>: shown only on a single-source tab.</li>
-        <li><strong>Turned off</strong>: photo search, the price filter and the chat assistant, which each work on one index. The builder shows a hint in their place.</li>
+        <li><strong>Turned off</strong>: photo search and the price filter, which each work on one index. The builder shows a hint in their place.</li>
         <li><strong>Paging</strong>: the All tab offers only as many pages as the pipeline serves (<code>max_page</code>).</li>
       </ul>
+      <p>
+        Per-tab settings are stored in the page's <code>tabs</code>, keyed by the source's index id. <code>facets: null</code> (or no entry)
+        means every facet of that source; the All tab uses the page's <code>facets</code> and can't have chat.
+      </p>
+      <pre>"tabs": {
+  "847bf1f24c72": { "facets": ["category", "manufacturer"], "chat": { "enabled": true, "title": "Accessory help" } },
+  "22ffabfef4d1": { "facets": null, "chat": { "enabled": false } }
+}</pre>
       <p>
         In code, the published page searches through a <code>SearchProvider</code> (<code>sitebuilder/src/lib/search/</code>):
         <code>IndexSearchProvider</code> or <code>PipelineSearchProvider</code>, chosen by <code>providerFor(config)</code>.
@@ -180,7 +194,7 @@ npm test                                # vitest (tests/)</pre>
         <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
         <tbody>
           <tr><td>GET</td><td><code>/v1/pages?index_id=&amp;pipeline_id=</code></td><td>List pages, newest first; optionally only those on one index or one pipeline.</td></tr>
-          <tr><td>POST</td><td><code>/v1/pages</code></td><td>Create a page. Body: the page config (<code>index_id</code> or <code>pipeline_id</code>, slug, theme, card, grid, chat, features…). 404 if the index or pipeline doesn't exist, 422 if both or neither are set, 409 if the slug is taken.</td></tr>
+          <tr><td>POST</td><td><code>/v1/pages</code></td><td>Create a page. Body: the page config (<code>index_id</code> or <code>pipeline_id</code>, slug, theme, card, grid, chat, features, and <code>tabs</code> on pipeline pages…). 404 if the index or pipeline doesn't exist, 422 if both or neither are set or the tab settings are invalid, 409 if the slug is taken.</td></tr>
           <tr><td>GET</td><td><code>/v1/pages/{id}</code></td><td>Get a page (admin).</td></tr>
           <tr><td>GET</td><td><code>/v1/pages/{id}/public</code></td><td>Get a published page's config. <strong>No auth.</strong></td></tr>
           <tr><td>PUT</td><td><code>/v1/pages/{id}</code></td><td>Replace a page's config.</td></tr>

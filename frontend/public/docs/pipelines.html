@@ -172,7 +172,7 @@
           <tr><td>GET</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Full pipeline, including fixed filters and settings</td></tr>
           <tr><td>PUT</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Replace</td></tr>
           <tr><td>DELETE</td><td><code>/v1/pipelines/{ref}</code></td><td>login</td><td>Delete (204). Also deletes Site Builder pages built on it</td></tr>
-          <tr><td>GET</td><td><code>/v1/pipelines/{ref}/public</code></td><td><strong>open</strong></td><td>Tabs and default tab for a storefront (no filters or limits)</td></tr>
+          <tr><td>GET</td><td><code>/v1/pipelines/{ref}/public</code></td><td><strong>open</strong></td><td>Tabs, each source tab's <code>card_mapping</code>, and the default tab for a storefront (no filters or limits)</td></tr>
           <tr><td>POST</td><td><code>/v1/pipelines/{ref}/search/public</code></td><td><strong>open</strong></td><td>Search</td></tr>
         </tbody>
       </table>
@@ -212,11 +212,17 @@
       <p>In the <a href="siteBuilder.html">Site Builder</a>, the index picker also lists <strong>Pipelines (a tab per source)</strong>. A page built on a pipeline:</p>
       <ul>
         <li>shows a tab bar with each tab's count. A source that failed shows <code>–</code>.</li>
-        <li>shows the facets the page creator picked, with values from the selected tab. The builder offers the fields every source shares.</li>
-        <li>fills cards from each hit's <code>_card</code>, so the card-field pickers are replaced by a hint pointing to the pipeline's card mapping.</li>
+        <li>sets facets and chat <strong>per tab</strong>. In the builder, click a tab on the canvas (or use <strong>Configure tab</strong>):
+          <ul>
+            <li>The All tab's facets are chosen from the fields every source shares. It has no chat, because chat answers from one index.</li>
+            <li>A source tab's facets are chosen from the fields marked as facets on that index. All of them are shown until changed. Its chat answers from that index.</li>
+            <li>Settings are stored in the page's <code>tabs</code>, keyed by index id. The published page's sidebar and chat button follow the active tab. Switching tabs drops filters the new tab doesn't offer.</li>
+          </ul>
+        </li>
+        <li>fills cards from each hit's <code>_card</code>, so the card-field pickers are replaced by a hint pointing to the pipeline's card mapping. Chat products get the same mapping from the tab's <code>card_mapping</code> in <code>GET /public</code>.</li>
         <li>records impressions and clicks under the index each result came from.</li>
         <li>runs the AI overview only on a single-source tab.</li>
-        <li>turns off photo search, the price filter and the chat assistant, which each work on one index.</li>
+        <li>turns off photo search and the price filter, which each work on one index.</li>
       </ul>
       <p>A page stores either <code>index_id</code> or <code>pipeline_id</code>. The database enforces exactly one, and deleting a pipeline deletes its pages.</p>
 
