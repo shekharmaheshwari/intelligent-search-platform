@@ -12,7 +12,7 @@ vi.mock('../../src/lib/repository/analyticsRepository.js', () => ({
 }));
 
 import * as ctrl from '../../src/lib/controller/searchController';
-import { activeChat, activeFilters, activeTab, error, facets, page, rawItems, shownFacets, tabs, total, totalPages } from '../../src/lib/stores/searchStore';
+import { activeChat, activeFilters, sidebarColumn, activeTab, error, facets, page, rawItems, shownFacets, tabs, total, totalPages } from '../../src/lib/stores/searchStore';
 import { defaultPageConfig } from '../../src/lib/types';
 import type { ProviderQuery, ProviderResult, SearchProvider } from '../../src/lib/search/SearchProvider';
 
@@ -99,18 +99,19 @@ describe('searchController with a pipeline', () => {
     ctrl.init(cfg, p);
     await Promise.all([ctrl.load(''), ctrl.loadFacets()]);
     expect(get(facets).size).toEqual([]);                // the default (All) tab has no size facet
-    expect(p.baseFacets).toHaveBeenCalledTimes(1);
+    // each tab's snapshot is fetched once (to decide the layout); the default as null
+    await vi.waitFor(() => expect(p.baseFacets).toHaveBeenCalledTimes(3));
+    expect(p.baseFacets).toHaveBeenCalledWith('acc');
 
     ctrl.setTab('acc');
     await vi.waitFor(() => expect(get(activeTab)).toBe('acc'));
     await vi.waitFor(() => expect(get(facets).size?.map(v => v.value)).toEqual(['S', 'M']));
     expect(get(facets).brand.map(v => v.value)).toEqual(['PadCo']);
-    expect(p.baseFacets).toHaveBeenLastCalledWith('acc');
 
     ctrl.setTab('all');                                  // back to the default: its snapshot is reused
     await vi.waitFor(() => expect(get(activeTab)).toBe('all'));
     await vi.waitFor(() => expect(get(facets).size).toEqual([]));
-    expect(p.baseFacets).toHaveBeenCalledTimes(2);
+    expect(p.baseFacets).toHaveBeenCalledTimes(3);       // switching tabs fetched nothing new
   });
 
   it("each tab shows its own facets and drops filters the new tab can't apply", async () => {
@@ -130,6 +131,30 @@ describe('searchController with a pipeline', () => {
     await vi.waitFor(() => expect(get(shownFacets)).toEqual(['colour']));
     expect(searches.at(-1)).toMatchObject({ tab: 'acc', filters: {} });
     expect(get(activeFilters)).toEqual({});
+  });
+
+  it('keeps a sidebar column on every tab when any tab has filters, and none when no tab has', async () => {
+    const values = [{ value: 'v', count: 1 }];
+    const run = async (base: Record<string, any>, cfg: Record<string, any> = {}) => {
+      const { p } = fakeProvider('pipeline', q => tabsFor(q.tab ?? 'all'), tab => base[tab ?? 'all'] ?? {});
+      ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1', facets: [], ...cfg }, p);
+      await ctrl.load('x');
+      await new Promise(r => setTimeout(r, 0));
+      return { col: get(sidebarColumn), p };
+    };
+    // only Accessories has filters (no tab settings: all of its facets) → column on every tab
+    let r = await run({ all: {}, phones: { brand: [] }, acc: { colour: values } });
+    expect(r.col).toBe(true);
+    // every tab's snapshot once (the default tab's is fetched as null)
+    const asked = (r.p.baseFacets as any).mock.calls.map((c: any[]) => c[0]);
+    expect(asked).toHaveLength(3);
+    expect(asked).toEqual(expect.arrayContaining([null, 'phones', 'acc']));
+    // fields exist but have no values anywhere → no column
+    expect((await run({ all: { brand: [] }, phones: { brand: [] }, acc: { colour: [] } })).col).toBe(false);
+    // Accessories' values are on a field its tab settings leave out → no column
+    expect((await run({ acc: { colour: values } }, { tabs: { acc: { facets: ['brand'] } } })).col).toBe(false);
+    // the All tab's (shared) facets count too
+    expect((await run({ all: { brand: values } }, { facets: ['brand'] })).col).toBe(true);
   });
 
   it('chat follows the tab: its index answers, with products mapped to cards', async () => {

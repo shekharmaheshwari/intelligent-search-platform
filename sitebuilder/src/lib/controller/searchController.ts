@@ -5,7 +5,7 @@ import {
   rawItems, total, totalPages, page, query, loading, error,
   facets, activeFilters, priceBands, sort, mode,
   suggestions, showSugg, activeSuggIdx,
-  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, shownFacets, activeChat, PRICE_BANDS,
+  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, shownFacets, activeChat, sidebarColumn, PRICE_BANDS,
   type FacetOption,
 } from '../stores/searchStore.js';
 import { ApiError } from '../repository/ispRepository.js';
@@ -30,6 +30,8 @@ let baseByTab = new Map<string, Promise<Record<string, FacetValue[]>>>();
 /** Pinned doc IDs from a picked suggestion; kept while that query is being paged/filtered. */
 let pinned: string[] = [];
 let requestSeq = 0;
+/** Whether the pipeline page's sidebar layout has been worked out (once per page). */
+let layoutDecided = false;
 let sugTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg)) {
@@ -45,7 +47,25 @@ export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg
   baseFacets = {};
   baseByTab = new Map();
   activeChat.set(null);
+  // Best guess until every tab's facets are known: any facets chosen at all.
+  layoutDecided = false;
+  sidebarColumn.set(!!cfg.pipeline_id && (cfg.facets.length > 0
+    || Object.values(cfg.tabs ?? {}).some(t => (t.facets?.length ?? 0) > 0)));
   showTab(null, {});
+}
+
+/**
+ * A pipeline page has one layout for all tabs: a sidebar column if any tab has
+ * filters (facet values to pick), none if no tab has. Reads each tab's unscoped
+ * facets, which are cached and reused when the shopper switches tabs.
+ */
+async function decideSidebar(tabKeys: string[]) {
+  const p = provider, cfg = pageCfg!;
+  const hasFilters = await Promise.all(tabKeys.map(async key => {
+    const base = await baseFacetsFor(key);
+    return facetsFor(cfg, key, Object.keys(base)).some(f => (base[f] ?? []).length > 0);
+  }));
+  if (p === provider) sidebarColumn.set(hasFilters.some(Boolean));
 }
 
 /** Point the sidebar's facet fields and the chat at the tab now shown. */
@@ -178,6 +198,10 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
     if (seq !== requestSeq) return;
     baseFacets = base;
     showTab(raw.activeTab, base);
+    if (raw.tabs.length && !layoutDecided) {
+      layoutDecided = true;
+      void decideSidebar(raw.tabs.map(t => t.key));
+    }
 
     const docs = raw.docs;
     rawItems.set(docs);
