@@ -38,6 +38,19 @@ class _TTLCache:
         self._items[key] = (self._clock() + self._ttl, value)
 
 
+def _facet_list(raw) -> tuple[dict, ...]:
+    """Facets in Typesense's list shape, which the pipeline domain uses.
+
+    The index search returns ``{field: [{value, count}]}`` when it asks for
+    facets, and Typesense's ``[{field_name, counts}]`` otherwise.
+    """
+    if not raw:
+        return ()
+    if isinstance(raw, dict):
+        return tuple({"field_name": f, "counts": list(c or [])} for f, c in raw.items())
+    return tuple(f for f in raw if isinstance(f, dict) and "field_name" in f)
+
+
 class IndexSearcher:
     """Collaborators are injectable so tests need no database or Typesense."""
 
@@ -76,7 +89,7 @@ class IndexSearcher:
             index_id=index_id,
             hits=tuple(raw.get("hits") or ()),
             found=int(raw.get("found") or 0),
-            facet_counts=tuple(raw.get("facet_counts") or ()),
+            facet_counts=_facet_list(raw.get("facet_counts")),
         )
 
     async def filterable_fields(self, index_id: str) -> set[str]:

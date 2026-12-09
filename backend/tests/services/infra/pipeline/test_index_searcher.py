@@ -49,6 +49,21 @@ def test_search_maps_query_and_result():
     assert (r.index_id, r.found, len(r.hits), r.facet_counts[0]["field_name"]) == ("phones", 7, 1, "brand")
 
 
+@pytest.mark.parametrize("raw", [
+    {"price": [{"value": "9", "count": 2}], "type": []},                      # index search's dict
+    [{"field_name": "price", "counts": [{"value": "9", "count": 2}]},          # Typesense's list
+     {"field_name": "type", "counts": []}],
+])
+def test_facets_come_back_in_one_shape(raw):
+    f = Fakes()
+    async def run_search(meta, req, *, exclude_vec):
+        return {"hits": [], "found": 0, "facet_counts": raw}
+    s = IndexSearcher(f.get_index, run_search, f.facet_fields, clock=lambda: f.now)
+    r = asyncio.run(s.search("phones", SourceQuery(q="x")))
+    assert r.facet_counts == ({"field_name": "price", "counts": [{"value": "9", "count": 2}]},
+                              {"field_name": "type", "counts": []})
+
+
 def test_unknown_index_raises_so_the_fan_out_marks_the_tab():
     with pytest.raises(LookupError):
         asyncio.run(Fakes().searcher().search("gone", SourceQuery(q="x")))
