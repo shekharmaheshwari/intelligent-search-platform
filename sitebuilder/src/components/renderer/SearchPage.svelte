@@ -20,7 +20,7 @@
   import {
     items, total, totalPages, page, query, loading, error,
     activeFilters, priceBands, sort, mode, suggestions, showSugg, activeSuggIdx,
-    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab, shownFacets, activeChat,
+    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab, shownFacets, activeChat, facets, sidebarColumn,
   } from '../../lib/stores/searchStore.js';
   import { effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
   import { recordView } from '../../lib/services/actionHistoryService.js';
@@ -70,6 +70,11 @@
   // The price field gets bands instead of raw value checkboxes.
   $: facetFields = showPrice ? $shownFacets.filter(f => f !== card.price_field) : $shownFacets;
   $: hasSidebar = facetFields.length > 0 || showPrice;
+  // Pipeline pages use one layout for every tab: a sidebar column if any tab
+  // has filters, none if no tab has — so switching tabs never shifts the results.
+  $: pipelineTabs = $tabs.length > 0;
+  $: showSidebar = pipelineTabs ? $sidebarColumn : hasSidebar;
+  $: anyFacetValues = showPrice || facetFields.some(f => ($facets[f] ?? []).length > 0);
   $: canImage = feat.image_search && $imageSearchAvailable;
   $: from = $total === 0 ? 0 : ($page - 1) * perPage + 1;
   $: to = Math.min($page * perPage, $total);
@@ -315,32 +320,37 @@
       </div>
 
     {:else if block.type === 'grid'}
-      <div class="body-layout">
+      <!-- Pipeline tabs span the sidebar and the results, so they never move. -->
+      {#if pipelineTabs}
+        <div class="tabs-row">
+          <div class="result-tabs" role="tablist" aria-label="Results by source">
+            {#each $tabs as t (t.key)}
+              <button role="tab" class="result-tab" class:tab-on={t.key === $activeTab}
+                      aria-selected={t.key === $activeTab} disabled={$loading && t.key !== $activeTab}
+                      on:click={() => setTab(t.key)}
+                      title={t.error ? `${t.label} is unavailable right now` : undefined}>
+                {t.label}
+                <span class="tab-count">{t.error ? '–' : t.found.toLocaleString()}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+      <div class="body-layout" class:after-tabs={pipelineTabs}>
 
-        {#if hasSidebar}
+        {#if showSidebar}
           <aside class="sidebar desktop-only">
             {#if activeFilterCount > 0}
               <button class="sidebar-clear" on:click={clearFilters}>Clear all filters ({activeFilterCount})</button>
             {/if}
             <FacetList fields={facetFields} {showPrice} />
+            {#if !anyFacetValues && !$loading}
+              <p class="sidebar-empty">No filters for this tab.</p>
+            {/if}
           </aside>
         {/if}
 
         <main class="grid-area">
-
-          {#if $tabs.length}
-            <div class="result-tabs" role="tablist" aria-label="Results by source">
-              {#each $tabs as t (t.key)}
-                <button role="tab" class="result-tab" class:tab-on={t.key === $activeTab}
-                        aria-selected={t.key === $activeTab} disabled={$loading && t.key !== $activeTab}
-                        on:click={() => setTab(t.key)}
-                        title={t.error ? `${t.label} is unavailable right now` : undefined}>
-                  {t.label}
-                  <span class="tab-count">{t.error ? '–' : t.found.toLocaleString()}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
 
           <div class="toolbar">
             <p class="result-range">
@@ -350,7 +360,7 @@
               {/if}
             </p>
             <div class="toolbar-right">
-              {#if hasSidebar}
+              {#if showSidebar}
                 <button class="hamburger-btn tablet-only" on:click={() => (drawerOpen = true)}>
                   ☰ Filters
                   {#if activeFilterCount > 0}<span class="filter-badge">{activeFilterCount}</span>{/if}
@@ -549,8 +559,11 @@
                    background:var(--surface); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
   .sidebar-clear:hover { border-color:var(--accent); color:var(--accent); }
 
-  /* pipeline tabs (one per source, plus All) */
-  .result-tabs  { display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
+  /* pipeline tabs (one per source, plus All): a full-width row above the sidebar and results */
+  .tabs-row     { width:100%; max-width:var(--content-max); margin:0 auto; padding:var(--section-pad) var(--side-pad) 0; box-sizing:border-box; }
+  .body-layout.after-tabs { padding-top:20px; }
+  .result-tabs  { display:flex; gap:4px; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
+  .sidebar-empty { margin:0; font-size:13px; color:var(--text-muted); }
   .result-tab   { flex-shrink:0; display:inline-flex; align-items:center; gap:8px; padding:10px 16px; margin-bottom:-1px;
                   background:none; border:none; border-bottom:2px solid transparent; font:inherit; font-size:14px; font-weight:500;
                   color:var(--text-muted); cursor:pointer; white-space:nowrap; }
@@ -631,11 +644,13 @@
     .tablet-only   { display:flex; }
     .product-grid  { grid-template-columns:repeat(var(--cols-t), 1fr); }
     .body-layout   { padding:var(--section-pad) min(var(--side-pad), 24px); }
+    .tabs-row      { padding:var(--section-pad) min(var(--side-pad), 24px) 0; }
   }
   @media (max-width:600px) {
     .product-grid  { grid-template-columns:repeat(var(--cols-m), 1fr); }
     .search-hero   { padding:24px 16px; }
     .body-layout   { padding:16px min(var(--side-pad), 16px); }
+    .tabs-row      { padding:16px min(var(--side-pad), 16px) 0; }
     .product-grid  { gap:12px; }
     .nav           { padding:12px 16px; gap:12px; }
     .nav-logo      { font-size:16px; }

@@ -38,6 +38,11 @@ export const imageSearchAvailable = writable(false);
 export const tabs          = writable<SearchTab[]>([]);
 /** Tab the results are for (`null` until the first pipeline search answers). */
 export const activeTab     = writable<string | null>(null);
+/**
+ * Pipeline pages: keep the sidebar column on every tab. True when any tab has
+ * filters, so switching tabs never shifts the layout; false when none has.
+ */
+export const sidebarColumn = writable(false);
 /** Facet fields the sidebar shows (per tab on a pipeline page). */
 export const shownFacets = writable<string[]>([]);
 /** The chat on the shown tab: which index answers, its settings, and how its products become cards. */

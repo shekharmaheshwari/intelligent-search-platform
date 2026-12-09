@@ -69,6 +69,43 @@ describe('published page built on a pipeline', () => {
     await vi.waitFor(() => expect(screen.queryByLabelText('Open chat assistant')).toBeNull());
   });
 
+  it('with no filters on any tab, no tab gets a sidebar', async () => {
+    stubFetch({
+      '/v1/pipelines/p1/search/public': (_u, body) => pipelineResponse({ active_tab: body.tab ?? 'all', facet_counts: [] }),
+      '/v1/analytics/.*': () => ({}),
+    });
+    const { container } = render(SearchPage, { config: { ...defaultPageConfig(), pipeline_id: 'p1', facets: [] } });
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
+    await fireEvent.click(screen.getAllByRole('tab')[1]);
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')[1].getAttribute('aria-selected')).toBe('true'));
+    expect(container.querySelector('aside.sidebar')).toBeNull();
+  });
+
+  it('when any tab has filters, every tab keeps the sidebar column', async () => {
+    stubFetch({
+      '/v1/pipelines/p1/search/public': (_u, body) => pipelineResponse({
+        active_tab: body.tab ?? 'all',
+        facet_counts: body.tab === 'phones' ? [{ field_name: 'storage', counts: [{ value: '256GB', count: 3 }] }] : [],
+      }),
+      '/v1/analytics/.*': () => ({}),
+    });
+    const { container } = render(SearchPage, { config: { ...defaultPageConfig(), pipeline_id: 'p1', facets: [] } });
+    await vi.waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
+    // the tabs sit above the sidebar + results row, not inside the results column
+    const tabsRow = container.querySelector('.tabs-row')!;
+    expect(tabsRow.nextElementSibling?.classList.contains('body-layout')).toBe(true);
+    expect(container.querySelector('.grid-area .result-tabs')).toBeNull();
+
+    // All tab: no facets, but the column stays (with a note) so nothing shifts
+    await vi.waitFor(() => expect(screen.getByText('No filters for this tab.')).toBeTruthy());
+    expect(container.querySelector('aside.sidebar')).not.toBeNull();
+
+    await fireEvent.click(screen.getAllByRole('tab')[1]);   // Phones has a facet
+    await vi.waitFor(() => expect(screen.getByRole('heading', { level: 4, name: 'Storage' })).toBeTruthy());
+    expect(screen.queryByText('No filters for this tab.')).toBeNull();
+    expect(container.querySelector('aside.sidebar')).not.toBeNull();
+  });
+
   it('marks a tab whose source failed', async () => {
     stubFetch({
       '/v1/pipelines/p1/search/public': () => pipelineResponse({
