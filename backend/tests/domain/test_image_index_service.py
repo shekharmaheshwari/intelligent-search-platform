@@ -301,6 +301,8 @@ async def test_sitemap_ingest_runs_image_indexing(monkeypatch, ingest_state, exp
     monkeypatch.setattr(router.extension_service, "list_index_extensions", noop)
     monkeypatch.setattr(router, "_ingest_sitemap_batched", batched)
     monkeypatch.setattr(router.image_index_service, "index_images", index_images)
+    monkeypatch.setattr(router.index_service, "get_index", lambda idx_id: noop())
+    monkeypatch.setattr(router, "_after_index", noop)
 
     await router._run_ingest("idx", {"type": "sitemap", "url": "https://example.com/sitemap.xml"})
     assert calls == (["idx"] if expect_images else [])

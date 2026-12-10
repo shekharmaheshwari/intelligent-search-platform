@@ -1387,6 +1387,27 @@ async def add_gsheet_connector(idx_id: str, cfg: GSheetConnectorConfig):
 
 # ── Ingest ────────────────────────────────────────────────────────────────────
 
+async def _after_index(idx_id: str, *, run: str, discover_affinity: bool) -> None:
+    """
+    Steps that read the freshly indexed documents, shared by ingest and rebuild:
+    seed catalog suggestions (operator boosts are preserved), then discover
+    affinity dimensions. Discovery overwrites the saved dimensions, operator
+    tuning included, so ingest asks for it only while the index has none.
+    Neither step may fail a run whose documents are already indexed.
+    """
+    try:
+        await suggestion_service.seed_suggestions_from_index(idx_id)
+    except Exception:
+        log.error("Suggestion seeding failed after %s: index_id=%s", run, idx_id, exc_info=True)
+    if not discover_affinity:
+        return
+    try:
+        from isp.services.domain import affinity_service
+        await affinity_service.discover_and_save(idx_id)
+    except Exception:
+        log.error("Affinity dimension discovery failed after %s: index_id=%s", run, idx_id, exc_info=True)
+
+
 async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
     """
     Background task: fetch → apply extensions → embed → append to ISP collection.
@@ -1451,9 +1472,12 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
             # share the collect-everything-then-embed tail below.
             await _ingest_sitemap_batched(idx_id, connector_cfg, cfg, ext_records, transform_exts, s)
             await index_service.set_status(s)
-            # Same as the shared tail below: attach image vectors to the new docs.
-            # Never raises; no-op when image search is off.
+            # Same as the shared tail below: suggestions, first-time affinity
+            # discovery, then image vectors (never raises; no-op when off).
             if s.state != "error":
+                meta = await index_service.get_index(idx_id)
+                await _after_index(idx_id, run="ingest",
+                                   discover_affinity=not (meta and meta.affinity_dimensions))
                 await image_index_service.index_images_until_settled(idx_id)
             return  # finally still releases the lock
         elif ctype == "gsheet":
@@ -1520,6 +1544,9 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
             meta.doc_count = ts.count_documents(idx_id)
             meta.connectors = [connector_cfg]
             await index_service.update_index(meta)
+            # A first ingest gets affinity dimensions straight away; later
+            # ingests (scheduled refreshes) keep the operator's tuning.
+            await _after_index(idx_id, run="ingest", discover_affinity=not meta.affinity_dimensions)
             # Attach image vectors to newly ingested docs. Never raises; no-op when off.
             if not meta.external_collection:
                 await image_index_service.index_images_until_settled(idx_id)
@@ -1961,20 +1988,7 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
                 log.error("Post-rebuild field_config re-apply failed for index_id=%s — schema "
                           "defaults are in effect instead of operator settings", idx_id, exc_info=True)
 
-        # Seed the search_suggestions collection from newly indexed documents.
-        # Non-critical: a failure here must never abort a successful rebuild.
-        try:
-            await suggestion_service.seed_suggestions_from_index(idx_id)
-        except Exception:
-            log.error("Suggestion seeding failed after rebuild: index_id=%s", idx_id, exc_info=True)
-
-        # Discover affinity dimensions from the newly indexed documents.
-        # Non-critical: runs after suggestions so a failure here never blocks rebuild.
-        try:
-            from isp.services.domain import affinity_service
-            await affinity_service.discover_and_save(idx_id)
-        except Exception:
-            log.error("Affinity dimension discovery failed after rebuild: index_id=%s", idx_id, exc_info=True)
+        await _after_index(idx_id, run="rebuild", discover_affinity=True)
 
         # The rebuild recreated the collection without img_vec; re-attach image
         # vectors (cached ones are not re-embedded). Never raises; no-op when off.
