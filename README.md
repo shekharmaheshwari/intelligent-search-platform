@@ -1,6 +1,6 @@
 <h3 align="center">End-to-end demo</h3>
 <p align="center">
-  <img width="100%" alt="ISP end-to-end demo" src="https://github.com/user-attachments/assets/66d9e767-fd19-450d-8700-bd8f2efe7c14" />
+  <img width="1200" height="674" alt="isp-build-demo" src="https://github.com/user-attachments/assets/bd700aa7-b72a-46ae-b8b8-c1474bf1657d" />
 </p>
 
 <h3 align="center">Feature tour</h3>
