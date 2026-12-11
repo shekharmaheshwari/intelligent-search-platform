@@ -4,7 +4,7 @@
 </p>
 
 
-<a href="https://www.youtube.com/@IntelligentSearchPlatform" target="_blank" rel="noopener noreferrer" aria-label="YouTube channel">ISP Youtube Channel</a>
+<a href="https://www.youtube.com/@IntelligentSearchPlatform" onclick="window.open(this.href, '_blank', 'noopener,noreferrer'); return false;" aria-label="YouTube channel">ISP Youtube Channel</a>
 
 
 
