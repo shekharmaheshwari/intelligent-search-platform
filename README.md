@@ -4,6 +4,8 @@
 </p>
 
 
+<a href="https://www.youtube.com/@IntelligentSearchPlatform" target="_blank" rel="noopener noreferrer" aria-label="YouTube channel">ISP Youtube Channel</a>
+
 
 
 
