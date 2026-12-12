@@ -91,6 +91,8 @@ services:
       start_period: 10s
 
   isp-api:
+    # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-api:${ISP_VERSION:-latest}
     build:
       context: ./backend
     container_name: isp-api
@@ -112,6 +114,8 @@ services:
     restart: unless-stopped
 
   isp-ui:
+    # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-ui:${ISP_VERSION:-latest}
     build:
       context: ./frontend
       args:
@@ -130,6 +134,8 @@ services:
   # Pages are stored by isp-api (/v1/pages); this serves the builder UI and
   # renders published pages at /p/<id>.
   sitebuilder:
+    # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-sitebuilder:${ISP_VERSION:-latest}
     build:
       context: ./sitebuilder
       args:

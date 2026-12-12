@@ -1,0 +1,71 @@
+# Publishes the ISP app images to GitHub Container Registry on every release.
+# Users pull them through the Scarf gateway (see README → Install with prebuilt images),
+# which forwards to GHCR and reports which organisations pull ISP.
+name: Publish Docker images
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to publish (e.g. 1.2.0). Leave empty to publish only 'latest'."
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: isp-api
+            context: ./backend
+            build_args: ""
+          - image: isp-ui
+            context: ./frontend
+            build_args: |
+              PUBLIC_API_URL=http://localhost:8001/v1
+              PUBLIC_SITEBUILDER_URL=http://localhost:4321/builder
+          - image: isp-sitebuilder
+            context: ./sitebuilder
+            build_args: |
+              PUBLIC_ISP_API_URL=http://localhost:8001
+              PUBLIC_ISP_UI_URL=http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
+            type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' && inputs.tag != null }}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: ${{ matrix.build_args }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

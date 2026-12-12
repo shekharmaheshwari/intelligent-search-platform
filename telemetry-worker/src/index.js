@@ -9,9 +9,12 @@
 const FIELDS = [
   "event", "install_id", "version", "os", "arch", "python",
   "typesense_version", "embedding_provider", "chat_provider", "index_count_bucket",
+  "features", "connectors", "doc_count_bucket", "search_volume_bucket",
 ];
+// Columns added after the first release; older D1 tables get them via ALTER TABLE.
+const ADDED = ["features", "connectors", "doc_count_bucket", "search_volume_bucket"];
 const EVENTS = new Set(["platform_start", "heartbeat"]);
-const MAX_LEN = 64;
+const MAX_LEN = 160;
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS pings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,6 +22,16 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS pings (
   ${FIELDS.map((f) => `${f} TEXT`).join(",\n  ")},
   org TEXT, asn INTEGER, country TEXT
 )`;
+
+let migrated = false;
+async function migrate(db) {
+  if (migrated) return;
+  const cols = new Set((await db.prepare("PRAGMA table_info(pings)").all()).results.map((c) => c.name));
+  for (const col of ADDED) {
+    if (!cols.has(col)) await db.prepare(`ALTER TABLE pings ADD COLUMN ${col} TEXT`).run();
+  }
+  migrated = true;
+}
 
 export default {
   async fetch(request, env) {
@@ -35,6 +48,7 @@ export default {
 
     const cf = request.cf || {};
     await env.DB.prepare(SCHEMA).run();
+    await migrate(env.DB);
     await env.DB.prepare(
       `INSERT INTO pings (received_at, ${FIELDS.join(", ")}, org, asn, country)
        VALUES (?, ${FIELDS.map(() => "?").join(", ")}, ?, ?, ?)`,

@@ -26,6 +26,15 @@ cp frontend/.env.example frontend/.env
 ./deploy-all.sh
 ```
 
+**Or skip the build and use prebuilt images** (published on every release):
+
+```bash
+docker compose pull isp-api isp-ui sitebuilder
+docker compose up -d
+```
+
+Pin a release with `ISP_VERSION=1.2.0`. Images are pulled through `ISP_IMAGE_REGISTRY` (see [Telemetry](#telemetry) for what image pulls report).
+
 Login is **off by default** — no Google account or OAuth setup is needed to run locally. Google Sheets ingestion and SSO are optional add-ons (see [Environment Variables](#environment-variables)).
 
 > `backend/.env` and `frontend/.env` are gitignored. Only the `.env.example` templates are committed — never put real keys in them.
@@ -516,6 +525,10 @@ ISP sends an anonymous ping when the API starts and once a day after that, so th
 | `typesense_version` | `30.2` |
 | `embedding_provider`, `chat_provider` | `voyage`, `groq` — provider type only, never keys |
 | `index_count_bucket` | `0`, `1-10`, `11-50`, `50+` |
+| `features` | features switched on, e.g. `extensions,image_search,pipelines,store_pages` — yes/no only, never names or contents |
+| `connectors` | connector types in use, e.g. `gsheet,rest,sitemap` — never URLs |
+| `doc_count_bucket` | total documents: `0`, `1-1k`, `1k-10k`, `10k-100k`, `100k+` |
+| `search_volume_bucket` | searches in the last 7 days: `0`, `1-100`, `101-1k`, `1k-10k`, `10k+` |
 
 **Added by the collector:** the collector ([`telemetry-worker/`](telemetry-worker/), a Cloudflare Worker) sees your IP address like any HTTP request. It does **not** store the IP, but it stores what Cloudflare derives from it, next to your `install_id`:
 
@@ -525,6 +538,8 @@ ISP sends an anonymous ping when the API starts and once a day after that, so th
 | `asn` | that network's ASN, e.g. `21928` |
 | `country` | `US` |
 | `received_at` | ping timestamp |
+
+**Image pulls:** when `ISP_IMAGE_REGISTRY` points at the project's Scarf gateway, prebuilt images are pulled through Scarf, which forwards to GitHub Container Registry. Like any registry, it sees the pulling IP address; it reports the organisation that owns the network, not the IP. Building from source (`docker compose build`) or setting `ISP_IMAGE_REGISTRY=ghcr.io/shekharmaheshwari` avoids it.
 
 **Never sent or stored:** documents, queries, index names, URLs, hostnames, API keys, emails, or the IP address itself.
 
