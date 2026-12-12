@@ -26,6 +26,15 @@ cp frontend/.env.example frontend/.env
 ./deploy-all.sh
 ```
 
+**Or skip the build and use prebuilt images** (published on every release):
+
+```bash
+docker compose pull isp-api isp-ui sitebuilder
+docker compose up -d
+```
+
+Pin a release with `ISP_VERSION=1.2.0`. Images are pulled through `ISP_IMAGE_REGISTRY` (see [Telemetry](#telemetry) for what image pulls report).
+
 Login is **off by default** — no Google account or OAuth setup is needed to run locally. Google Sheets ingestion and SSO are optional add-ons (see [Environment Variables](#environment-variables)).
 
 > `backend/.env` and `frontend/.env` are gitignored. Only the `.env.example` templates are committed — never put real keys in them.
@@ -529,6 +538,8 @@ ISP sends an anonymous ping when the API starts and once a day after that, so th
 | `asn` | that network's ASN, e.g. `21928` |
 | `country` | `US` |
 | `received_at` | ping timestamp |
+
+**Image pulls:** when `ISP_IMAGE_REGISTRY` points at the project's Scarf gateway, prebuilt images are pulled through Scarf, which forwards to GitHub Container Registry. Like any registry, it sees the pulling IP address; it reports the organisation that owns the network, not the IP. Building from source (`docker compose build`) or setting `ISP_IMAGE_REGISTRY=ghcr.io/shekharmaheshwari` avoids it.
 
 **Never sent or stored:** documents, queries, index names, URLs, hostnames, API keys, emails, or the IP address itself.
 
