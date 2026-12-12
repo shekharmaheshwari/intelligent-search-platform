@@ -6,8 +6,10 @@ Anonymous usage telemetry — one ping on startup, then one heartbeat per day.
 
 What is sent (and nothing else): a random install id, the ISP version, OS /
 architecture / Python version, the Typesense server version, the embedding and
-chat *provider types*, and a bucketed index count.  Never documents, queries,
-index names, URLs, hostnames, keys, or emails.  See README → Telemetry.
+chat *provider types*, a bucketed index count, and coarse feature usage (which
+features are switched on, connector types, bucketed document and search volumes).
+Never documents, queries, index names, URLs, hostnames, keys, or emails.
+See README → Telemetry.
 
 Disabled when any of these is true:
 - ``TELEMETRY_ENABLED=false``
@@ -76,6 +78,88 @@ def index_count_bucket(n: int) -> str:
     return "50+"
 
 
+def doc_count_bucket(n: int) -> str:
+    """Coarse range of documents across all indexes."""
+    if n == 0:
+        return "0"
+    if n <= 1_000:
+        return "1-1k"
+    if n <= 10_000:
+        return "1k-10k"
+    if n <= 100_000:
+        return "10k-100k"
+    return "100k+"
+
+
+def search_volume_bucket(n: int) -> str:
+    """Coarse range of searches logged in the last 7 days."""
+    if n == 0:
+        return "0"
+    if n <= 100:
+        return "1-100"
+    if n <= 1_000:
+        return "101-1k"
+    if n <= 10_000:
+        return "1k-10k"
+    return "10k+"
+
+
+# Feature codes in the order they are reported; each maps to one yes/no SQL check.
+# Only existence is reported, never counts, names or contents.
+_FEATURE_SQL: dict[str, str] = {
+    "pipelines":   "SELECT EXISTS (SELECT 1 FROM search_pipelines)",
+    "store_pages": "SELECT EXISTS (SELECT 1 FROM site_pages)",
+    "extensions":  "SELECT EXISTS (SELECT 1 FROM index_extensions WHERE enabled)",
+    "learning":    "SELECT EXISTS (SELECT 1 FROM query_boost_schedules WHERE enabled)"
+                   " OR EXISTS (SELECT 1 FROM training_runs)",
+    "auto_reindex": "SELECT EXISTS (SELECT 1 FROM reindex_schedules WHERE enabled)",
+    "api_keys":    "SELECT EXISTS (SELECT 1 FROM api_keys)",
+    "manual_docs": "SELECT EXISTS (SELECT 1 FROM manual_documents)",
+}
+
+
+def feature_list(flags: dict[str, bool]) -> str:
+    """Comma-separated codes of the features in use, in a stable order ("" when none)."""
+    return ",".join(sorted(code for code, on in flags.items() if on))
+
+
+async def _usage(indexes: list) -> dict[str, str]:
+    """Coarse feature usage.  Any failure reports "unknown" rather than breaking the ping."""
+    flags: dict[str, bool] = {
+        "image_search": any((getattr(i, "image_search", None) or {}).get("enabled") for i in indexes),
+        "boost_rules":  any(any(r.get("enabled", True) for r in (getattr(i, "boost_rules", None) or []))
+                            for i in indexes),
+    }
+    connectors = sorted({
+        str((c.get("config") or {}).get("type") or c.get("type") or "")
+        for i in indexes for c in (getattr(i, "connectors", None) or []) if isinstance(c, dict)
+    } - {""})
+    docs = sum(int(getattr(i, "doc_count", 0) or 0) for i in indexes)
+    try:
+        from isp.services.infra.database import get_pool
+        import time
+        cutoff_ms = int((time.time() - 7 * 86400) * 1000)
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            for code, sql in _FEATURE_SQL.items():
+                flags[code] = bool(await conn.fetchval(sql))
+            searches = await conn.fetchval(
+                "SELECT COUNT(DISTINCT (session_id, query)) FROM search_events WHERE created_at >= $1",
+                cutoff_ms,
+            )
+        volume = search_volume_bucket(int(searches or 0))
+    except Exception as exc:
+        log.debug("telemetry usage query failed (ignored): %s", exc)
+        return {"features": "unknown", "connectors": ",".join(connectors),
+                "doc_count_bucket": doc_count_bucket(docs), "search_volume_bucket": "unknown"}
+    return {
+        "features": feature_list(flags),
+        "connectors": ",".join(connectors),
+        "doc_count_bucket": doc_count_bucket(docs),
+        "search_volume_bucket": volume,
+    }
+
+
 async def _install_id() -> str:
     """Random UUID generated on first start and kept in ``app_settings``."""
     from isp.services.domain.settings_service import get_setting, set_setting
@@ -102,9 +186,10 @@ async def build_payload(event: str) -> dict[str, str]:
     from isp.services.infra.chat import service as chat_service
 
     try:
-        n_indexes = len(await list_indexes())
+        indexes = await list_indexes()
     except Exception:
-        n_indexes = 0
+        indexes = []
+    n_indexes = len(indexes)
     return {
         "event": event,
         "install_id": await _install_id(),
@@ -117,6 +202,7 @@ async def build_payload(event: str) -> dict[str, str]:
         "embedding_provider": embedding_service._get_provider(embedding_service.get_current_model()),
         "chat_provider": chat_service.get_provider(),
         "index_count_bucket": index_count_bucket(n_indexes),
+        **(await _usage(indexes)),
     }
 
 
@@ -152,7 +238,7 @@ def start() -> None:
         log.info("Anonymous telemetry is OFF.")
         return
     log.info(
-        "Anonymous telemetry is ON (install id, version, OS, provider types only). "
+        "Anonymous telemetry is ON (install id, version, OS, provider types, coarse feature usage). "
         "Set TELEMETRY_ENABLED=false or DO_NOT_TRACK=1 to disable. See README#telemetry."
     )
     _heartbeat_task = asyncio.create_task(_heartbeat_loop())

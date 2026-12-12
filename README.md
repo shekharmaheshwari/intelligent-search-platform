@@ -516,6 +516,10 @@ ISP sends an anonymous ping when the API starts and once a day after that, so th
 | `typesense_version` | `30.2` |
 | `embedding_provider`, `chat_provider` | `voyage`, `groq` — provider type only, never keys |
 | `index_count_bucket` | `0`, `1-10`, `11-50`, `50+` |
+| `features` | features switched on, e.g. `extensions,image_search,pipelines,store_pages` — yes/no only, never names or contents |
+| `connectors` | connector types in use, e.g. `gsheet,rest,sitemap` — never URLs |
+| `doc_count_bucket` | total documents: `0`, `1-1k`, `1k-10k`, `10k-100k`, `100k+` |
+| `search_volume_bucket` | searches in the last 7 days: `0`, `1-100`, `101-1k`, `1k-10k`, `10k+` |
 
 **Added by the collector:** the collector ([`telemetry-worker/`](telemetry-worker/), a Cloudflare Worker) sees your IP address like any HTTP request. It does **not** store the IP, but it stores what Cloudflare derives from it, next to your `install_id`:
 
