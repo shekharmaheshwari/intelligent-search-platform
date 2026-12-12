@@ -43,13 +43,90 @@ def _top_hits(ranked_docs: list[dict]) -> list[dict]:
 _GROUPED_K = _RRF_N * 8
 
 
-async def _is_chunked(index_id: str) -> bool:
+async def _index_chat_settings(index_id: str) -> tuple[bool, list[str]]:
+    """(is the index chunked, fields marked Chat on its Fields tab)."""
     try:
         meta = await index_service.get_index(index_id)
     except Exception:
-        log.warning("chat: could not read chunking state for index_id=%s", index_id, exc_info=True)
-        return False
-    return bool(meta and chunking.is_applied(meta.chunking))
+        log.warning("chat: could not read index settings for index_id=%s", index_id, exc_info=True)
+        return False, []
+    if not meta:
+        return False, []
+    fields = [fc["name"] for fc in meta.field_config or []
+              if fc.get("chat") and fc.get("name") and fc["name"] not in _BLOCK_FIELDS]
+    return chunking.is_applied(meta.chunking), fields
+
+
+# Already in every context block, so never repeated as a chat field.
+_BLOCK_FIELDS = {"title", "content", "chatContent"}
+_CHAT_VALUE_MAX = 300        # one field's value
+_CHAT_FIELDS_MAX = 1200      # all Chat fields of one result together
+
+
+_CHAT_DEPTH_MAX = 3          # nesting levels shown before "…"
+
+
+def _bounded(value, budget: int, depth: int = 0) -> str:
+    """
+    Text for a Chat value, built only up to ``budget`` characters: a long list,
+    a large dict or one huge nested entry stops as soon as the budget is spent,
+    so the cost is bounded by the budget, not the size of the value. Nested
+    lists and objects keep their facts ({"sizes": ["S", "M"]} → "sizes: [S, M]")
+    down to _CHAT_DEPTH_MAX levels.
+    """
+    if budget <= 0:
+        return "…"
+    if isinstance(value, str):
+        return value if len(value) <= budget else value[:budget] + "…"
+    if isinstance(value, (bool, int, float)) or value is None:
+        return str(value)
+    if depth >= _CHAT_DEPTH_MAX:
+        return "…"
+    if isinstance(value, dict):
+        items = ((k, v) for k, v in value.items() if v not in (None, "", [], {}))
+        render = lambda kv, room: f"{_bounded(kv[0], room)}: {_bounded(kv[1], room - len(str(kv[0])[:room]) - 2, depth + 1)}"
+        open_, close = ("{", "}") if depth else ("", "")
+    elif isinstance(value, (list, tuple, set)):
+        items = (v for v in value if v not in (None, "", [], {}))
+        render = lambda v, room: _bounded(v, room, depth + 1)
+        open_, close = ("[", "]") if depth else ("", "")
+    else:
+        return _bounded(str(value)[: budget + 1], budget)
+    parts, used = [], 0
+    for item in items:
+        if used >= budget:
+            parts.append("…")
+            break
+        part = render(item, budget - used)
+        parts.append(part)
+        used += len(part) + 2
+    return open_ + ", ".join(parts) + close
+
+
+def _chat_value(value) -> str:
+    text = _bounded(value, _CHAT_VALUE_MAX).strip()
+    return text if len(text) <= _CHAT_VALUE_MAX + 1 else text[:_CHAT_VALUE_MAX] + "…"
+
+
+def _chat_field_lines(doc: dict, meta: dict, chat_fields: list[str]) -> str:
+    """
+    The values of the operator's Chat fields, labelled, for the model. Without
+    these the model only sees title and content, so an index with no chatContent
+    extension could not answer "which perfumes are under $100?" even though
+    price is on every card. Fields are added in the operator's order until the
+    per-result budget is used, so many or large Chat fields cannot crowd out
+    the other results in the prompt.
+    """
+    lines, used = [], 0
+    for name in chat_fields:
+        value = doc[name] if name in doc else meta.get(name)
+        if value is None or value == "" or value == [] or value == {}:
+            continue
+        line = f"\n  {name}: {_chat_value(value)}"
+        if used + len(line) > _CHAT_FIELDS_MAX:
+            break
+        lines.append(line); used += len(line)
+    return "".join(lines)
 
 
 def _build_search_params(
@@ -176,7 +253,7 @@ def _rrf_merge(
     return _top_hits([all_docs[did] for did in ranked])
 
 
-def _hit_to_card_and_block(hit: dict, i: int) -> tuple[dict, str]:
+def _hit_to_card_and_block(hit: dict, i: int, chat_fields: list[str] = ()) -> tuple[dict, str]:
     doc  = hit.get("document", {})
     meta: dict = {}
     raw = doc.get("metadata", "")
@@ -207,6 +284,7 @@ def _hit_to_card_and_block(hit: dict, i: int) -> tuple[dict, str]:
     else:
         chat_ctx = doc.get("chatContent") or doc.get("content", "")[:300]
     block = f"{i}. {title}\n  {chat_ctx}" if chat_ctx else f"{i}. {title}"
+    block += _chat_field_lines(doc, meta, list(chat_fields))
     reasoning = read_reasoning_data(doc.get("reasoningData", meta.get("reasoningData")))
     block += reasoning_context(reasoning)
     # Fields beyond the original 4 (id/title/price/url/image) exist so the
@@ -248,10 +326,11 @@ async def search_context(
 
     col    = ts.collection_name(index_id)
     client = ts.get_client()
+    grouped, chat_fields = await _index_chat_settings(index_id)
 
     searches = _build_search_params(
         query, col, vec, query_by, query_by_weights, facet_query_by, price_filter,
-        grouped=await _is_chunked(index_id),
+        grouped=grouped,
     )
     log.debug("chat typesense request: collection=%s searches=%s",
               col, json.dumps([{k: v for k, v in s.items() if k != "vector_query"}
@@ -293,7 +372,7 @@ async def search_context(
 
     cards, parts = [], []
     for i, hit in enumerate(hits, 1):
-        card, block = _hit_to_card_and_block(hit, i)
+        card, block = _hit_to_card_and_block(hit, i, chat_fields)
         parts.append(block)
         # Two passages of one document → two context blocks, one card.
         if all(c["id"] != card["id"] for c in cards):
@@ -354,10 +433,11 @@ async def search_context_sorted(
     log.debug("chat typesense response (superlative sort): hit_count=%s", len(hits))
 
     labels = _ordinal_labels(superlative_phrase) if superlative_phrase else []
+    _, chat_fields = await _index_chat_settings(index_id)
 
     cards, parts = [], []
     for i, hit in enumerate(hits, 1):
-        card, block = _hit_to_card_and_block(hit, i)
+        card, block = _hit_to_card_and_block(hit, i, chat_fields)
         if i <= len(labels):
             block = block.replace(f"{i}. {card['title']}", f"{i}. {card['title']} ({labels[i - 1]})", 1)
         cards.append(card)
@@ -459,9 +539,10 @@ async def search_context_at_quantity(
               len(hits), [(h["document"].get("title"), p) for p, h in priced])
 
     labels = _ordinal_labels(superlative_phrase) if superlative_phrase else []
+    _, chat_fields = await _index_chat_settings(index_id)
     cards, parts = [], []
     for i, (price, hit) in enumerate(priced, 1):
-        card, block = _hit_to_card_and_block(hit, i)
+        card, block = _hit_to_card_and_block(hit, i, chat_fields)
         label = f" ({labels[i - 1]} at quantity {n})" if i <= len(labels) else ""
         block = block.replace(f"{i}. {card['title']}", f"{i}. {card['title']}{label}", 1)
         block += f"\n  Price at quantity {n} ({count_field}={n}): {price:g}"
