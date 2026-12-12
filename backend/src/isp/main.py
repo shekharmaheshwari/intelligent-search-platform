@@ -51,6 +51,7 @@ from isp.services.infra.secrets import bootstrap_secrets
 bootstrap_secrets()
 
 from fastapi import FastAPI
+from isp.version import isp_version
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from isp.routers import indexes, search, content, catalog, extensions, settings as settings_router, analytics, training as training_router, chat as chat_router_module, overview as overview_router_module
@@ -215,7 +216,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Intelligent Search Platform",
-    version="0.1.0",
+    version=isp_version(),
     description=(
         "ISP is a self-contained search backend that indexes content from REST APIs and sitemaps "
         "into Typesense, generates 1024-dim embeddings via Voyage AI, and exposes hybrid "

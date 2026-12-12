@@ -207,11 +207,8 @@ async def build_payload(event: str) -> dict[str, str]:
 
 
 def _isp_version() -> str:
-    from importlib.metadata import PackageNotFoundError, version
-    try:
-        return version("intelligent-search-platform")
-    except PackageNotFoundError:
-        return "unknown"
+    from isp.version import isp_version
+    return isp_version()
 
 
 async def send(event: str) -> None:
