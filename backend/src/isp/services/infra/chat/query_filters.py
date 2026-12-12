@@ -22,12 +22,24 @@ from isp.services.infra import typesense_client as ts
 
 # ── Price filter ───────────────────────────────────────────────────────────────
 
+# A number followed by a non-money unit is not a price: "under 30 minutes" on a
+# recipe index became price:<30, and the filter on a field the index doesn't have
+# returned nothing. (?!\d|\.\d) stops \d+ backtracking to "3" in "30 minutes"
+# (or "30" in "30.5 minutes") while still allowing a sentence-ending period.
+_NOT_PRICE = (
+    r'(?!\d|\.\d|\s*%|\s*(?:percent|secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?'
+    r'|yrs?|years?|servings?|people|persons?|kcal|cal|calories|g|grams?|kg|lbs?|oz|ml|l'
+    r'|lit(?:er|re)s?|cm|mm|ft|feet|inch(?:es)?|gb|tb|mb|mah|w|watts?|stars?|reviews?'
+    r'|items?|pieces?|pcs|lines?|meters?|metres?|km|kilomet(?:er|re)s?|miles?|mi|yards?|yds?|mph|kmh'
+    r'|pages?|words?|steps?|units?|packs?|bottles?|cups?|tbsp|tsp|degrees?)\b)'
+)
+_NUM = r'(\d+(?:\.\d+)?)' + _NOT_PRICE
 _PRICE_BETWEEN = re.compile(
-    r'between[\s.,]*\$?(\d+(?:\.\d+)?)\s*(?:and|to|-)[\s.,]*\$?(\d+(?:\.\d+)?)', re.IGNORECASE)
+    r'between[\s.,]*\$?(\d+(?:\.\d+)?)\s*(?:and|to|-)[\s.,]*\$?' + _NUM, re.IGNORECASE)
 _PRICE_LT = re.compile(
-    r'(?:less than|under|cheaper than|below)[\s.,]*\$?(\d+(?:\.\d+)?)', re.IGNORECASE)
+    r'(?:less than|under|cheaper than|below)[\s.,]*\$?' + _NUM, re.IGNORECASE)
 _PRICE_GT = re.compile(
-    r'(?:more than|over|above|at least)[\s.,]*\$?(\d+(?:\.\d+)?)', re.IGNORECASE)
+    r'(?:more than|over|above|at least)[\s.,]*\$?' + _NUM, re.IGNORECASE)
 
 
 def extract_price_filter(query: str) -> str | None:

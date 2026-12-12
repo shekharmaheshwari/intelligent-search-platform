@@ -304,6 +304,9 @@ _POP_BROWSE_DIVISOR = 2_000_000   # empty-query browse: additive, up to +0.5
 _POP_QUERY_COEFF   = 0.25         # non-empty query: relevance *= (1 + coeff * pop_norm)
 
 
+BROWSE_SORT = "_eval(is_featured:true):desc,popularity:desc,_text_match:desc"
+
+
 def _is_browse(q: str) -> bool:
     """A blank query or the Typesense ``*`` wildcard means "browse", not search."""
     qs = (q or "").strip()
@@ -518,12 +521,17 @@ def search_documents(index_id: str, q: str, mode: str, page: int, per_page: int,
         except Exception as e:
             # Collections created before `aliases` existed in the schema
             # (not yet rebuilt since it was added) 404 on any query_by that
-            # references it — retry once without it rather than repeating
-            # an identical failing request.
+            # references it — retry without it, keeping the requested sort so
+            # browse still orders by is_featured/popularity.
             if "aliases" in params["query_by"].split(",") and "aliases" in str(e):
                 qb, weights = _qb_and_weights(_drop_field(params["query_by"], "aliases"))
                 params = {**params, "query_by": qb, "query_by_weights": weights}
-            raw = client.collections[name].documents.search({**params, "sort_by": "_text_match:desc"})
+                try:
+                    raw = client.collections[name].documents.search({**params, "sort_by": sort_by})
+                except Exception:
+                    raw = client.collections[name].documents.search({**params, "sort_by": "_text_match:desc"})
+            else:
+                raw = client.collections[name].documents.search({**params, "sort_by": "_text_match:desc"})
         result = _rerank_flat(flatten_groups(raw), q, browse, post_rrf_hook, editorial=editorial, pinned_hits=pinned_hits)
         # Promote facet_counts to a normalized dict if Typesense returned them
         if facet_fields and "facet_counts" in result:
@@ -535,7 +543,9 @@ def search_documents(index_id: str, q: str, mode: str, page: int, per_page: int,
         # editorial signals so pagination is correct across every page. The
         # Python pass only runs the affinity hook (editorial=False) — popularity
         # is already baked into the sort, re-adding it would double-count.
-        return _search_with_sort("is_featured:desc,popularity:desc,_text_match:desc", editorial=False)
+        # _eval(...) rather than is_featured:desc: Typesense sorts a missing
+        # value below an explicit false, so an un-featured doc would stay on top.
+        return _search_with_sort(BROWSE_SORT, editorial=False)
 
     # Non-empty query: retrieve by pure text relevance, then _rerank_flat applies
     # the query-aware editorial rule (bounded multiplicative popularity, additive
