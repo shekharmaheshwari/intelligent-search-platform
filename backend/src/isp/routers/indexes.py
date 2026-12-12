@@ -151,6 +151,9 @@ def _resolve_doc_id(raw_id, fallback: str) -> str:
     return hashlib.md5(s.encode()).hexdigest()[:16]
 
 
+_EDITORIAL_SORT_FIELDS = {"popularity", "is_featured"}
+
+
 def _ensure_isp_schema(docs: list[dict]) -> list[dict]:
     """
     Re-normalise a list of docs to the ISP Typesense collection schema.
@@ -230,18 +233,23 @@ def _ensure_isp_schema(docs: list[dict]) -> list[dict]:
         }
         if metadata_str:
             out["metadata"] = metadata_str
-        # Promote editorial signals to top-level so Typesense can sort/boost on them
+        # Promote editorial signals to top-level so Typesense can sort/boost on them.
+        # A zero score / un-featured flag stays missing rather than 0/false: Typesense
+        # sorts a missing value below any stored one, so a stored default would rank
+        # an edited doc above untouched docs on browse (same rule as update_document).
         pop = combined_meta.get("popularity") or doc.get("popularity")
         if pop is not None:
             try:
-                out["popularity"] = int(pop)
+                pop = int(pop)
             except (ValueError, TypeError):
-                pass
+                pop = None
+        if pop:
+            out["popularity"] = pop
         feat = combined_meta.get("is_featured")
         if feat is None:
             feat = doc.get("is_featured")
-        if feat is not None:
-            out["is_featured"] = bool(feat)
+        if feat:
+            out["is_featured"] = True
         # Version recency score — prefer extension-computed value; fall back to Python extraction.
         vs = float(doc.get("version_score") or 0) or _version_score(title or content[:80])
         if vs > 0:
@@ -261,7 +269,7 @@ def _ensure_isp_schema(docs: list[dict]) -> list[dict]:
         # otherwise an array-valued extension field is silently dropped here, present
         # in `metadata` but invisible to the Fields tab, faceting, and search.
         for k, v in extra.items():
-            if k in out:
+            if k in out or k in _EDITORIAL_SORT_FIELDS:   # decided above, incl. "leave missing"
                 continue
             if isinstance(v, (str, int, float, bool)):
                 out[k] = v
@@ -2151,11 +2159,14 @@ async def update_document(idx_id: str, doc_id: str, patch: DocPatchRequest):
     # Write metadata blob + top-level fields so Typesense can sort/boost by them.
     # boost_queries_* are top-level array fields (not in metadata) — Typesense needs
     # them at the document root so the ranker can read them from search results.
+    # A zero score or an un-featured flag clears the field (null) rather than
+    # storing 0/false: Typesense sorts a missing value below any stored one, so
+    # an explicit 0/false would rank an edited doc above untouched docs on browse.
     update_fields: dict = {"metadata": json.dumps(meta_dict)}
     if patch.popularity is not None:
-        update_fields["popularity"] = patch.popularity
+        update_fields["popularity"] = patch.popularity or None
     if patch.is_featured is not None:
-        update_fields["is_featured"] = patch.is_featured
+        update_fields["is_featured"] = patch.is_featured or None
     if patch.boost_queries_equal is not None:
         update_fields["boost_queries_equal"] = [s for s in patch.boost_queries_equal if s]
     if patch.boost_queries_contains is not None:

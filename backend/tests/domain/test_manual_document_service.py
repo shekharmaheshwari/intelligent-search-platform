@@ -59,3 +59,32 @@ def test_schema_mapping_keeps_manual_marker_and_promotes_fields():
     assert doc["category"] == "marketing"
     assert doc["popularity"] == 5
     assert doc["boost_queries_equal"] == ["spring sale"]
+
+
+def test_rebuild_after_zero_score_edit_leaves_editorial_fields_missing():
+    # The stored payload after an edit that saved score 0 / Featured off: the
+    # rebuild must not promote those defaults back, or the doc outranks
+    # untouched docs on browse (Typesense sorts missing below any value).
+    payload = m.clean_payload({
+        "title": "Campaign", "content": "Spring campaign page",
+        "popularity": 0, "is_featured": False,
+    })
+    [doc] = _ensure_isp_schema([m.to_index_doc("manual-abc", payload)])
+    assert "popularity" not in doc
+    assert "is_featured" not in doc
+
+
+def test_zero_defaults_in_metadata_are_not_promoted():
+    [doc] = _ensure_isp_schema([{
+        "id": "d1", "title": "Kiwi", "content": "Fruit",
+        "metadata": '{"popularity": 0, "is_featured": false}',
+    }])
+    assert "popularity" not in doc and "is_featured" not in doc
+
+
+def test_real_editorial_values_are_promoted():
+    [doc] = _ensure_isp_schema([{
+        "id": "d1", "title": "Sofa", "content": "Furniture",
+        "popularity": "7", "is_featured": True,
+    }])
+    assert doc["popularity"] == 7 and doc["is_featured"] is True
