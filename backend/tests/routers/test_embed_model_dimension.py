@@ -24,15 +24,15 @@ class FakeTs:
     def record_count(self, idx_id):
         return self.records
 
-    def set_vec_dim(self, idx_id, dim):
-        self.calls.append(("set_vec_dim", idx_id, dim))
+    def set_collection_vec_dim(self, idx_id, dim):
+        self.calls.append(("set_collection_vec_dim", idx_id, dim))
 
 
 def test_empty_collection_takes_the_new_model_dimension(monkeypatch):
     fake = FakeTs(dim=384, records=0)
     monkeypatch.setattr(router, "ts", fake)
     router._match_empty_collection_dim("idx", 1024)
-    assert fake.calls == [("set_vec_dim", "idx", 1024)]
+    assert fake.calls == [("set_collection_vec_dim", "idx", 1024)]
 
 
 @pytest.mark.parametrize("dim, records", [(1024, 0), (384, 5), (None, 0)])
@@ -170,9 +170,9 @@ async def test_typesense_outage_rolls_back_the_model(model_env, monkeypatch):
     assert model_env["events"][-2:] == [("saved", "ts/all-MiniLM-L12-v2"), "release"]
 
 
-# ── set_vec_dim keeps the rest of the collection ───────────────────────────
+# ── set_collection_vec_dim keeps the rest of the collection ───────────────────────────
 
-def test_set_vec_dim_swaps_only_the_vec_field(monkeypatch):
+def test_set_collection_vec_dim_swaps_only_the_vec_field(monkeypatch):
     from unittest.mock import MagicMock
     from isp.services.infra import typesense_client as tc
     col = MagicMock()
@@ -184,7 +184,7 @@ def test_set_vec_dim_swaps_only_the_vec_field(monkeypatch):
     client = MagicMock()
     client.collections.__getitem__.return_value = col
     monkeypatch.setattr(tc, "get_client", lambda: client)
-    tc.set_vec_dim("idx", 1024)
+    tc.set_collection_vec_dim("idx", 1024)
     col.update.assert_called_once()
     fields = col.update.call_args.args[0]["fields"]
     assert fields[0] == {"name": "vec", "drop": True}
@@ -247,3 +247,20 @@ async def test_sitemap_ingest_that_writes_pages_is_done(sitemap_env):
     s, job = _run()
     await job
     assert s.state == "done" and s.indexed == 3
+
+
+# ── the global dimension setter is still the one-argument function ───────────
+
+def test_global_set_vec_dim_is_not_shadowed():
+    """settings_service calls set_vec_dim(dim) at startup; a same-named per-index
+    helper once replaced it and the API failed to start."""
+    import inspect
+    from isp.services.infra import typesense_client as tc
+    assert list(inspect.signature(tc.set_vec_dim).parameters) == ["dim"]
+    assert list(inspect.signature(tc.set_collection_vec_dim).parameters) == ["index_id", "dim"]
+    before = tc._VEC_DIM
+    try:
+        tc.set_vec_dim(768)
+        assert tc._VEC_DIM == 768
+    finally:
+        tc.set_vec_dim(before)
