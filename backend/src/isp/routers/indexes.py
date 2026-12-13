@@ -443,12 +443,57 @@ async def set_embed_model(idx_id: str, body: EmbedModelUpdate):
     dimension of the new model must match the Typesense collection schema, or
     the index must be fully rebuilt before semantic search will work correctly.
     """
+    from isp.services.infra import job_lock
+
     meta = await _resolve_index(idx_id)
     if not meta:
         raise HTTPException(404, "Index not found")
-    meta.embed_model = body.model_id
-    await index_service.update_index(meta)
+    if meta.external_collection:
+        meta.embed_model = body.model_id
+        await index_service.update_index(meta)
+        return meta
+    # Hold the index's job lock so no ingest or rebuild writes between the
+    # "is it empty?" check and the schema change.
+    busy = HTTPException(status.HTTP_409_CONFLICT,
+                         detail="An ingest or rebuild is in progress for this index; change the model when it finishes")
+    existing = await index_service.get_status(meta.id)
+    if existing and existing.state in ("running", "queued"):
+        raise busy
+    token = await job_lock.acquire(meta.id)
+    if token is None:
+        raise busy
+    previous = meta.embed_model
+    try:
+        meta.embed_model = body.model_id
+        await index_service.update_index(meta)
+        try:
+            dim = await _vec_dim_for(body.model_id or embedding_service.get_current_model())
+            await asyncio.to_thread(_match_empty_collection_dim, meta.id, dim)
+        except Exception:
+            # The collection still has the old dimension: keep the old model with it,
+            # or every later ingest would write vectors the schema rejects.
+            meta.embed_model = previous
+            await index_service.update_index(meta)
+            raise
+    finally:
+        await job_lock.release(meta.id, token)
     return meta
+
+
+def _match_empty_collection_dim(idx_id: str, dim: int) -> None:
+    """
+    Give an *empty* collection the new model's vector dimension.
+
+    The create wizard makes the index (with the global model's dimension) before
+    the user picks a model; without this, every vector of the first ingest is
+    rejected. Only the ``vec`` field is swapped, so facets, synonym sets and the
+    rest of the collection's settings are kept. A populated collection keeps its
+    schema until it is rebuilt. Callers hold the index's job lock.
+    """
+    current = ts.collection_vec_dim(idx_id)
+    if current is None or current == dim or ts.record_count(idx_id):
+        return
+    ts.set_vec_dim(idx_id, dim)
 
 
 class VersionBoostUpdate(BaseModel):
@@ -818,8 +863,11 @@ async def _ingest_sitemap_batched(idx_id: str, connector_cfg: dict, cfg: Sitemap
     plan = await _chunking_plan(meta, "sitemap", rebuild=False)
     marked = False
 
+    pages_seen = 0
+
     async def index_batch(batch: list[dict]) -> None:
-        nonlocal marked
+        nonlocal marked, pages_seen
+        pages_seen += len(batch)
         batch = await apply_extensions(batch, transform_exts)
         # Stamp static_fields after the crawled page data and extensions have been processed.
         if static_fields:
@@ -838,6 +886,8 @@ async def _ingest_sitemap_batched(idx_id: str, connector_cfg: dict, cfg: Sitemap
     await sitemap_connector.crawl_batches(cfg, index_batch, batch_size=_SITEMAP_BATCH,
                                           on_progress=progress, ext_records=ext_records,
                                           max_content_chars=plan.max_content_chars if plan else None)
+    if pages_seen and not s.indexed:
+        raise RuntimeError(f"None of the {pages_seen} crawled pages could be indexed; see the API log")
     s.state = "done"
     # Re-read the index: settings saved while the crawl ran (e.g. on the
     # Connector tab) must survive.  The connector config itself was already
