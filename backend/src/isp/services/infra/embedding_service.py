@@ -68,6 +68,9 @@ _custom_num_dim:    int = 1536
 
 # L1: in-memory LRU — keyed by cache_key(model, input_type, text), value is list[float]
 _lru: LRUCache = LRUCache(maxsize=settings.embed_lru_size)
+
+# Texts per call to a Typesense built-in model (CPU-bound; long pages are slow).
+_BUILTIN_EMBED_BATCH = 32
 _lru_lock = asyncio.Lock()
 
 
@@ -349,13 +352,13 @@ async def embed_texts(texts: list[str], model: str | None = None) -> list[list[f
                 model_name=active_model,  # e.g. "rexbert-base"
             )
         elif provider == "typesense":
-            # Sync SDK call — run off the event loop.  Batches of 128 keep each
-            # import well inside the Typesense client's 10 s timeout.
+            # Sync SDK call — run off the event loop.  The model runs on Typesense's
+            # CPU, so small batches keep each call short (it has its own long timeout).
             fresh = []
-            for i in range(0, len(uncached_texts), 128):
+            for i in range(0, len(uncached_texts), _BUILTIN_EMBED_BATCH):
                 fresh.extend(await asyncio.to_thread(
                     typesense_client.embed_with_builtin_model,
-                    active_model, uncached_texts[i:i + 128],
+                    active_model, uncached_texts[i:i + _BUILTIN_EMBED_BATCH],
                 ))
         else:  # custom
             fresh = await _call_openai_compat(

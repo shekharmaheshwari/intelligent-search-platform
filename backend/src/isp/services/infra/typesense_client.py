@@ -65,6 +65,25 @@ def get_client() -> typesense.Client:
     return _client
 
 
+_embed_client: typesense.Client | None = None
+
+# Built-in models run on Typesense's CPU: loading one, or embedding a batch of long
+# pages during a big crawl, can take far longer than the shared client's 10 s.
+EMBED_TIMEOUT_SECONDS = 300
+
+
+def get_embed_client() -> typesense.Client:
+    """Return (and lazily create) the long-timeout client used for built-in embedding."""
+    global _embed_client
+    if _embed_client is None:
+        _embed_client = typesense.Client({
+            "nodes": [{"host": settings.typesense_host, "port": settings.typesense_port, "protocol": "http"}],
+            "api_key": settings.typesense_api_key,
+            "connection_timeout_seconds": EMBED_TIMEOUT_SECONDS,
+        })
+    return _embed_client
+
+
 def collection_name(index_id: str) -> str:
     """Derive the Typesense collection name for an ISP-managed index."""
     return f"isp_{index_id}"
@@ -122,6 +141,47 @@ def drop_collection(index_id: str) -> None:
         get_client().collections[collection_name(index_id)].delete()
     except Exception:
         pass
+
+
+def collection_vec_dim(index_id: str) -> int | None:
+    """
+    Dimension of the collection's ``vec`` field, or None if the collection or field
+    is missing. Connection and server errors propagate: "couldn't read the schema"
+    must not look like "nothing to change".
+    """
+    import typesense.exceptions
+    try:
+        fields = get_client().collections[collection_name(index_id)].retrieve().get("fields", [])
+    except typesense.exceptions.ObjectNotFound:
+        return None
+    for f in fields:
+        if f.get("name") == "vec":
+            return int(f.get("num_dim") or 0) or None
+    return None
+
+
+# Vector field settings carried over when only the dimension changes.
+_VEC_KEEP = ("type", "optional", "index", "store", "vec_dist", "hnsw_params")
+
+
+def set_vec_dim(index_id: str, dim: int) -> None:
+    """
+    Change the ``vec`` field's dimension in place (drop and re-add it in one
+    schema update), keeping its other settings and the rest of the collection —
+    facets, synonym sets, curation — untouched. Existing vectors are lost, so
+    callers only do this on an empty collection.
+    """
+    col = get_client().collections[collection_name(index_id)]
+    fields = {f["name"]: f for f in col.retrieve().get("fields", [])}
+    old = fields.get("vec") or {}
+    new = {"name": "vec", "type": "float[]", "optional": True,
+           **{k: old[k] for k in _VEC_KEEP if k in old}, "num_dim": dim}
+    col.update({"fields": [{"name": "vec", "drop": True}, new]})
+
+
+def record_count(index_id: str) -> int:
+    """Raw number of records (chunks included) in an ISP-managed collection."""
+    return int(get_client().collections[collection_name(index_id)].retrieve().get("num_documents", 0))
 
 
 def migrate_isp_fields() -> None:
@@ -245,13 +305,8 @@ def ensure_embedder_collection(model_name: str) -> str:
     name = _embedder_collection_name(model_name)
     if name in _embedder_ready:
         return name
-    slow_client = typesense.Client({
-        "nodes": [{"host": settings.typesense_host, "port": settings.typesense_port, "protocol": "http"}],
-        "api_key": settings.typesense_api_key,
-        "connection_timeout_seconds": 300,
-    })
     try:
-        slow_client.collections.create({
+        get_embed_client().collections.create({
             "name": name,
             "fields": [
                 {"name": "text", "type": "string"},
@@ -280,7 +335,7 @@ def embed_with_builtin_model(model_name: str, texts: list[str]) -> list[list[flo
         return []
     name = ensure_embedder_collection(model_name)
     docs = [{"id": str(i), "text": t} for i, t in enumerate(texts)]
-    results = get_client().collections[name].documents.import_(
+    results = get_embed_client().collections[name].documents.import_(
         docs, {"action": "upsert", "return_doc": "true"},
     )
     vecs: list[list[float]] = []
