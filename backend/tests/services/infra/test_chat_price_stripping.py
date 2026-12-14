@@ -19,6 +19,8 @@ to the plain price-filtered path via the shared _remove_price_phrase.
 """
 from __future__ import annotations
 
+import pytest
+
 from isp.services.infra.chat.service import _resolve_retrieval_params
 from isp.services.infra.chat.query_filters import (
     extract_price_filter as _extract_price_filter,
@@ -101,3 +103,23 @@ async def test_resolve_retrieval_params_leaves_plain_query_untouched():
     assert search_query == "iphone 17 case"
     assert multi_intent_query == "iphone 17 case"
     assert filter_by is None
+
+
+# ── a currency word after the amount is part of the price phrase ─────────────
+
+@pytest.mark.parametrize("query, stripped, expected_filter", [
+    ("Which perfume is under 80 dollars?", "Which perfume is ?", "price:<80"),
+    ("perfume under 80 USD", "perfume", "price:<80"),
+    ("watches over 200 bucks", "watches", "price:>200"),
+    ("shoes between 20 dollars and 30 dollars", "shoes", "price:>=20 && price:<=30"),
+    ("bags between 20 and 30 euros", "bags", "price:>=20 && price:<=30"),
+])
+def test_currency_word_is_stripped_with_the_price(query, stripped, expected_filter):
+    from isp.services.infra.chat.query_filters import extract_price_filter, strip_price_phrase
+    assert extract_price_filter(query) == expected_filter
+    assert strip_price_phrase(query) == stripped
+
+
+def test_currency_word_alone_is_not_stripped():
+    from isp.services.infra.chat.query_filters import strip_price_phrase
+    assert strip_price_phrase("dollar store gifts") == "dollar store gifts"

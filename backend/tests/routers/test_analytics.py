@@ -354,3 +354,43 @@ async def test_analytics_excludes_events_outside_range(client, auth_headers, db,
     query_names = [q["query"] for q in res.json()["top_queries"]]
     assert "old-query" not in query_names
     assert "new-query" in query_names
+
+
+async def test_analytics_counts_searches_not_impression_rows(client, auth_headers, db, test_index):
+    """A search logs one row per product shown; it must still count as one search."""
+    now_ms = int(time.time() * 1000)
+    events = (
+        [{"session_id": "s1", "query": "perfume", "clicked": False, "created_at": now_ms} for _ in range(8)] +
+        [{"session_id": "s1", "query": "perfume", "clicked": True, "created_at": now_ms}] +
+        [{"session_id": "s2", "query": "perfume", "clicked": False, "created_at": now_ms} for _ in range(8)]
+    )
+    await seed_events(db, test_index["id"], events)
+    res = await client.get(
+        f"/v1/indexes/{test_index['id']}/analytics?range=7d",
+        headers=auth_headers,
+    )
+    body = res.json()
+    assert body["summary"]["total_searches"] == 2
+    assert body["top_queries"][0] == {"query": "perfume", "count": 2, "avg_results": 0.0}
+    today_str = datetime.date.today().isoformat()
+    today_pt = next(pt for pt in body["volume"] if pt["date"] == today_str)
+    assert today_pt["count"] == 2
+
+
+async def test_analytics_daily_volume_counts_repeat_search_on_each_day(client, auth_headers, db, test_index):
+    """A session repeating a query after midnight counts once on each day."""
+    day_ms = 86_400_000
+    later = int(time.time() * 1000) - 2 * day_ms          # well inside the 7-day window
+    earlier = later - day_ms
+    events = (
+        [{"session_id": "s1", "query": "perfume", "clicked": False, "created_at": earlier} for _ in range(3)] +
+        [{"session_id": "s1", "query": "perfume", "clicked": False, "created_at": later} for _ in range(3)]
+    )
+    await seed_events(db, test_index["id"], events)
+    res = await client.get(
+        f"/v1/indexes/{test_index['id']}/analytics?range=7d",
+        headers=auth_headers,
+    )
+    volume = {pt["date"]: pt["count"] for pt in res.json()["volume"]}
+    for ts in (earlier, later):
+        assert volume[time.strftime("%Y-%m-%d", time.gmtime(ts / 1000))] == 1

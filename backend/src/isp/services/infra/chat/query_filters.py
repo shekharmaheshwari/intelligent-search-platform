@@ -34,12 +34,18 @@ _NOT_PRICE = (
     r'|pages?|words?|steps?|units?|packs?|bottles?|cups?|tbsp|tsp|degrees?)\b)'
 )
 _NUM = r'(\d+(?:\.\d+)?)' + _NOT_PRICE
+# A currency word after the number belongs to the price phrase. Left behind,
+# "Which perfume is under 80 dollars?" searched for "Which perfume is dollars?":
+# the stray word skewed the query embedding and pushed a matching $79.99
+# product out of the chat context.
+_CURRENCY = r'(?:\s*(?:dollars?|bucks|usd|euros?|eur|pounds?|gbp|rupees?|rs|inr)\b)?'
 _PRICE_BETWEEN = re.compile(
-    r'between[\s.,]*\$?(\d+(?:\.\d+)?)\s*(?:and|to|-)[\s.,]*\$?' + _NUM, re.IGNORECASE)
+    r'between[\s.,]*\$?(\d+(?:\.\d+)?)' + _CURRENCY + r'\s*(?:and|to|-)[\s.,]*\$?' + _NUM + _CURRENCY,
+    re.IGNORECASE)
 _PRICE_LT = re.compile(
-    r'(?:less than|under|cheaper than|below)[\s.,]*\$?' + _NUM, re.IGNORECASE)
+    r'(?:less than|under|cheaper than|below)[\s.,]*\$?' + _NUM + _CURRENCY, re.IGNORECASE)
 _PRICE_GT = re.compile(
-    r'(?:more than|over|above|at least)[\s.,]*\$?' + _NUM, re.IGNORECASE)
+    r'(?:more than|over|above|at least)[\s.,]*\$?' + _NUM + _CURRENCY, re.IGNORECASE)
 
 
 def extract_price_filter(query: str) -> str | None:

@@ -11,13 +11,13 @@
 
 <div class="card">
   <div class="card-header">
-    <span class="card-title">Zero Results</span>
+    <span class="card-title">Searches With No Clicks</span>
     {#if queries.length > 0}
-      <span class="badge">{queries.length} queries returning nothing</span>
+      <span class="badge">{queries.length} queries nobody clicked</span>
     {/if}
   </div>
   {#if queries.length === 0}
-    <div class="empty good">All searches returned results ✓</div>
+    <div class="empty good">Every query got at least one click ✓</div>
   {:else}
     <table class="table">
       <thead>
@@ -37,7 +37,7 @@
         {/each}
       </tbody>
     </table>
-    <p class="hint">Add synonyms or new content to fix these gaps.</p>
+    <p class="hint">These can point to unmet demand, or to gaps in catalogue coverage, wording or search settings. Try synonyms, boost rules or new products.</p>
   {/if}
 </div>
 
