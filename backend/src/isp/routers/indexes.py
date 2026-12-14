@@ -493,7 +493,7 @@ def _match_empty_collection_dim(idx_id: str, dim: int) -> None:
     current = ts.collection_vec_dim(idx_id)
     if current is None or current == dim or ts.record_count(idx_id):
         return
-    ts.set_vec_dim(idx_id, dim)
+    ts.set_collection_vec_dim(idx_id, dim)
 
 
 class VersionBoostUpdate(BaseModel):

@@ -164,7 +164,7 @@ def collection_vec_dim(index_id: str) -> int | None:
 _VEC_KEEP = ("type", "optional", "index", "store", "vec_dist", "hnsw_params")
 
 
-def set_vec_dim(index_id: str, dim: int) -> None:
+def set_collection_vec_dim(index_id: str, dim: int) -> None:
     """
     Change the ``vec`` field's dimension in place (drop and re-add it in one
     schema update), keeping its other settings and the rest of the collection —

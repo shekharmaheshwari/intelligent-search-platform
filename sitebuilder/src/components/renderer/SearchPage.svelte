@@ -394,7 +394,7 @@
             <div class="loading">Loading…</div>
           {:else if $items.length === 0}
             <div class="empty">
-              No results found{#if $query} for “{$query}”{/if}.
+              No results found{#if $query}{" "}for “{$query}”{/if}.
               {#if activeFilterCount > 0}<button class="link-btn" on:click={clearFilters}>Clear filters</button>{/if}
             </div>
           {:else}

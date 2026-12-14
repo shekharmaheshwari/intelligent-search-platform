@@ -23,7 +23,6 @@
           <th>#</th>
           <th>Query</th>
           <th class="num">Searches</th>
-          <th class="num">Avg Results</th>
         </tr>
       </thead>
       <tbody>
@@ -32,7 +31,6 @@
             <td class="rank">{i + 1}</td>
             <td class="query">{q.query}</td>
             <td class="num">{q.count.toLocaleString()}</td>
-            <td class="num" class:low={q.avg_results < 3}>{q.avg_results.toFixed(1)}</td>
           </tr>
         {/each}
       </tbody>

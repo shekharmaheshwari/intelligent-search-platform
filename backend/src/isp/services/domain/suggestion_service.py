@@ -15,6 +15,7 @@ Two population paths:
 Does NOT own any PostgreSQL tables directly. Never imports from routers/.
 """
 from __future__ import annotations
+import time
 import asyncio
 import logging
 import re
@@ -245,12 +246,15 @@ async def run_nightly_aggregation() -> int:
             """
             SELECT lower(trim(query)) AS q, COUNT(*) AS freq
             FROM search_events
-            WHERE created_at > NOW() - INTERVAL '30 days'
+            WHERE created_at > $1
               AND query IS NOT NULL AND length(trim(query)) >= 2
             GROUP BY lower(trim(query))
             ORDER BY freq DESC
             LIMIT 500
-            """
+            """,
+            # created_at is epoch milliseconds (BIGINT); comparing it to NOW() - INTERVAL
+            # raised "operator does not exist: bigint > timestamp" on every run.
+            int((time.time() - 30 * 86400) * 1000),
         )
 
     if not rows:

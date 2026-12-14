@@ -203,14 +203,23 @@ async def index_analytics(
     query_counts:   dict[str, int]    = {}
     day_counts:     dict[str, int]    = {}
     day_clicks:     dict[str, int]    = {}
+    day_seen:       set[tuple]        = set()
 
+    # One search logs a row per product shown (plus a row per click), so counts are
+    # over distinct (session, query) searches, not rows. Counting rows made a single
+    # search of 8 results count as 8, and per-query and daily totals disagreed with
+    # total_searches. Daily volume dedupes per day, so a session that repeats a
+    # query on a later day (e.g. a tab left open past midnight) counts on both days.
     for row in rows:
-        key = (row["session_id"], row["query"] or "")
-        search_clicked[key] = search_clicked.get(key, False) or bool(row["clicked"])
         q = row["query"] or ""
-        query_counts[q] = query_counts.get(q, 0) + 1
+        key = (row["session_id"], q)
         day = time.strftime("%Y-%m-%d", time.gmtime(row["created_at"] / 1000))
-        day_counts[day] = day_counts.get(day, 0) + 1
+        if key not in search_clicked:
+            query_counts[q] = query_counts.get(q, 0) + 1
+        if (day, *key) not in day_seen:
+            day_seen.add((day, *key))
+            day_counts[day] = day_counts.get(day, 0) + 1
+        search_clicked[key] = search_clicked.get(key, False) or bool(row["clicked"])
         if row["clicked"]:
             day_clicks[day] = day_clicks.get(day, 0) + 1
 
