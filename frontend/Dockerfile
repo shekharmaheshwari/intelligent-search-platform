@@ -1,7 +1,9 @@
 # Copyright 2026 Shekhar Maheshwari
 # SPDX-License-Identifier: Apache-2.0
 
-FROM node:20-alpine AS builder
+# The build output is static files, the same on every CPU, so build once on the
+# runner's own platform instead of under arm64 emulation (which hung for 6 hours).
+FROM --platform=$BUILDPLATFORM node:20-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
