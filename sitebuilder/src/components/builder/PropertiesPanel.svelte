@@ -33,6 +33,9 @@
   // Pipeline pages search several indexes: cards use each source's mapping
   // (set in ISP), and features that need a single index are off.
   $: pipelinePage = isPipelinePage($config);
+  // The published page hides the price filter and price sorts when the index has no prices.
+  $: noPriceField = $indexFields.length > 0 && !!$config.card.price_field
+    && !$indexFields.some(f => f.name === $config.card.price_field);
   // Pipeline pages set facets and chat per tab: the All tab uses the page's
   // facets (fields every source shares); a source tab picks from its index's facets.
   $: tabKey = pipelinePage ? $editingTab : '';
@@ -354,6 +357,9 @@
                    on:change={e => patchFeatures({ price_filter: e.currentTarget.checked })} />
             Price-range filter
           </label>
+          {#if noPriceField && $config.features.price_filter}
+            <span class="hint">This index has no "{$config.card.price_field}" field, so the published page hides the price filter and price sorts.</span>
+          {/if}
         {/if}
         <label class="check-row">
           <input type="checkbox" checked={$config.features.quick_view}

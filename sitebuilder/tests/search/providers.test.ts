@@ -23,6 +23,14 @@ describe('IndexSearchProvider (the existing index search, unchanged)', () => {
     expect(r).toEqual({ docs: [{ id: 'x' }], found: 1, facetCounts: undefined, tabs: [], activeTab: null });
   });
 
+  it('checks for prices with one counting search, and treats an error as none', async () => {
+    stubFetch({ '/v1/indexes/idx1/search/public': (_u, body) => ({ hits: [], found: body.filters.cost ? 3 : 0, page: 1 }) });
+    expect(await new IndexSearchProvider('idx1').hasPrices('cost')).toBe(true);
+    stubFetch({ '/v1/indexes/idx1/search/public': () => new Response('{}', { status: 400 }) });
+    expect(await new IndexSearchProvider('idx1').hasPrices('cost')).toBe(false);
+    expect(await new PipelineSearchProvider('p1').hasPrices('price')).toBe(false);
+  });
+
   it('attributes everything to its index', () => {
     const p = new IndexSearchProvider('idx1');
     expect(p.sourceOf({ id: 'x' })).toBe('idx1');

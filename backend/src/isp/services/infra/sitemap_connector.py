@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-Sitemap crawler: fetch a sitemap XML, extract page URLs, and scrape each page.
+Website crawler: find page URLs (from a sitemap, or by following links / a single
+page — see ``web_discovery``), and scrape each page.
 
 Crawl strategy:
 1. Fetch the sitemap XML from ``cfg.url`` (gzipped ``.xml.gz`` is fine).  A
@@ -370,7 +371,15 @@ async def crawl_batches(
     ua = cfg.user_agent.strip() if cfg.user_agent else "ISP-Crawler/1.0"
     async with httpx.AsyncClient(timeout=20, follow_redirects=True,
                                   headers={"User-Agent": ua}) as client:
-        urls = list(dict.fromkeys(await _collect_page_urls(client, cfg.url)))
+        # Page URLs come from the sitemap, or (discovery "links"/"single") from the
+        # website itself; discovery hands over HTML it already downloaded.
+        prefetched: dict[str, str] = {}
+        if cfg.discovery == "sitemap":
+            urls = list(dict.fromkeys(await _collect_page_urls(client, cfg.url)))
+        else:
+            from isp.services.infra import web_discovery
+            found = await web_discovery.discover(client, cfg, ua)
+            urls, prefetched = found.urls, found.html
 
         if cfg.include_patterns:
             urls = [u for u in urls if any(p in u for p in cfg.include_patterns)]
@@ -433,7 +442,7 @@ async def crawl_batches(
                     url = queue.get_nowait()
                 except asyncio.QueueEmpty:
                     return
-                html = await _fetch_page(client, url, throttle)
+                html = prefetched.pop(url, None) or await _fetch_page(client, url, throttle)
                 if html:
                     doc = await loop.run_in_executor(parse_pool, _extract_page, html, url, cfg,
                                                      max_content_chars)

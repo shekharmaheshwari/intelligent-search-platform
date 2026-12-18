@@ -126,6 +126,18 @@ class SitemapConnectorConfig(BaseModel):
     """Configuration for a sitemap-based crawler data source."""
     type: Literal["sitemap"] = "sitemap"
     url: str
+    discovery: Literal["sitemap", "links", "single"] = Field(
+        default="sitemap",
+        description=(
+            "How pages are found: 'sitemap' reads page URLs from the sitemap at url; "
+            "'links' starts at url and follows links on the same host under its path; "
+            "'single' indexes just the page at url. See services/infra/web_discovery.py."
+        ),
+    )
+    max_depth: int = Field(
+        default=5, ge=0, le=20,
+        description="'links' discovery only: how many links away from the start URL to follow.",
+    )
     max_pages: int = Field(default=50, ge=1, le=200_000)
     pages_per_worker: int = Field(
         default=1000, ge=1, le=200_000,

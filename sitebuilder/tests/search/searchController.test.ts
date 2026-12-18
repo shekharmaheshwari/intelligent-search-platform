@@ -27,6 +27,7 @@ function fakeProvider(
     search: vi.fn(async q => { searches.push(q); return answer(q); }),
     searchByImage: vi.fn(async () => answer({} as ProviderQuery)),
     imageSearchAvailable: vi.fn(async () => kind === 'index'),
+    hasPrices: vi.fn(async () => kind === 'index'),
     baseFacets: vi.fn(async (tab: string | null) => base(tab)),
     suggestions: vi.fn(async () => []),
     affinityDimensions: vi.fn(async () => null),

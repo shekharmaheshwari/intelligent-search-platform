@@ -116,6 +116,8 @@ export class PipelineSearchProvider implements SearchProvider {
   }
 
   async imageSearchAvailable() { return false; }
+  /** Pipeline pages have no price filter (see effectiveFeatures). */
+  async hasPrices(_field: string) { return false; }
 
   /** Facets of a browse over one tab (`null` = default; All gives the shared facets). */
   async baseFacets(tab: string | null): Promise<Record<string, FacetValue[]>> {

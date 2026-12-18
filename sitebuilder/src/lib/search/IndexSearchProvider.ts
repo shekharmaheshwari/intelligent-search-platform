@@ -5,6 +5,7 @@ import {
   fetchAffinityDimensions, fetchFacets, fetchSuggestions, isImageSearchAvailable,
   searchIndexByImage, searchIndexPublic, type SearchResponse,
 } from '../repository/ispRepository.js';
+import { PRICE_ANY } from '../stores/searchStore.js';
 import type { ImageQuery, ProviderQuery, ProviderResult, SearchProvider } from './SearchProvider.js';
 
 function toResult(raw: SearchResponse): ProviderResult {
@@ -31,6 +32,21 @@ export class IndexSearchProvider implements SearchProvider {
   }
 
   imageSearchAvailable() { return isImageSearchAvailable(this.indexId); }
+
+  /**
+   * One counting search: documents whose `field` is a number of 0 or more.
+   * ISP rejects a filter on a field the index doesn't have, which also means no prices.
+   */
+  async hasPrices(field: string): Promise<boolean> {
+    try {
+      const raw = await searchIndexPublic(this.indexId, {
+        q: '', mode: 'lexical', filters: { [field]: [PRICE_ANY] }, page: 1, perPage: 1,
+      });
+      return raw.found > 0;
+    } catch {
+      return false;
+    }
+  }
   baseFacets(_tab?: string | null) { return fetchFacets(this.indexId); }
   suggestions(q: string, sessionId: string) { return fetchSuggestions(this.indexId, q, sessionId); }
   affinityDimensions()  { return fetchAffinityDimensions(this.indexId); }

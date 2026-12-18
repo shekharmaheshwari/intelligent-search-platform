@@ -180,6 +180,10 @@ export interface GSheetConnectorConfig {
 /** Form values for a sitemap crawler connector. */
 export interface SitemapConnectorConfig {
   url: string;
+  /** How pages are found: sitemap at url (default), follow links under url, or just the page at url. */
+  discovery?: 'sitemap' | 'links' | 'single';
+  /** 'links' only: how many links away from url to follow (default 5, max 20). */
+  max_depth?: number;
   max_pages: number;
   content_selector: string;
   /** URL must contain at least one of these substrings. Empty array = no filter. */

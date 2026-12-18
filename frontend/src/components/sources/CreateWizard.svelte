@@ -25,7 +25,9 @@
   import { indexService } from '../../lib/services/indexes/IndexService';
   import { extensionService } from '../../lib/services/extensions/ExtensionService';
   import { settingsService } from '../../lib/services/settings/SettingsService';
-  import type { RestAuthConfig, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
+  import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
+  import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
+  import type { RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
   import RestAuthFields from './RestAuthFields.svelte';
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
@@ -63,43 +65,14 @@
   const bodyPlaceholder = '{"key": "value"}';
 
   // Sitemap fields
-  let sitemapUrl = '';
-  let sitemapMaxPages = 100;
-  let sitemapSelector = '';
-  let sitemapUserAgent = '';
-  let sitemapPagesPerWorker = 1000;
-  let sitemapMaxWorkers = 8;
-  let includePatterns: Array<{ value: string }> = [];
-  let excludePatterns: Array<{ value: string }> = [];
-  let metaFields: Array<{ key: string; value: string }> = [];
+  // Website connector form state (WebsiteConnectorForm); max pages starts at 100 for new indexes.
+  let website = initWebsiteForm({ max_pages: 100 });
 
-  function addMetaField() {
-    metaFields = [...metaFields, { key: '', value: '' }];
-  }
 
-  function removeMetaField(i: number) {
-    metaFields = metaFields.filter((_, idx) => idx !== i);
-  }
 
-  /** Append a blank entry to the include-pattern list. */
-  function addIncludePattern() {
-    includePatterns = [...includePatterns, { value: '' }];
-  }
 
-  /** Remove the include-pattern row at index ``i``. */
-  function removeIncludePattern(i: number) {
-    includePatterns = includePatterns.filter((_, idx) => idx !== i);
-  }
 
-  /** Append a blank entry to the exclude-pattern list. */
-  function addExcludePattern() {
-    excludePatterns = [...excludePatterns, { value: '' }];
-  }
 
-  /** Remove the exclude-pattern row at index ``i``. */
-  function removeExcludePattern(i: number) {
-    excludePatterns = excludePatterns.filter((_, idx) => idx !== i);
-  }
 
   // ── Google Sheets fields ─────────────────────────────────────────────────────
   let gsheetSpreadsheetId = '';
@@ -272,7 +245,7 @@
     if (connectorType === 'rest' && (restAuthError || validateAuth(restAuth))) {
       errMsg = restAuthError || validateAuth(restAuth); return;
     }
-    if (connectorType === 'sitemap' && !sitemapUrl.trim()) { errMsg = 'Sitemap URL is required'; return; }
+    if (connectorType === 'sitemap') { const e = validateWebsiteForm(website); if (e) { errMsg = e; return; } }
     if (connectorType === 'gsheet' && !gsheetSpreadsheetId.trim()) { errMsg = 'Spreadsheet ID is required'; return; }
     if (connectorType === 'gsheet' && !gsheetTitleColumn.trim()) { errMsg = 'Title column is required — documents with no title are dropped'; return; }
     // gsheet column mapping is done in step 2, so jump straight to extensions (step 4)
@@ -366,21 +339,7 @@
         };
         await indexService.ingestRest(indexId, cfg);
       } else if (connectorType === 'sitemap') {
-        const cfg: SitemapConnectorConfig = {
-          url: sitemapUrl.trim(),
-          max_pages: sitemapMaxPages,
-          content_selector: sitemapSelector.trim(),
-          include_patterns: includePatterns.map(r => r.value.trim()).filter(Boolean),
-          exclude_patterns: excludePatterns.map(r => r.value.trim()).filter(Boolean),
-          meta_fields: Object.fromEntries(
-            metaFields
-              .filter(r => r.key.trim() && r.value.trim())
-              .map(r => [r.key.trim(), r.value.trim()])
-          ),
-          user_agent: sitemapUserAgent.trim(),
-          pages_per_worker: sitemapPagesPerWorker,
-          max_workers: sitemapMaxWorkers,
-        };
+        const cfg = buildWebsiteConfig(website);
         await indexService.ingestSitemap(indexId, cfg);
       } else if (connectorType === 'gsheet') {
         // Build field_map from extra rename rows, skipping any row with an empty source column
@@ -519,7 +478,7 @@
     <div class="body">
       <div class="type-toggle">
         <button class:sel={connectorType==='rest'} on:click={() => connectorType='rest'}>REST API</button>
-        <button class:sel={connectorType==='sitemap'} on:click={() => connectorType='sitemap'}>Sitemap</button>
+        <button class:sel={connectorType==='sitemap'} on:click={() => connectorType='sitemap'}>Website</button>
         <button class:sel={connectorType==='gsheet'} on:click={() => connectorType='gsheet'}>Google Sheets</button>
       </div>
 
@@ -540,57 +499,7 @@
         </label>
         <RestAuthFields bind:auth={restAuth} bind:error={restAuthError} />
       {:else if connectorType === 'sitemap'}
-        <label>Sitemap URL
-          <input bind:value={sitemapUrl} placeholder="https://example.com/sitemap.xml" />
-        </label>
-        <label>Max pages <span class="hint">(optional, default 50)</span>
-          <input type="number" bind:value={sitemapMaxPages} min="1" max="200000" />
-        </label>
-        <label>Pages per worker <span class="hint">(default 1000)</span>
-          <input type="number" bind:value={sitemapPagesPerWorker} min="1" max="200000" />
-        </label>
-        <label>Max parallel workers <span class="hint">(default 8, max 32)</span>
-          <input type="number" bind:value={sitemapMaxWorkers} min="1" max="32" />
-        </label>
-        <label>Content CSS selector <span class="hint">(optional)</span>
-          <input bind:value={sitemapSelector} placeholder="article, .post-content" />
-        </label>
-        <label>User Agent <span class="hint">(optional — override for sites blocking crawlers)</span>
-          <input bind:value={sitemapUserAgent} placeholder="Mozilla/5.0 (compatible; MyBot/1.0)" />
-        </label>
-        <label>Include patterns <span class="hint">(optional — URL must contain at least one)</span></label>
-        {#each includePatterns as row, i}
-          <div class="extra-row">
-            <input bind:value={row.value} placeholder="/blog/" class="field-input" />
-            <button class="rm-btn" type="button" on:click={() => removeIncludePattern(i)} aria-label="Remove">✕</button>
-          </div>
-        {/each}
-        <button type="button" class="add-mapping-btn" on:click={addIncludePattern}>+ Add include pattern</button>
-
-        <label>Exclude patterns <span class="hint">(optional — URL must not contain any)</span></label>
-        {#each excludePatterns as row, i}
-          <div class="extra-row">
-            <input bind:value={row.value} placeholder="/tag/" class="field-input" />
-            <button class="rm-btn" type="button" on:click={() => removeExcludePattern(i)} aria-label="Remove">✕</button>
-          </div>
-        {/each}
-        <button type="button" class="add-mapping-btn" on:click={addExcludePattern}>+ Add exclude pattern</button>
-        <label>
-          Meta field mappings
-          <span class="hint">(optional — map meta tags to filterable fields)</span>
-        </label>
-        {#if metaFields.length > 0}
-          <div class="extra-label">Meta tag → ISP field</div>
-          {#each metaFields as row, i}
-            <div class="extra-row">
-              <input bind:value={row.key}   placeholder="e.g. article-author" class="field-input" />
-              <span class="arrow">→</span>
-              <input bind:value={row.value} placeholder="e.g. author" class="field-input" />
-              <button class="rm-btn" type="button" on:click={() => removeMetaField(i)} aria-label="Remove">✕</button>
-            </div>
-          {/each}
-        {/if}
-        <button type="button" class="add-mapping-btn" on:click={addMetaField}>+ Add field</button>
+        <WebsiteConnectorForm bind:state={website} showWorkers />
       {:else if connectorType === 'gsheet'}
         <div class="callout">
           <p>Share your spreadsheet with your service account email before indexing. The Spreadsheet ID is the long string in the sheet URL.</p>
@@ -885,15 +794,8 @@
 </div>
 
 <style>
-  .wizard {
-    background: var(--bg-3);
-    border: 1px solid var(--border-2);
-    border-radius: 12px;
-    width: 760px;
-    max-width: 95vw;
-    max-height: 92vh;
-    overflow-y: auto;
-  }
+  /* Box (width, border, height limit) comes from common/Modal.svelte */
+  .wizard { overflow-y: auto; min-height: 0; }
   .wizard-head {
     display: flex;
     justify-content: space-between;
