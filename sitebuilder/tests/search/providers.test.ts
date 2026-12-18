@@ -28,7 +28,7 @@ describe('IndexSearchProvider (the existing index search, unchanged)', () => {
     expect(await new IndexSearchProvider('idx1').hasPrices('cost')).toBe(true);
     stubFetch({ '/v1/indexes/idx1/search/public': () => new Response('{}', { status: 400 }) });
     expect(await new IndexSearchProvider('idx1').hasPrices('cost')).toBe(false);
-    expect(await new PipelineSearchProvider('p1').hasPrices('price')).toBe(false);
+    expect(await new PipelineSearchProvider('p1').hasPrices('__price')).toBe(true);   // mapped card prices
   });
 
   it('attributes everything to its index', () => {

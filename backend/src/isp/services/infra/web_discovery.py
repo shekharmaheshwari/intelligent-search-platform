@@ -71,8 +71,11 @@ class Discovery:
 
 def normalize(url: str) -> str | None:
     """Absolute http(s) URL without fragment, lower-case host, default path "/"; None if not a page link."""
-    url = urldefrag(url.strip())[0]
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(urldefrag(url.strip())[0])
+        parts.port                                  # raises on a bad port, e.g. "http://x:99999"
+    except ValueError:                              # malformed, e.g. "http://[bad"
+        return None
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return None
     path = parts.path or "/"
@@ -104,15 +107,22 @@ def extract_links(html: str, page_url: str) -> list[str]:
     """Normalised links on a page, in page order, honouring <base href> and meta robots nofollow."""
     if _NOFOLLOW.search(html[:20000]):
         return []
-    base_match = _BASE.search(html[:20000])
-    base = urljoin(page_url, next(g for g in base_match.groups() if g is not None)) if base_match else page_url
+    base = page_url
+    if base_match := _BASE.search(html[:20000]):
+        try:
+            base = urljoin(page_url, next(g for g in base_match.groups() if g is not None))
+        except ValueError:
+            pass
     out: list[str] = []
     seen: set[str] = set()
     for m in _HREF.finditer(html):
         href = next(g for g in m.groups() if g is not None).strip()
         if not href or href.startswith(("mailto:", "tel:", "javascript:", "data:", "#")):
             continue
-        url = normalize(urljoin(base, href.replace("&amp;", "&")))
+        try:
+            url = normalize(urljoin(base, href.replace("&amp;", "&")))
+        except ValueError:                          # malformed link: skip it
+            continue
         if url and url not in seen:
             seen.add(url)
             out.append(url)
@@ -180,11 +190,23 @@ async def discover(client: httpx.AsyncClient, cfg, ua: str) -> Discovery:
     robots = await _robots(client, start)
     if robots and not robots.can_fetch(ua, start):
         raise ValueError(f"robots.txt does not allow crawling {cfg.url}")
+
+    # Fetch the start page first and take the scope from where it lands, so a
+    # redirect (site.test → www.site.test, /docs → /docs/) doesn't empty the crawl.
+    got = await _fetch_html(client, start, pause)
+    if not got:
+        raise ValueError(f"Could not fetch page: {cfg.url}")
+    first = normalize(got[0]) or start
+    if urlsplit(first).netloc != urlsplit(start).netloc:
+        robots = await _robots(client, first)
+    # Check where the start URL landed too, even on the same host (/docs/ → /private/start).
+    if robots and not robots.can_fetch(ua, first):
+        raise ValueError(f"robots.txt does not allow crawling {first}")
     crawl_delay = robots.crawl_delay(ua) if robots else None
     workers = 1 if crawl_delay else _MAX_PARALLEL
     delay = max(float(crawl_delay or 0), _POLITE_DELAY)
 
-    host, prefix = scope_prefix(start)
+    host, prefix = scope_prefix(first)
     excludes = [p for p in (cfg.exclude_patterns or []) if p]
     max_pages, max_depth = cfg.max_pages, cfg.max_depth
 
@@ -196,13 +218,24 @@ async def discover(client: httpx.AsyncClient, cfg, ua: str) -> Discovery:
     found: list[str] = []
     html: dict[str, str] = {}
     cached_bytes = 0
-    seen: set[str] = {start}
+    seen: set[str] = {start, first}
     queue: asyncio.Queue[tuple[str, int]] = asyncio.Queue()
-    queue.put_nowait((start, 0))
-    start_failed = False
+
+    def add_page(url: str, page: str, depth: int) -> None:
+        nonlocal cached_bytes
+        found.append(url)
+        if cached_bytes + len(page) <= _CACHE_MAX_BYTES:
+            html[url] = page
+            cached_bytes += len(page)
+        if depth < max_depth:
+            for link in extract_links(page, url):
+                if link not in seen and allowed(link) and len(seen) < max_pages * 3:
+                    seen.add(link)
+                    queue.put_nowait((link, depth + 1))
+
+    add_page(first, got[1], 0)
 
     async def worker() -> None:
-        nonlocal cached_bytes, start_failed
         while True:
             url, depth = await queue.get()
             try:
@@ -210,38 +243,33 @@ async def discover(client: httpx.AsyncClient, cfg, ua: str) -> Discovery:
                     continue
                 got = await _fetch_html(client, url, pause)
                 if not got:
-                    if url == start:
-                        start_failed = True
                     continue
-                final_url, page = got
-                final = normalize(final_url) or url
+                final = normalize(got[0]) or url
                 # A redirect may leave the parent path or land on a page already found.
                 if final != url and (not allowed(final) or final in found):
                     continue
-                if len(found) >= max_pages:
-                    continue
-                found.append(final)
-                if cached_bytes + len(page) <= _CACHE_MAX_BYTES:
-                    html[final] = page
-                    cached_bytes += len(page)
-                if depth < max_depth:
-                    for link in extract_links(page, final):
-                        if link not in seen and allowed(link) and len(seen) < max_pages * 3:
-                            seen.add(link)
-                            queue.put_nowait((link, depth + 1))
+                if len(found) < max_pages:
+                    add_page(final, got[1], depth)
                 await asyncio.sleep(delay)
+            except asyncio.CancelledError:
+                raise
+            except Exception:                       # one bad page must not stop the crawl
+                log.warning("discovery skipped %s", url, exc_info=True)
             finally:
                 queue.task_done()
 
     tasks = [asyncio.create_task(worker()) for _ in range(workers)]
+    joined = asyncio.create_task(queue.join())
     try:
-        await queue.join()
+        # Workers only end by cancellation; if one dies anyway, fail rather than wait forever.
+        done, _ = await asyncio.wait([joined, *tasks], return_when=asyncio.FIRST_COMPLETED)
+        if joined not in done:
+            failed = next(t for t in done if t is not joined)
+            raise RuntimeError("Link discovery stopped unexpectedly") from failed.exception()
     finally:
-        for t in tasks:
+        for t in [joined, *tasks]:
             t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(joined, *tasks, return_exceptions=True)
 
-    if start_failed and not found:
-        raise ValueError(f"Could not fetch page: {cfg.url}")
     log.info("Link discovery: %d pages under %s%s (depth ≤ %d)", len(found), host, prefix, max_depth)
     return Discovery(found, html)

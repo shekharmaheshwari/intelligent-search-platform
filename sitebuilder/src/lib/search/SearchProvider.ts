@@ -47,7 +47,10 @@ export interface SearchProvider {
   search(q: ProviderQuery): Promise<ProviderResult>;
   searchByImage(q: ImageQuery): Promise<ProviderResult>;
   imageSearchAvailable(): Promise<boolean>;
-  /** Whether any document has a number in `field` (false when the field doesn't exist). */
+  /**
+   * Whether results carry prices in `field` (false when the field doesn't exist).
+   * Gates price sorting; the price filter also needs features.price_filter.
+   */
   hasPrices(field: string): Promise<boolean>;
   /**
    * Facet values before any search (fills values a filtered search leaves out),

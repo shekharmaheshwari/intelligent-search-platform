@@ -32,6 +32,9 @@ describe('published page built on a pipeline', () => {
     // one-index features are off: no chat button, no photo search
     expect(screen.queryByLabelText(/chat/i)).toBeNull();
     expect(calls.some(c => c.path.includes('/search/image'))).toBe(false);
+    // price sorts stay (cards carry mapped prices); the price-band filter is off for pipelines
+    await vi.waitFor(() => expect([...document.querySelectorAll('option')].map(o => o.textContent)).toContain('Price: Low to High'));
+    expect(screen.queryByText('$500 and up')).toBeNull();
 
     await fireEvent.click(tabs[2]);
     await vi.waitFor(() => expect(screen.getAllByRole('tab')[2].getAttribute('aria-selected')).toBe('true'));

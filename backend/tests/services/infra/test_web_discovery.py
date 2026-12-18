@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Website connector discovery: index one page, or follow links under a parent URL."""
 
+import asyncio
+
 import httpx
 import pytest
 
@@ -148,6 +150,45 @@ async def test_redirect_out_of_scope_is_dropped(use_site):
     assert [d["url"] for d in docs] == [DOCS]
 
 
+async def test_start_url_redirect_sets_the_scope(use_site):
+    """site.test → www.site.test: crawl the www site instead of returning nothing."""
+    www = "https://www.site.test/docs/"
+    routes = {www: page("Docs", "intro"), "https://www.site.test/docs/intro": page("Intro")}
+    use_site(Site(routes, redirects={DOCS: www}))
+    _, docs = await _crawl(SitemapConnectorConfig(url=DOCS, discovery="links"))
+    assert [d["url"] for d in docs] == [www, "https://www.site.test/docs/intro"]
+
+
+def test_malformed_links_are_skipped():
+    html = page("Bad", "http://[bad", "https://site.test:99999/x", "ok")
+    assert wd.extract_links(html, DOCS) == ["https://site.test/docs/ok"]
+    assert wd.normalize("http://[bad") is None
+
+
+async def test_malformed_links_do_not_hang_the_crawl(use_site):
+    links = [f"p{i}" for i in range(6)]
+    routes = {DOCS: page("Docs", *links)}
+    routes.update({f"{DOCS}{name}": page(name, "http://[bad", "https://[::1", "p0") for name in links})
+    use_site(Site(routes))
+    _, docs = await asyncio.wait_for(_crawl(SitemapConnectorConfig(url=DOCS, discovery="links")), timeout=10)
+    assert len(docs) == 7
+
+
+async def test_a_failing_page_does_not_stop_discovery(use_site, monkeypatch):
+    real = wd.extract_links
+
+    def flaky(html, url):
+        if url.endswith("/p1"):
+            raise RuntimeError("boom")
+        return real(html, url)
+
+    monkeypatch.setattr(wd, "extract_links", flaky)
+    routes = {DOCS: page("Docs", "p1", "p2"), f"{DOCS}p1": page("p1"), f"{DOCS}p2": page("p2")}
+    use_site(Site(routes))
+    _, docs = await asyncio.wait_for(_crawl(SitemapConnectorConfig(url=DOCS, discovery="links")), timeout=10)
+    assert {d["url"] for d in docs} >= {DOCS, f"{DOCS}p2"}
+
+
 async def test_non_html_links_are_not_indexed(use_site):
     routes = {DOCS: page("Docs", "data"), "https://site.test/docs/data": ("application/json", "{}")}
     use_site(Site(routes))
@@ -172,6 +213,15 @@ async def test_unreachable_start_url_raises(use_site, mode):
 
 async def test_robots_disallowing_start_url_raises(use_site):
     use_site(Site(SITE, robots="User-agent: *\nDisallow: /docs/"))
+    with pytest.raises(ValueError, match="robots.txt"):
+        await _crawl(SitemapConnectorConfig(url=DOCS, discovery="links"))
+
+
+async def test_robots_checked_on_where_the_start_url_lands(use_site):
+    """Same-host redirect into a disallowed path is refused, not indexed."""
+    routes = {"https://site.test/private/start": page("Private")}
+    use_site(Site(routes, robots="User-agent: *\nDisallow: /private/",
+                  redirects={DOCS: "https://site.test/private/start"}))
     with pytest.raises(ValueError, match="robots.txt"):
         await _crawl(SitemapConnectorConfig(url=DOCS, discovery="links"))
 
