@@ -208,7 +208,10 @@ async def lifespan(app: FastAPI):
     query_boost_scheduler.start()     # per-index scheduled retrains; off via TRAINING_SCHEDULER_ENABLED=false
     from isp.services.domain.reindex import scheduler as reindex_scheduler
     reindex_scheduler.start()         # per-index scheduled reindexes; off via REINDEX_SCHEDULER_ENABLED=false
+    from isp import mcp_server
+    await mcp_server.start()          # MCP endpoint for AI agents; off via MCP_ENABLED=false
     yield
+    await mcp_server.stop()
     await reindex_scheduler.stop()    # waits for an interrupted run to record its outcome
     query_boost_scheduler.stop()
     telemetry.stop()
@@ -263,6 +266,10 @@ app.include_router(overview_router_module.router, prefix="/v1")
 app.include_router(pages_router.router, prefix="/v1")
 app.include_router(pipelines_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)
+
+# MCP endpoint for AI agents at /mcp (API-key auth; see isp/mcp_server)
+from isp import mcp_server as _mcp_server  # noqa: E402
+_mcp_server.mount(app)
 
 
 _DATA_DIR = Path("/app/data")

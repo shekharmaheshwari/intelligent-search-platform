@@ -22,6 +22,16 @@ try {
 } catch (e: any) {
   error = e?.message === 'Page not found' ? e.message : 'This page is unavailable right now.';
 }
+// AI agent access (Site Builder → AI agents): when on, link the discovery document so
+// shopping agents that visit the page can find its read-only MCP endpoint.
+const PUBLIC_API = import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+let agentDiscovery = '';
+if (config) {
+  try {
+    const r = await fetch(`${API}/agents/pages/${encodeURIComponent(id ?? '')}`);
+    if (r.ok) agentDiscovery = `${PUBLIC_API}/agents/pages/${encodeURIComponent(id ?? '')}`;
+  } catch { /* agent access is optional */ }
+}
 const fontUrl = config ? fontHref(config.theme?.font) : null;
 const favicon = config ? safeImage(config.theme?.logo_image) : '';
 const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
@@ -36,6 +46,7 @@ const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
   {fontUrl && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
   {fontUrl && <link rel="stylesheet" href={fontUrl} />}
   {favicon && <link rel="icon" href={favicon} />}
+  {agentDiscovery && <link rel="alternate" type="application/json" title="AI agent access (MCP)" href={agentDiscovery} />}
   {config && <meta name="theme-color" content={safeColor(config.accent_color, '#6366f1')} />}
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
+  import AgentAccessPanel from './AgentAccessPanel.svelte';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
   import {
     loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
@@ -22,6 +23,7 @@
 
   let pages:      PageRecord[] = [];
   let showPages   = false;
+  let showAgents  = false;
   let copiedUrl   = false;
   let publishedUrl = '';
 
@@ -124,6 +126,10 @@
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
+      <button class="btn-pages" on:click={() => showAgents = !showAgents}
+              title="Let AI shopping agents search this page">
+        AI agents {showAgents ? '▲' : '▼'}
+      </button>
       <button class="btn-settings" on:click={() => selectedId.set(null)} title="Page settings">
         ⚙
       </button>
@@ -150,6 +156,10 @@
         {/each}
       {/if}
     </div>
+  {/if}
+
+  {#if showAgents}
+    <AgentAccessPanel pageId={$savedPageId ?? ''} />
   {/if}
 
   <!-- ── Published URL bar ─────────────────────────────────────── -->
