@@ -5,7 +5,7 @@ import {
   rawItems, total, totalPages, page, query, loading, error,
   facets, activeFilters, priceBands, sort, mode,
   suggestions, showSugg, activeSuggIdx,
-  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, shownFacets, activeChat, sidebarColumn, PRICE_BANDS,
+  imageQuery, imageSearchAvailable, sortFields, tabs, activeTab, shownFacets, activeChat, sidebarColumn, PRICE_BANDS, priceAvailable,
   type FacetOption,
 } from '../stores/searchStore.js';
 import { ApiError } from '../repository/ispRepository.js';
@@ -292,6 +292,14 @@ export async function loadAffinityDimensions() {
   } catch {
     setAffinityDimensions(null);      // fall back to legacy keys
   }
+}
+
+/** Show the price filter and price sorts only if the index has prices in the card's price field. */
+export async function loadPriceAvailability() {
+  const p = provider;
+  priceAvailable.set(false);
+  const ok = p ? await p.hasPrices(priceField).catch(() => false) : false;
+  if (p === provider) priceAvailable.set(ok);
 }
 
 export async function loadImageSearchAvailability() {

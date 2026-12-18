@@ -17,9 +17,11 @@
    */
   import { createEventDispatcher } from 'svelte';
   import { indexService } from '../../lib/services/indexes/IndexService';
-  import type { IndexMeta, IngestStatus, RestAuthConfig, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig } from '../../lib/types';
+  import type { IndexMeta, IngestStatus, RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig } from '../../lib/types';
   import RestAuthFields from './RestAuthFields.svelte';
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
+  import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
+  import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
@@ -52,22 +54,9 @@
   function addGsheetMapping()           { gsheetMappings = [...gsheetMappings, { key: '', value: '' }]; }
   function removeGsheetMapping(i: number) { gsheetMappings = gsheetMappings.filter((_, idx) => idx !== i); }
 
-  // ── Sitemap fields ────────────────────────────────────────────────────────────
+  // ── Website fields (WebsiteConnectorForm owns the form state) ─────────────────
   const preSitemap = getExistingSitemap(index);
-  let sitemapUrl       = preSitemap.url ?? '';
-  let sitemapMaxPages  = preSitemap.max_pages ?? 50;
-  let sitemapSelector  = preSitemap.content_selector ?? '';
-  let sitemapUserAgent = preSitemap.user_agent ?? '';
-  let includePatterns  = (preSitemap.include_patterns ?? []).map(v => ({ value: v }));
-  let excludePatterns  = (preSitemap.exclude_patterns ?? []).map(v => ({ value: v }));
-  let metaFields       = Object.entries(preSitemap.meta_fields ?? {}).map(([key, value]) => ({ key, value }));
-
-  function addIncludePattern() { includePatterns = [...includePatterns, { value: '' }]; }
-  function removeIncludePattern(i: number) { includePatterns = includePatterns.filter((_, idx) => idx !== i); }
-  function addExcludePattern() { excludePatterns = [...excludePatterns, { value: '' }]; }
-  function removeExcludePattern(i: number) { excludePatterns = excludePatterns.filter((_, idx) => idx !== i); }
-  function addMetaField() { metaFields = [...metaFields, { key: '', value: '' }]; }
-  function removeMetaField(i: number) { metaFields = metaFields.filter((_, idx) => idx !== i); }
+  let website = initWebsiteForm(preSitemap as Record<string, unknown>);
 
   // ── Curl paste parser ─────────────────────────────────────────────────────
   const curlPlaceholder = `curl -X POST 'https://api.example.com/items' -H 'Authorization: Bearer TOKEN' -d '{"key": "value"}'`;
@@ -139,16 +128,9 @@
         };
         await indexService.rebuild(index.id, cfg);
       } else if (connectorType === 'sitemap') {
-        if (!sitemapUrl.trim()) { errMsg = 'Sitemap URL is required'; runState = 'idle'; return; }
-        const cfg: SitemapConnectorConfig = {
-          url: sitemapUrl.trim(),
-          max_pages: sitemapMaxPages,
-          content_selector: sitemapSelector.trim(),
-          user_agent: sitemapUserAgent.trim(),
-          include_patterns: includePatterns.map(r => r.value.trim()).filter(Boolean),
-          exclude_patterns: excludePatterns.map(r => r.value.trim()).filter(Boolean),
-          meta_fields: Object.fromEntries(metaFields.filter(r => r.key.trim() && r.value.trim()).map(r => [r.key.trim(), r.value.trim()])),
-        };
+        const urlErr = validateWebsiteForm(website);
+        if (urlErr) { errMsg = urlErr; runState = 'idle'; return; }
+        const cfg = buildWebsiteConfig(website);
         await indexService.rebuild(index.id, cfg);
       } else if (connectorType === 'json_file') {
         await indexService.rebuild(index.id, index.connectors[0] ?? {});
@@ -347,61 +329,9 @@
         <pre class="curl-pre"><code>{curlCmd}</code></pre>
       </div>
     {:else}
-      <!-- Sitemap form -->
+      <!-- Website form: sitemap, follow links, or single page -->
       <fieldset class="form" disabled={runState === 'running'}>
-        <label class="field">
-          Sitemap URL <span class="req">*</span>
-          <input bind:value={sitemapUrl} placeholder="https://example.com/sitemap.xml" />
-        </label>
-        <div class="field-row">
-          <label class="field" style="flex:1">
-            Max pages <span class="hint-inline">(optional, default 50)</span>
-            <input type="number" bind:value={sitemapMaxPages} min="1" max="200000" />
-          </label>
-          <label class="field" style="flex:1">
-            Content selector <span class="hint-inline">(optional)</span>
-            <input bind:value={sitemapSelector} placeholder="article, .post-content" />
-          </label>
-        </div>
-        <label class="field">
-          User Agent <span class="hint-inline">(optional)</span>
-          <input bind:value={sitemapUserAgent} placeholder="Mozilla/5.0 ..." />
-        </label>
-
-        <div class="field">
-          <span class="field-label-text">Include patterns <span class="hint-inline">(optional)</span></span>
-          {#each includePatterns as row, i}
-            <div class="extra-row">
-              <input bind:value={row.value} placeholder="/support/" class="field-input" />
-              <button class="rm-btn" type="button" on:click={() => removeIncludePattern(i)}>✕</button>
-            </div>
-          {/each}
-          <button type="button" class="add-mapping-btn" on:click={addIncludePattern}>+ Add include pattern</button>
-        </div>
-
-        <div class="field">
-          <span class="field-label-text">Exclude patterns <span class="hint-inline">(optional)</span></span>
-          {#each excludePatterns as row, i}
-            <div class="extra-row">
-              <input bind:value={row.value} placeholder="/tag/" class="field-input" />
-              <button class="rm-btn" type="button" on:click={() => removeExcludePattern(i)}>✕</button>
-            </div>
-          {/each}
-          <button type="button" class="add-mapping-btn" on:click={addExcludePattern}>+ Add exclude pattern</button>
-        </div>
-
-        <div class="field">
-          <span class="field-label-text">Meta field mappings <span class="hint-inline">(optional)</span></span>
-          {#each metaFields as row, i}
-            <div class="extra-row">
-              <input bind:value={row.key} placeholder="og:site_name" class="field-input" />
-              <span class="arrow-sep">→</span>
-              <input bind:value={row.value} placeholder="site_name" class="field-input" />
-              <button class="rm-btn" type="button" on:click={() => removeMetaField(i)}>✕</button>
-            </div>
-          {/each}
-          <button type="button" class="add-mapping-btn" on:click={addMetaField}>+ Add field</button>
-        </div>
+        <WebsiteConnectorForm bind:state={website} />
       </fieldset>
     {/if}
 
@@ -421,7 +351,7 @@
             </button>
           {/if}
           <button class="btn-rebuild" on:click={runRebuild}
-            disabled={connectorType === 'sitemap' ? !sitemapUrl.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
+            disabled={connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
             ↺ Run Rebuild
           </button>
         </div>
@@ -473,37 +403,30 @@
 </div>
 
 <style>
-  .panel {
-    background: var(--bg-3);
-    border: 1px solid var(--border-2);
-    border-radius: 12px;
-    width: 560px;
-    max-width: 96vw;
-    max-height: 92vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
+  /* Box (width, border, height limit) comes from common/Modal.svelte;
+     header and body spacing match the create-index wizard. */
+  .panel { display: flex; flex-direction: column; min-height: 0; }
 
   .panel-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 16px 20px;
+    padding: 20px 24px 16px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
   .panel-title {
     display: flex; align-items: center; gap: 8px;
-    font-size: 14px; font-weight: 600; color: var(--text);
+    font-size: 17px; font-weight: 600; color: var(--text);
   }
   .icon { color: var(--accent); font-size: 16px; }
   .close { background: none; border: none; color: var(--text-5); cursor: pointer; font-size: 14px; }
   .close:hover { color: var(--text-3); }
 
   .body {
-    padding: 20px;
+    padding: 20px 24px 24px;
     overflow-y: auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 14px;

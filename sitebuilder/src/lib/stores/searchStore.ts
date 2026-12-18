@@ -54,6 +54,15 @@ export const activeChat = writable<{
 /** Item shown in the quick-view modal. */
 export const quickViewItem = writable<Record<string, any> | null>(null);
 
+/** Highest price a band reaches, and a range matching any price (used to check an index has prices). */
+const PRICE_MAX = 999999999;
+export const PRICE_ANY = `0..${PRICE_MAX}`;
+/**
+ * Whether the page's index has prices. The price filter and price sorts are
+ * hidden until a check finds some (a website index, say, has none).
+ */
+export const priceAvailable = writable(false);
+
 /**
  * Price bands sent to ISP as inclusive Typesense ranges. Bounds must be whole
  * numbers — decimal bounds match nothing on int price fields — so adjacent
@@ -65,7 +74,7 @@ export const PRICE_BANDS: { key: string; label: string; range: string }[] = [
   { key: '50-100',  label: '$50 – $100',   range: '50..100' },
   { key: '100-200', label: '$100 – $200',  range: '100..200' },
   { key: '200-500', label: '$200 – $500',  range: '200..500' },
-  { key: '500+',    label: '$500 and up',  range: '500..999999999' },
+  { key: '500+',    label: '$500 and up',  range: `500..${PRICE_MAX}` },
 ];
 
 /** Price-config used by `items` to sort; set by the controller's init(). */

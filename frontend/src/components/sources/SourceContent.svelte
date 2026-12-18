@@ -19,6 +19,7 @@
   import { documentsStore } from '../../lib/stores/documents-store';
   import type { IndexMeta, DocumentItem } from '../../lib/types';
   import RebuildPanel from './RebuildPanel.svelte';
+  import Modal from '../common/Modal.svelte';
   import IndexExtensionsPanel from '../extensions/IndexExtensionsPanel.svelte';
   import {
     excerpt, fmtDate, connectorUrl, docFields,
@@ -207,14 +208,13 @@
   {/if}
 
   {#if showRebuild}
-    <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
-    <div class="overlay" on:click|self={() => showRebuild = false} role="dialog" aria-modal="true">
+    <Modal>
       <RebuildPanel
         {index}
         on:close={() => showRebuild = false}
         on:done={() => { loadDocs(); }}
       />
-    </div>
+    </Modal>
   {/if}
 
     <!-- Search bar -->

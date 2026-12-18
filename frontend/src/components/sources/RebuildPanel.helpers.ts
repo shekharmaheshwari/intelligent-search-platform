@@ -31,12 +31,16 @@ export function getExistingSitemap(index: IndexMeta): Partial<SitemapConnectorCo
   if (!c) return {};
   return {
     url:              String(c.url ?? ''),
+    ...(c.discovery !== undefined && { discovery: c.discovery as SitemapConnectorConfig['discovery'] }),
+    ...(c.max_depth !== undefined && { max_depth: Number(c.max_depth) }),
     max_pages:        Number(c.max_pages ?? 50),
     content_selector: String(c.content_selector ?? ''),
     user_agent:       String(c.user_agent ?? ''),
     include_patterns: (c.include_patterns ?? []) as string[],
     exclude_patterns: (c.exclude_patterns ?? []) as string[],
     meta_fields:      (c.meta_fields ?? {}) as Record<string, string>,
+    ...(c.pages_per_worker !== undefined && { pages_per_worker: Number(c.pages_per_worker) }),
+    ...(c.max_workers !== undefined && { max_workers: Number(c.max_workers) }),
   };
 }
 

@@ -48,6 +48,11 @@ export interface SearchProvider {
   searchByImage(q: ImageQuery): Promise<ProviderResult>;
   imageSearchAvailable(): Promise<boolean>;
   /**
+   * Whether results carry prices in `field` (false when the field doesn't exist).
+   * Gates price sorting; the price filter also needs features.price_filter.
+   */
+  hasPrices(field: string): Promise<boolean>;
+  /**
    * Facet values before any search (fills values a filtered search leaves out),
    * for a pipeline tab (`null` = the default tab). An index ignores the tab.
    */

@@ -116,6 +116,11 @@ export class PipelineSearchProvider implements SearchProvider {
   }
 
   async imageSearchAvailable() { return false; }
+  /**
+   * Cards carry the sources' mapped prices (__price), so price sorting works.
+   * The server-side price filter is a separate setting, off for pipelines (see effectiveFeatures).
+   */
+  async hasPrices(_field: string) { return true; }
 
   /** Facets of a browse over one tab (`null` = default; All gives the shared facets). */
   async baseFacets(tab: string | null): Promise<Record<string, FacetValue[]>> {

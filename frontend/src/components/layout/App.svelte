@@ -25,6 +25,7 @@
   import SourceContent from '../sources/SourceContent.svelte';
   import IndexDetail from '../sources/IndexDetail.svelte';
   import CreateWizard from '../sources/CreateWizard.svelte';
+  import Modal from '../common/Modal.svelte';
   import ExtensionsPanel from '../extensions/ExtensionsPanel.svelte';
   import SettingsPanel from '../settings/SettingsPanel.svelte';
   import AgentPanel from '../settings/AgentPanel.svelte';
@@ -328,12 +329,12 @@
 
   {#if showWizard}
     <!-- Closes only via the wizard's ✕ / Cancel, so a stray backdrop click can't lose entered data -->
-    <div class="overlay" role="dialog" aria-modal="true">
+    <Modal>
       <CreateWizard
         on:done={e => onWizardDone(e.detail)}
         on:cancel={() => showWizard = false}
       />
-    </div>
+    </Modal>
   {/if}
 
   {#if pendingDeleteId}

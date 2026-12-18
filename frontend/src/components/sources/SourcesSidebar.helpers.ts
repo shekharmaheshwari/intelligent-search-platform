@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { IndexMeta } from '../../lib/types';
+import { websiteBadge } from './WebsiteDiscoveryFields.helpers';
 
 /**
  * Return the primary connector URL for sidebar display.
@@ -16,13 +17,16 @@ export function connectorUrl(idx: IndexMeta): string {
 
 /**
  * Return the connector type badge string shown next to each source row.
- * External sources always show ``typesense``; managed sources show ``rest`` or ``sitemap``.
+ * External sources always show ``typesense``; managed sources show ``rest``, ``sitemap``,
+ * ``website`` (following links) or ``page`` (single page).
  * Returns ``''`` when no connector is configured.
  */
 export function connectorType(idx: IndexMeta): string {
   if (idx.is_external) return 'typesense';
   if (!idx.connectors.length) return '';
-  return String(idx.connectors[0].type ?? '');
+  const c = idx.connectors[0] as Record<string, unknown>;
+  if (c.type === 'sitemap') return websiteBadge(c);   // "website" / "page" when not reading a sitemap
+  return String(c.type ?? '');
 }
 
 /**

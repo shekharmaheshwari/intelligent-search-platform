@@ -13,14 +13,14 @@
   import FacetList from './FacetList.svelte';
   import SuggestionList from './SuggestionList.svelte';
   import {
-    init, load, loadFacets, loadAffinityDimensions, loadImageSearchAvailability, clearFilters, goToPage,
+    init, load, loadFacets, loadAffinityDimensions, loadImageSearchAvailability, loadPriceAvailability, clearFilters, goToPage,
     debouncedSuggest, cancelSuggest, navigateSugg, matchSuggestion, closeSugg, recordClick,
     setMode, setSort, setImage, setTab, overviewIndex,
   } from '../../lib/controller/searchController.js';
   import {
     items, total, totalPages, page, query, loading, error,
     activeFilters, priceBands, sort, mode, suggestions, showSugg, activeSuggIdx,
-    imageQuery, imageSearchAvailable, quickViewItem, tabs, activeTab, shownFacets, activeChat, facets, sidebarColumn,
+    imageQuery, imageSearchAvailable, priceAvailable, quickViewItem, tabs, activeTab, shownFacets, activeChat, facets, sidebarColumn,
   } from '../../lib/stores/searchStore.js';
   import { effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
   import { recordView } from '../../lib/services/actionHistoryService.js';
@@ -65,7 +65,9 @@
   $: brand     = cfg.logo_text || cfg.page_title;
   $: logoSrc   = safeImage(theme.logo_image);
   $: heroSrc   = theme.hero_style === 'image' ? safeImage(theme.hero_image) : '';
-  $: showPrice = feat.price_filter && !!card.price_field;
+  // Price filter and price sorts need prices in the index (a website index has none).
+  $: showPrice = feat.price_filter && !!card.price_field && $priceAvailable;
+  $: sorts = $priceAvailable ? SORTS : SORTS.filter(s => !s.key.startsWith('price_'));
   // The shown tab's facet fields (a pipeline page can set them per tab).
   // The price field gets bands instead of raw value checkboxes.
   $: facetFields = showPrice ? $shownFacets.filter(f => f !== card.price_field) : $shownFacets;
@@ -87,6 +89,7 @@
     loadFacets();
     loadAffinityDimensions();
     if (feat.image_search) loadImageSearchAvailability();
+    loadPriceAvailability();
   });
 
   // ── Search ────────────────────────────────────────────────────────────────
@@ -371,7 +374,7 @@
                   <span>Sort</span>
                   <span class="sort-select">
                     <select value={$sort} on:change={onSortChange}>
-                      {#each SORTS as s}<option value={s.key}>{s.label}</option>{/each}
+                      {#each sorts as s}<option value={s.key}>{s.label}</option>{/each}
                     </select>
                   </span>
                 </label>

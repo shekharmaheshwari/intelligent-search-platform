@@ -32,6 +32,9 @@ describe('published page built on a pipeline', () => {
     // one-index features are off: no chat button, no photo search
     expect(screen.queryByLabelText(/chat/i)).toBeNull();
     expect(calls.some(c => c.path.includes('/search/image'))).toBe(false);
+    // price sorts stay (cards carry mapped prices); the price-band filter is off for pipelines
+    await vi.waitFor(() => expect([...document.querySelectorAll('option')].map(o => o.textContent)).toContain('Price: Low to High'));
+    expect(screen.queryByText('$500 and up')).toBeNull();
 
     await fireEvent.click(tabs[2]);
     await vi.waitFor(() => expect(screen.getAllByRole('tab')[2].getAttribute('aria-selected')).toBe('true'));
@@ -131,5 +134,40 @@ describe('published page built on an index', () => {
     await vi.waitFor(() => expect(screen.getByText('Shoe')).toBeTruthy());
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
     expect(calls.some(c => c.path.startsWith('/v1/pipelines'))).toBe(false);
+  });
+
+  // The price check is a search filtered on any price; answer it separately from the page search.
+  const priceRoutes = (priceSearch: (body: any) => unknown) => ({
+    '/v1/indexes/i1/search/public': (_u: URL, body: any) => body.filters?.price
+      ? priceSearch(body)
+      : { hits: [{ document: { id: 'x', title: 'Shoe' } }], found: 1, page: 1 },
+    '/v1/indexes/i1': () => ({ affinity_dimensions: [] }),
+    '/v1/indexes/i1/.*': () => ({ facets: {}, enabled: false }),
+  });
+  const sortLabels = () => [...document.querySelectorAll('option')].map(o => o.textContent);
+
+  it('shows the price filter and price sorts when the index has prices', async () => {
+    const { calls } = stubFetch(priceRoutes(() => ({ hits: [], found: 7, page: 1 })));
+    render(SearchPage, { config: { ...defaultPageConfig(), index_id: 'i1' } });
+    await vi.waitFor(() => expect(screen.getByText('$500 and up')).toBeTruthy());
+    expect(sortLabels()).toContain('Price: Low to High');
+    expect(calls.find(c => c.body?.filters?.price)!.body).toMatchObject({ q: '*', per_page: 1, filters: { price: ['0..999999999'] } });
+  });
+
+  it('hides the price filter and price sorts when no document has a price', async () => {
+    stubFetch(priceRoutes(() => ({ hits: [], found: 0, page: 1 })));
+    render(SearchPage, { config: { ...defaultPageConfig(), index_id: 'i1' } });
+    await vi.waitFor(() => expect(screen.getByText('Shoe')).toBeTruthy());
+    await flush();
+    expect(screen.queryByText('$500 and up')).toBeNull();
+    expect(sortLabels()).toEqual(['Relevance', 'Popularity']);
+  });
+
+  it('hides the price filter when the index has no price field (ISP rejects the filter)', async () => {
+    stubFetch(priceRoutes(() => new Response('{"detail":"Could not find a filter field named `price`"}', { status: 400 })));
+    render(SearchPage, { config: { ...defaultPageConfig(), index_id: 'i1' } });
+    await vi.waitFor(() => expect(screen.getByText('Shoe')).toBeTruthy());
+    await flush();
+    expect(screen.queryByText('$500 and up')).toBeNull();
   });
 });
