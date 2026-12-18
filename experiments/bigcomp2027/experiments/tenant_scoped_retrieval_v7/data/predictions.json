@@ -1,0 +1,152 @@
+{
+  "frozen_utc": "2026-12-17T20:57:48.964982+00:00",
+  "stable_sha256": "be68249dfb47d7a8c89a67f8a3f157876b701527140f553dda4ff466f5c3bb48",
+  "predict_sha256": "2bfc993d5fcc0c5467b62faadc02ef74268a8d0eb0b56951bcc4087280f4bd85",
+  "rule": "race exposure for each cell = 960 x share of stable trials whose phantom commit fell after the decisive snapshot and before delivery while the victim was returned; sd includes binomial noise of both stages",
+  "cells": [
+    {
+      "representation": "lexical",
+      "wait_ms": 0,
+      "arm": "F",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.010416666666666666,
+      "predicted_count_960": 10.0,
+      "predicted_sd": 4.448782605013046,
+      "mean_window_ms": 0.22331333958333335,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.011165666979166667
+    },
+    {
+      "representation": "lexical",
+      "wait_ms": 0,
+      "arm": "G20",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.013541666666666667,
+      "predicted_count_960": 13.0,
+      "predicted_sd": 5.064377223970058,
+      "mean_window_ms": 0.2674400739583333,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.013372003697916666
+    },
+    {
+      "representation": "lexical",
+      "wait_ms": 0,
+      "arm": "G8",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.0125,
+      "predicted_count_960": 12.0,
+      "predicted_sd": 4.868264577855235,
+      "mean_window_ms": 0.2256411572916667,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.011282057864583335
+    },
+    {
+      "representation": "lexical",
+      "wait_ms": 5,
+      "arm": "F",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.08854166666666667,
+      "predicted_count_960": 85.0,
+      "predicted_sd": 12.447807705241381,
+      "mean_window_ms": 3.2370272135416664,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.08092568033854167
+    },
+    {
+      "representation": "lexical",
+      "wait_ms": 5,
+      "arm": "G20",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.0875,
+      "predicted_count_960": 84.0,
+      "predicted_sd": 12.381437719424994,
+      "mean_window_ms": 3.196078011458333,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.07990195028645833
+    },
+    {
+      "representation": "lexical",
+      "wait_ms": 5,
+      "arm": "G8",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.09166666666666666,
+      "predicted_count_960": 88.0,
+      "predicted_sd": 12.64383907943575,
+      "mean_window_ms": 3.1873738760416668,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.07968434690104167
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 0,
+      "arm": "F",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.008333333333333333,
+      "predicted_count_960": 8.0,
+      "predicted_sd": 3.9832984656772417,
+      "mean_window_ms": 0.22475622812499998,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.01123781140625
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 0,
+      "arm": "G20",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.013541666666666667,
+      "predicted_count_960": 13.0,
+      "predicted_sd": 5.064377223970058,
+      "mean_window_ms": 0.23359441041666668,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.011679720520833334
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 0,
+      "arm": "G8",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.014583333333333334,
+      "predicted_count_960": 14.0,
+      "predicted_sd": 5.252777043304491,
+      "mean_window_ms": 0.227510646875,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.01137553234375
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 5,
+      "arm": "F",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.08020833333333334,
+      "predicted_count_960": 77.0,
+      "predicted_sd": 11.901593030626895,
+      "mean_window_ms": 3.218982442708333,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.08047456106770833
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 5,
+      "arm": "G20",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.08020833333333334,
+      "predicted_count_960": 77.0,
+      "predicted_sd": 11.901593030626895,
+      "mean_window_ms": 3.271124761458333,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.08177811903645833
+    },
+    {
+      "representation": "neural",
+      "wait_ms": 5,
+      "arm": "G8",
+      "stable_trials": 960,
+      "counterfactual_rate": 0.078125,
+      "predicted_count_960": 75.0,
+      "predicted_sd": 11.759304826391737,
+      "mean_window_ms": 3.279180263541667,
+      "victim_returned_rate": 1.0,
+      "analytic_rate": 0.08197950658854167
+    }
+  ]
+}
