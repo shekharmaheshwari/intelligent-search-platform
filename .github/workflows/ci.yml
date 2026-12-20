@@ -103,6 +103,11 @@ jobs:
       - name: API log
         if: failure()
         run: tail -n 200 /tmp/api.log
+      # Stop the server before setup-uv's post step prunes the cache, which
+      # otherwise waits on the running process.
+      - name: Stop API
+        if: always()
+        run: pkill -f "uvicorn isp.main:app" || true
 
   frontend:
     name: Admin UI tests and build
