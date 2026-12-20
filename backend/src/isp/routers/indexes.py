@@ -2185,7 +2185,7 @@ async def update_document(idx_id: str, doc_id: str, patch: DocPatchRequest):
 
     # collection_name is keyed on the hex id, not the slug.
     col = ts.collection_name(meta.id)
-    doc = ts.retrieve_document(col, doc_id)
+    doc = await asyncio.to_thread(ts.retrieve_document, col, doc_id)
     if doc is None:
         raise HTTPException(404, "Document not found")
 
@@ -2225,10 +2225,23 @@ async def update_document(idx_id: str, doc_id: str, patch: DocPatchRequest):
     # A split document's editorial signals live on every chunk, so ranking is
     # the same whichever chunk matches.
     parent = chunking.parent_key(doc)
-    ids = ([d["id"] for d in ts.export_documents(meta.id, ["id"], chunking.family_filter([parent]))]
-           if chunking.is_chunk(doc) else [doc_id])
-    ok = all([ts.update_document_fields(col, i, update_fields) for i in ids])
-    if not ok:
+    if chunking.is_chunk(doc):
+        exported = await asyncio.to_thread(
+            ts.export_documents, meta.id, ["id"], chunking.family_filter([parent]),
+        )
+        ids = [d["id"] for d in exported]
+    else:
+        ids = [doc_id]
+    docs = [{"id": i, **update_fields} for i in ids]
+    try:
+        updated = await asyncio.to_thread(ts.update_documents, meta.id, docs)
+    except Exception:
+        log.error(
+            "update_document: batch update failed: index_id=%s doc_id=%s",
+            idx_id, doc_id, exc_info=True,
+        )
+        raise HTTPException(500, "Typesense update failed")
+    if not docs or updated != len(docs):
         raise HTTPException(500, "Typesense update failed")
     # Manual docs are rebuilt from Postgres — keep the stored payload in step so
     # a rebuild does not revert these editorial edits.
