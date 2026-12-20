@@ -12,14 +12,13 @@
     <ShopifyConnectorForm bind:state={shopify} />
 -->
 <script lang="ts">
-  import { storeHost, type ShopifyFormState } from './ShopifyConnectorForm.helpers';
+  import { storeHost, usesAdminApi, type ShopifyFormState } from './ShopifyConnectorForm.helpers';
+  import ShopifyTokenField from './ShopifyTokenField.svelte';
 
   export let state: ShopifyFormState;
 
-  let showToken = false;
-
   $: host = storeHost(state.storeUrl);
-  $: usingAdmin = !!state.accessToken.trim();
+  $: usingAdmin = usesAdminApi(state);
 </script>
 
 <div class="shopify-form">
@@ -37,20 +36,10 @@
     {/if}
   </p>
 
-  <label class="field">Admin API access token <span class="hint">(optional — for stores that hide /products.json)</span>
-    <div class="secret">
-      {#if showToken}
-        <input bind:value={state.accessToken} placeholder="shpat_…" autocomplete="off" spellcheck="false" />
-      {:else}
-        <input type="password" bind:value={state.accessToken} placeholder="shpat_…" autocomplete="new-password" />
-      {/if}
-      <button type="button" class="toggle" on:click={() => (showToken = !showToken)}
-              aria-label={showToken ? 'Hide token' : 'Show token'}>{showToken ? 'Hide' : 'Show'}</button>
-    </div>
-  </label>
-  {#if usingAdmin}
+  <ShopifyTokenField bind:state />
+  {#if usingAdmin && !(state.tokenSaved && state.tokenAction === 'keep')}
     <p class="help">Create a custom app in Shopify admin (Settings → Apps → Develop apps) with the
-      <code>read_products</code> scope, then paste its Admin API access token. It is saved with this connector.</p>
+      <code>read_products</code> scope, then paste its Admin API access token. It is stored encrypted and never shown again.</p>
   {/if}
 
   <div class="row">
@@ -68,6 +57,14 @@
   {#if usingAdmin}
     <label class="check"><input type="checkbox" bind:checked={state.includeDrafts} /> Include draft and archived products</label>
   {/if}
+  {#if host}
+    <p class="help" data-testid="refresh-note">
+      {usingAdmin
+        ? 'Later imports and scheduled refreshes fetch only products changed since the last successful run.'
+        : 'Later imports re-read the whole public catalogue (it can’t be filtered by date) but only re-index changed products.'}
+      Products removed from the store are removed from the index after a full read.
+    </p>
+  {/if}
 </div>
 
 <style>
@@ -82,10 +79,5 @@
     padding: 7px 10px; color: var(--text-2); font-size: 12px; font-family: inherit; min-width: 0;
   }
   input:focus { outline: none; border-color: var(--accent); }
-  .secret { display: flex; gap: 6px; }
-  .secret input { flex: 1; }
-  .toggle { background: none; border: 1px solid var(--border-3); border-radius: 6px; color: var(--text-4);
-            font-size: 11px; padding: 0 10px; cursor: pointer; }
-  .toggle:hover { border-color: var(--accent); color: var(--accent); }
   .check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-3); cursor: pointer; }
 </style>

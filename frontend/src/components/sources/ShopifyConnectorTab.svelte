@@ -22,7 +22,10 @@
     if (err) return;
     saving = true; saved = false;
     try {
-      await indexService.saveShopifyConnector(indexId, buildShopifyConfig(shopify));
+      const meta = await indexService.saveShopifyConnector(indexId, buildShopifyConfig(shopify));
+      // The response has the token redacted: the form switches to "saved" (or empty after Remove).
+      const stored = meta.connectors.find((c) => c.type === 'shopify');
+      if (stored) shopify = initShopifyForm(stored as unknown as Record<string, unknown>);
       saved = true;
       setTimeout(() => { saved = false; }, 2000);
     } catch (e) {

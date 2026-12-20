@@ -24,6 +24,7 @@
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
   import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
   import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
+  import { progressText, fetchUnit } from './ingestProgress.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
@@ -93,6 +94,7 @@
   let stage = '';          // "Fetching…" | "Embedding…" | "Indexing…"
   let statusIndexed = 0;
   let statusTotal = 0;
+  let statusFetched = 0;
   let errMsg = '';
   let copied = false;
 
@@ -112,7 +114,7 @@
     errMsg = '';
     runState = 'running';
     stage = 'Fetching content…';
-    statusIndexed = 0; statusTotal = 0;
+    statusIndexed = 0; statusTotal = 0; statusFetched = 0;
 
     try {
       if (connectorType === 'gsheet') {
@@ -180,7 +182,11 @@
         if (s.state === 'queued') {
           stage = 'Queued…';
         } else if (s.state === 'running') {
-          if (!s.total) {
+          statusFetched = s.crawled ?? 0;
+          if (statusFetched) {
+            // Streaming sources: fetched count first; Shopify's total is known only at the end.
+            stage = progressText(s, fetchUnit(connectorType));
+          } else if (!s.total) {
             stage = 'Fetching content…';
           } else if (s.indexed < s.total * 0.5) {
             stage = 'Generating embeddings…';
@@ -387,7 +393,9 @@
               <span class="doc-total">{statusTotal.toLocaleString()} documents</span>
             </div>
           {:else}
-            <div class="doc-counter"><span class="doc-total">Starting…</span></div>
+            <div class="doc-counter"><span class="doc-total">{statusFetched
+              ? `${statusIndexed.toLocaleString()} documents indexed`
+              : 'Starting…'}</span></div>
           {/if}
         </div>
 

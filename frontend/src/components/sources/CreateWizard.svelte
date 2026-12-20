@@ -29,6 +29,7 @@
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
   import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
   import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
+  import { progressText, fetchUnit } from './ingestProgress.helpers';
   import type { RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
   import RestAuthFields from './RestAuthFields.svelte';
@@ -392,11 +393,9 @@
         statusTotal = s.total;
         statusCrawled = s.crawled ?? 0;
         if (s.state === 'running') {
-          statusText = statusCrawled > 0
-            ? `Crawled ${statusCrawled} / ${s.total} pages · ${s.indexed} indexed`
-            : `Indexing ${s.indexed} / ${s.total || '…'} documents`;
+          statusText = progressText(s, fetchUnit(connectorType));
         } else if (s.state === 'done') {
-          statusText = `Done — ${s.indexed} documents indexed`;
+          statusText = progressText(s);
           break;
         } else if (s.state === 'error') {
           statusText = `Error: ${s.error}`;

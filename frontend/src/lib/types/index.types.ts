@@ -166,8 +166,14 @@ export interface ShopifyConnectorConfig {
   type: 'shopify';
   /** mystore.myshopify.com or the storefront URL. */
   store_url: string;
-  /** Admin API access token (read_products); empty reads the public /products.json. */
-  access_token: string;
+  /**
+   * Admin API access token (read_products); empty reads the public /products.json.
+   * Write-only: responses always have "" here and say whether one is saved in
+   * ``access_token_saved``. Send null to keep the saved token, "" to remove it.
+   */
+  access_token: string | null;
+  /** Set by the API: a token is stored (encrypted) for this connector. */
+  access_token_saved?: boolean;
   /** Admin API version, YYYY-MM. */
   api_version: string;
   /** 0 = every product. */
@@ -225,8 +231,12 @@ export interface IngestStatus {
   state: 'idle' | 'queued' | 'running' | 'done' | 'error';
   total: number;
   indexed: number;
-  /** Sitemap only: pages fetched so far. */
+  /** Website and Shopify: pages / products fetched so far (indexed lags a batch behind). */
   crawled?: number;
+  /** Source requests retried (rate limits, server errors). */
+  retries?: number;
+  /** Documents that could not be written. */
+  failed?: number;
   error: string;
 }
 
