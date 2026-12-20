@@ -93,11 +93,25 @@ Tracks the current state of an ingest or rebuild job. One row per index, upserte
 CREATE TABLE ingest_status (
     index_id VARCHAR(12) PRIMARY KEY,
     state    VARCHAR(20) DEFAULT 'idle',   -- idle|queued|running|done|error
-    total    INTEGER     DEFAULT 0,        -- total docs fetched
+    total    INTEGER     DEFAULT 0,        -- total docs fetched (Shopify: set once the catalogue is read)
     indexed  INTEGER     DEFAULT 0,        -- docs successfully upserted
+    crawled  INTEGER     DEFAULT 0,        -- pages / products fetched so far (website, Shopify)
+    retries  INTEGER     DEFAULT 0,        -- source requests retried (429 / 5xx / THROTTLED)
+    failed   INTEGER     DEFAULT 0,        -- documents that could not be written
     error    TEXT        DEFAULT ''        -- error message if state=error
 );
 ```
+
+`crawled`, `retries` and `failed` are added with `ALTER TABLE … ADD COLUMN IF NOT EXISTS` at startup (`database.py`), so existing databases upgrade in place.
+
+**`app_settings` keys written by connectors:**
+
+| Key | Value |
+|---|---|
+| `connector_secret_key` | Fernet key for connector secrets, only when `CONNECTOR_SECRET_KEY` isn't set (`connector_secrets.py`). |
+| `shopify_sync:{index_id}` | `{"watermark": <start of last successful run>, "fingerprint": <settings hash>}` for incremental Shopify refresh (`shopify/sync.py`). Empty = next run is a full read. |
+
+Connector configs in `indexes.connectors` (JSONB) hold secrets such as the Shopify `access_token` encrypted (`enc:v1:…`); the API never returns them.
 
 **State transitions:**
 ```

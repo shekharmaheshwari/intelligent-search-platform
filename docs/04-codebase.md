@@ -159,7 +159,8 @@ Key internal functions:
 - `_ensure_isp_schema(docs)` — normalises docs for ISP-managed collections. Promotes every scalar extra field to top-level via `.*` wildcard. Uses `_resolve_doc_id` for ID resolution.
 - `_map_external_doc(raw, meta)` — converts raw Typesense doc to ISP DocumentItem shape for search results.
 - `_run_ingest(idx_id, connector_cfg)` — background task: acquire job lock → heartbeat → fetch → extensions → embed → upsert → release lock.
-- `_run_rebuild(idx_id, cfg_dict)` — background task: acquire job lock → heartbeat → three branches: catalog write-back (REST), ISP-managed sitemap (crawl via `sitemap_connector`), ISP-managed REST; all branches embed → drop+recreate collection → upsert → re-apply `field_config` → release lock.
+- `_run_rebuild(idx_id, cfg_dict)` — background task: acquire job lock → heartbeat → one branch per connector type. Website (`sitemap`) and Shopify stream through `routers/batch_ingest.py` into a replacement collection and switch the alias `isp_{id}` when complete (`services/infra/collection_swap.py`); a failure leaves the live index untouched. REST, Google Sheets and JSON file embed → drop+recreate collection → upsert → re-apply `field_config`. Release lock.
+- Streaming ingest helpers live outside this file: `routers/batch_ingest.py` (`BatchWriter`, `rebatch`, `rebuild_into_replacement`), `routers/shopify_ingest.py` (Shopify ingest with incremental refresh and deletion reconciliation; rebuild), `routers/shopify_connector.py` (save / import endpoints) and `routers/collection_versions.py` (`GET …/collection-versions`, `POST …/rollback-rebuild`).
 - `_list_docs(idx_id, page, per_page, exclude_vec)` — shared helper for `/documents` and `/documents/public`.
 
 ### `routers/catalog.py` — PLP Product Search
