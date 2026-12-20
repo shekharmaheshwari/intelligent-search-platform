@@ -54,6 +54,15 @@ else
   echo "        vault kv put isp/GOOGLE_SERVICE_ACCOUNT_JSON value='\$(cat /path/to/key.json)'"
 fi
 
+# Never generated here: replacing the key makes saved connector tokens unreadable.
+# Pass an existing key (or a new one, then rotate — see docs/secrets-strategy.md).
+if [ -n "${CONNECTOR_SECRET_KEY:-}" ]; then
+  echo "[setup] writing CONNECTOR_SECRET_KEY..."
+  vault kv put -address="$VAULT_ADDR" isp/CONNECTOR_SECRET_KEY value="$CONNECTOR_SECRET_KEY"
+else
+  echo "[setup] CONNECTOR_SECRET_KEY not set — skipping (connector tokens use a key kept in the database)"
+fi
+
 # ── Print the root token for backend/.env ────────────────────────────────────
 echo ""
 echo "──────────────────────────────────────────────"

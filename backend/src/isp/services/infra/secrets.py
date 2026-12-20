@@ -29,6 +29,7 @@ _SECRET_KEYS = [
     "GOOGLE_SERVICE_ACCOUNT_JSON",
     "OAUTH_CLIENT_SECRET",
     "JWT_SECRET",
+    "CONNECTOR_SECRET_KEY",          # encrypts connector tokens (connector_secrets.py); optional
 ]
 
 
