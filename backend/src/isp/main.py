@@ -61,6 +61,7 @@ from isp.routers import pages as pages_router
 from isp.routers import pipelines as pipelines_router
 from isp.routers import reindex_schedule as reindex_schedule_router
 from isp.routers import shopify_connector as shopify_connector_router
+from isp.routers import collection_versions as collection_versions_router
 from isp.routers.admin import router as admin_router
 from isp.services.infra.database import init_db
 from isp.services.domain.settings_service import load_embed_model, load_chat_config
@@ -248,6 +249,7 @@ if settings.auth_enabled:
 app.include_router(indexes.router, prefix="/v1")
 app.include_router(reindex_schedule_router.router, prefix="/v1")
 app.include_router(shopify_connector_router.router, prefix="/v1")
+app.include_router(collection_versions_router.router, prefix="/v1")
 app.include_router(search.router, prefix="/v1")
 app.include_router(content.router, prefix="/v1")
 app.include_router(catalog.router, prefix="/v1")
