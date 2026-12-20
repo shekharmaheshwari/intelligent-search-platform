@@ -204,7 +204,9 @@ async def init_db() -> None:
         # Idempotent column additions — safe to run on existing databases.
         await conn.execute("""
             ALTER TABLE ingest_status
-            ADD COLUMN IF NOT EXISTS crawled INTEGER DEFAULT 0;
+            ADD COLUMN IF NOT EXISTS crawled INTEGER DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS retries INTEGER DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS failed  INTEGER DEFAULT 0;
         """)
         await conn.execute("""
             ALTER TABLE indexes

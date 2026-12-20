@@ -4,7 +4,7 @@
 import type { FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../types';
 import type {
   IndexMeta, IngestStatus, SearchResult,
-  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig,
+  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig,
   MappingConfig,
 } from '../types';
 import { api } from '../api';
@@ -90,6 +90,14 @@ export class IndexRepository {
     return api.ingestGSheet(id, cfg);
   }
 
+  ingestShopify(id: string, cfg: ShopifyConnectorConfig): Promise<IngestStatus> {
+    return api.ingestShopify(id, cfg);
+  }
+
+  saveShopifyConnector(id: string, cfg: ShopifyConnectorConfig): Promise<IndexMeta> {
+    return api.saveShopifyConnector(id, cfg);
+  }
+
   /** Paginated listing of all documents in an index, sorted newest first. */
   listDocuments(id: string, page?: number, perPage?: number, origin?: DocumentOrigin): Promise<SearchResult> {
     return api.listDocuments(id, page, perPage, origin);
@@ -152,7 +160,7 @@ export class IndexRepository {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * Callers must poll ``getStatus`` to track progress.
    */
-  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig): Promise<IngestStatus> {
+  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig): Promise<IngestStatus> {
     return api.rebuild(id, cfg);
   }
 

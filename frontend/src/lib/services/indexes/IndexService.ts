@@ -4,7 +4,7 @@
 import { indexRepository, type IndexRepository } from '../../repository/IndexRepository';
 import { mapIndexMetaToIndex, mapIndexesToDomain } from './index.mapper';
 import type { Index, IngestStatus, SearchResult } from './index.model';
-import type { IndexMeta, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, MappingConfig, FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../../types';
+import type { IndexMeta, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig, MappingConfig, FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../../types';
 
 /**
  * Service for all index-domain operations.
@@ -93,6 +93,16 @@ export class IndexService {
     return this.repo.ingestGSheet(id, cfg);
   }
 
+  /** Start a Shopify import. Returns immediately with ``state=queued``. */
+  ingestShopify(id: string, cfg: ShopifyConnectorConfig): Promise<IngestStatus> {
+    return this.repo.ingestShopify(id, cfg);
+  }
+
+  /** Save Shopify connector settings without importing. */
+  saveShopifyConnector(id: string, cfg: ShopifyConnectorConfig): Promise<IndexMeta> {
+    return this.repo.saveShopifyConnector(id, cfg);
+  }
+
   /** Return a paginated page of documents from the index, optionally filtered by origin. */
   listDocuments(id: string, page?: number, perPage?: number, origin?: DocumentOrigin): Promise<SearchResult> {
     return this.repo.listDocuments(id, page, perPage, origin);
@@ -155,7 +165,7 @@ export class IndexService {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * Returns immediately with ``state=queued``; poll ``getStatus`` to track progress.
    */
-  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig): Promise<IngestStatus> {
+  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig): Promise<IngestStatus> {
     return this.repo.rebuild(id, cfg);
   }
 

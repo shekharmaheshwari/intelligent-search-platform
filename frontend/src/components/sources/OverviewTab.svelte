@@ -8,6 +8,7 @@
   import type { Index, IngestStatus } from '../../lib/services/indexes/index.model';
   import type { EmbedModelOption } from '../../lib/types';
   import ImageSearchCard from './ImageSearchCard.svelte';
+  import { progressText, fetchUnit } from './ingestProgress.helpers';
 
   export let indexId: string;
   export let meta: Index;
@@ -77,7 +78,7 @@
         <span class="status-badge">{status.state}</span>
       </div>
       {#if status.state === 'done' || status.state === 'running'}
-        <p>{status.indexed} / {status.total || '?'} documents indexed</p>
+        <p>{progressText(status, fetchUnit(meta.connectors[0]?.type))}</p>
       {/if}
       {#if status.error}
         <p class="err">{status.error}</p>

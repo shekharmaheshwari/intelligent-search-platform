@@ -33,7 +33,9 @@ from isp.services.domain.external_results import (  # external-collection mappin
 from isp.services.infra import image_embedding
 from isp.services.domain.settings_service import DIM_BY_MODEL, get_custom_config
 from isp.services.infra import embedding_service, typesense_client as ts
-from isp.services.infra import rest_connector, sitemap_connector, gsheet_connector, json_file_connector
+from isp.services.infra import rest_connector, sitemap_connector, json_file_connector
+from isp.services.infra import document_connectors, connector_secrets
+from isp.routers import batch_ingest, shopify_ingest
 from isp.services.infra.extension_runner import apply_extensions
 from isp.services.infra.agent.setup_executor import _flatten_objects, _repair_doc
 from isp.services.infra.chat.service import CHAT_PERSONA_DEFAULTS
@@ -851,43 +853,31 @@ def _crawl_progress(s):
     return progress
 
 
+async def _rebuild_dim(model: str) -> int:
+    """Vector dimension of a collection rebuilt for ``model``."""
+    if model == "custom":
+        cfg_c = await get_custom_config()
+        return cfg_c["num_dim"] or ts.get_vec_dim()
+    return DIM_BY_MODEL.get(model, ts.get_vec_dim())
+
+
 async def _ingest_sitemap_batched(idx_id: str, connector_cfg: dict, cfg: SitemapConnectorConfig,
                                   ext_records: list[dict], transform_exts: list[dict], s) -> None:
     """Sitemap ingest: crawl → extensions → embed → **append**, one batch at a time."""
     # Ensure the Typesense collection exists (idempotent; required for first-ever ingest).
     ts.create_collection(idx_id)
     meta = await index_service.get_index(idx_id)
-    # Use this index's dedicated model, or fall back to the global active model.
-    effective_model = (meta.embed_model if meta else "") or embedding_service.get_current_model()
-    static_fields = connector_cfg.get("static_fields", {})
     plan = await _chunking_plan(meta, "sitemap", rebuild=False)
-    marked = False
+    writer = batch_ingest.BatchWriter(
+        idx_id, idx_id, ext_records=transform_exts, static_fields=connector_cfg.get("static_fields"),
+        plan=plan, model=(meta.embed_model if meta else "") or embedding_service.get_current_model(),
+        status=s, replace_chunks=True, mark_chunked=True)
 
-    pages_seen = 0
-
-    async def index_batch(batch: list[dict]) -> None:
-        nonlocal marked, pages_seen
-        pages_seen += len(batch)
-        batch = await apply_extensions(batch, transform_exts)
-        # Stamp static_fields after the crawled page data and extensions have been processed.
-        if static_fields:
-            batch = [{**item, **static_fields} for item in batch if isinstance(item, dict)]
-        batch = _chunk(_ensure_isp_schema(batch), plan)
-        await _embed_in_place(batch, effective_model)
-        # Sync Typesense SDK — off the event loop so crawl workers keep running.
-        s.indexed += await asyncio.to_thread(_upsert, idx_id, batch, plan, replace_chunks=True)
-        if not marked:      # chunk records exist now: group them even if a later batch fails
-            await _mark_chunked(idx_id, plan)
-            marked = True
-        await index_service.set_status(s)
-
-    progress = _crawl_progress(s)
-
-    await sitemap_connector.crawl_batches(cfg, index_batch, batch_size=_SITEMAP_BATCH,
-                                          on_progress=progress, ext_records=ext_records,
+    await sitemap_connector.crawl_batches(cfg, writer.write_bounded, batch_size=_SITEMAP_BATCH,
+                                          on_progress=_crawl_progress(s), ext_records=ext_records,
                                           max_content_chars=plan.max_content_chars if plan else None)
-    if pages_seen and not s.indexed:
-        raise RuntimeError(f"None of the {pages_seen} crawled pages could be indexed; see the API log")
+    if writer.seen and not s.indexed:
+        raise RuntimeError(f"None of the {writer.seen} crawled pages could be indexed; see the API log")
     s.state = "done"
     # Re-read the index: settings saved while the crawl ran (e.g. on the
     # Connector tab) must survive.  The connector config itself was already
@@ -898,65 +888,38 @@ async def _ingest_sitemap_batched(idx_id: str, connector_cfg: dict, cfg: Sitemap
         await index_service.update_index(fresh)
 
 
+async def _finish_rebuild(idx_id: str, meta, s) -> None:
+    """Record a successful rebuild on a fresh copy of the index (settings saved meanwhile survive)."""
+    s.state = "done"
+    fresh = await index_service.get_index(idx_id) or meta
+    fresh.doc_count = ts.count_documents(idx_id)
+    fresh.is_external = False
+    fresh.collection_name = ts.collection_name(idx_id)
+    await index_service.update_index(fresh)
+    meta.doc_count, meta.is_external, meta.collection_name = fresh.doc_count, False, fresh.collection_name
+
+
 async def _rebuild_sitemap_batched(idx_id: str, meta, cfg_dict: dict, cfg: SitemapConnectorConfig,
                                    ext_records: list[dict], s,
                                    plan: chunking.ChunkingConfig | None = None) -> None:
     """
-    Sitemap rebuild: crawl → extensions → embed → drop+recreate ``isp_{id}`` → upsert,
-    one batch at a time.
-
-    The collection is dropped only when the first batch is ready, so a sitemap
-    that yields no pages leaves the existing index intact.  A crawl that fails
-    after that point leaves a partially rebuilt index (pages indexed so far).
+    Sitemap rebuild: crawl → extensions → embed → upsert into a replacement
+    collection, one batch at a time; search switches to it once the crawl has
+    finished (batch_ingest.rebuild_into_replacement). A crawl that fails or
+    yields no pages leaves the existing index untouched.
     """
-    effective_model = meta.embed_model or embedding_service.get_current_model()
-    if effective_model == "custom":
-        cfg_c = await get_custom_config()
-        rebuild_dim = cfg_c["num_dim"] or ts.get_vec_dim()
-    else:
-        rebuild_dim = DIM_BY_MODEL.get(effective_model, ts.get_vec_dim())
-    _sf = cfg_dict.get("static_fields", {})
-    recreated = marked = False
+    model = meta.embed_model or embedding_service.get_current_model()
 
-    async def index_batch(batch: list[dict]) -> None:
-        nonlocal recreated, marked
-        batch = await apply_extensions(batch, ext_records)
-        if _sf:
-            batch = [{**d, **_sf} for d in batch if isinstance(d, dict)]
-        batch = _chunk(_ensure_isp_schema(batch), plan)
-        await _embed_in_place(batch, effective_model)
-        if not recreated:
-            await _clear_applied(idx_id, meta)
-            await asyncio.to_thread(ts.drop_collection, idx_id)
-            await asyncio.to_thread(ts.create_collection, idx_id, vec_dim=rebuild_dim)
-            recreated = True
-        # Sync Typesense SDK — off the event loop so crawl workers keep running.
-        s.indexed += await asyncio.to_thread(_upsert, idx_id, batch, plan)
-        if not marked:      # chunk records exist now: group them even if a later batch fails
-            await _mark_chunked(idx_id, plan)
-            marked = True
-        await index_service.set_status(s)
+    async def fill(writer: batch_ingest.BatchWriter) -> None:
+        await sitemap_connector.crawl_batches(cfg, writer.write_bounded, batch_size=_SITEMAP_BATCH,
+                                              on_progress=_crawl_progress(s), ext_records=ext_records,
+                                              max_content_chars=plan.max_content_chars if plan else None)
 
-    progress = _crawl_progress(s)
-
-    await sitemap_connector.crawl_batches(cfg, index_batch, batch_size=_SITEMAP_BATCH,
-                                          on_progress=progress, ext_records=ext_records,
-                                          max_content_chars=plan.max_content_chars if plan else None)
-    if not recreated:
-        raise ValueError("0 pages crawled — check the sitemap URL and filters.")
-
-    s.state = "done"
-    meta.doc_count = s.indexed
-    meta.is_external = False
-    meta.collection_name = f"isp_{idx_id}"
-    # Persist on a fresh copy so settings saved while the crawl ran (e.g. crawl
-    # workers on the Connector tab) survive; ``meta`` is stale by now.  The
-    # connector config was already persisted when the rebuild started.
-    fresh = await index_service.get_index(idx_id) or meta
-    fresh.doc_count = meta.doc_count
-    fresh.is_external = False
-    fresh.collection_name = meta.collection_name
-    await index_service.update_index(fresh)
+    await batch_ingest.rebuild_into_replacement(
+        idx_id, meta, vec_dim=await _rebuild_dim(model), plan=plan, ext_records=ext_records,
+        static_fields=cfg_dict.get("static_fields"), model=model, status=s, fill=fill,
+        empty_message="0 pages crawled — check the sitemap URL and filters.")
+    await _finish_rebuild(idx_id, meta, s)
 
 
 class FieldUpdate(BaseModel):
@@ -1538,9 +1501,18 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
                                    discover_affinity=not (meta and meta.affinity_dimensions))
                 await image_index_service.index_images_until_settled(idx_id)
             return  # finally still releases the lock
-        elif ctype == "gsheet":
-            cfg = GSheetConnectorConfig(**cfg_data)
-            docs = await gsheet_connector.fetch_and_parse(cfg)
+        elif ctype == shopify_ingest.TYPE:
+            # Streams page by page (and can refresh incrementally), like the sitemap path.
+            await shopify_ingest.ingest(idx_id, connector_cfg, ext_records, s)
+            await index_service.set_status(s)
+            if s.state != "error":
+                meta = await index_service.get_index(idx_id)
+                await _after_index(idx_id, run="ingest",
+                                   discover_affinity=not (meta and meta.affinity_dimensions))
+                await image_index_service.index_images_until_settled(idx_id)
+            return  # finally still releases the lock
+        elif ctype in document_connectors.TYPES:          # Google Sheets
+            docs = await document_connectors.fetch_docs(ctype, cfg_data)
             s.total = len(docs)
             await index_service.set_status(s)
             docs = await apply_extensions(docs, ext_records)
@@ -1773,7 +1745,8 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         # auth=None means "not sent" — keep the saved credentials.
         if _merged.get("auth") is None and _existing.get("auth") is not None:
             _merged["auth"] = _existing["auth"]
-        cfg_dict = _merged
+        # Connector secrets (e.g. a Shopify token): null keeps the saved one; new values are encrypted.
+        cfg_dict = await connector_secrets.prepare(_merged, _existing)
 
         # Persist the connector config immediately so headers/URL are saved
         # even if the data fetch fails (e.g. 401, network error).
@@ -1783,6 +1756,7 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         ctype = cfg_dict.get("type", "rest")
         cfg_data = {k: v for k, v in cfg_dict.items() if k != "type"}
         plan = await _chunking_plan(meta, ctype, rebuild=True)   # None for catalog write-back
+        staged = False      # True when the branch rebuilt into a replacement collection (collection_swap)
 
         if meta.external_collection:
             # ── Write-back mode: catalog sources are always REST ──
@@ -1831,14 +1805,19 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
             sitemap_cfg = SitemapConnectorConfig(**cfg_data)
             ext_records = await extension_service.list_index_extensions(idx_id)
             await _rebuild_sitemap_batched(idx_id, meta, cfg_dict, sitemap_cfg, ext_records, s, plan)
+            staged = True
 
-        elif ctype == "gsheet":
-            # ── ISP-managed Google Sheets path ──
-            gsheet_cfg = GSheetConnectorConfig(**cfg_data)
+        elif ctype == shopify_ingest.TYPE:
+            # ── Shopify: page by page into a replacement collection ──
+            await shopify_ingest.rebuild(idx_id, meta, cfg_dict, s, plan)
+            staged = True
+
+        elif ctype in document_connectors.TYPES:
+            # ── ISP-managed Google Sheets / Shopify path ──
             ext_records = await extension_service.list_index_extensions(idx_id)
-            docs = await gsheet_connector.fetch_and_parse(gsheet_cfg)
+            docs = await document_connectors.fetch_docs(ctype, cfg_data)
             if not docs:
-                raise ValueError("0 rows fetched — check the spreadsheet ID and sheet name.")
+                raise ValueError(document_connectors.EMPTY_MESSAGE[ctype])
 
             s.total = len(docs)
             await index_service.set_status(s)
@@ -2014,7 +1993,7 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         # recreated, so put them back. Logged rather than raised: connector docs
         # are already indexed, and the manual rows are safe in Postgres for the
         # next rebuild.
-        if not meta.external_collection:
+        if not meta.external_collection and not staged:
             try:
                 restored = await _restore_manual_docs(idx_id, plan)
                 s.indexed += restored
@@ -2022,29 +2001,10 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
                 log.error("Restoring manual documents failed after rebuild: index_id=%s",
                           idx_id, exc_info=True)
 
-        # Re-apply operator field config after rebuild recreates the collection.
-        # Non-critical: schema defaults are still usable if this step fails.
-        if not meta.is_external and meta.field_config:
-            try:
-                schema_fields = ts.get_all_fields(meta.id)
-                schema_map = {f["name"]: f for f in schema_fields}
-                for fc in meta.field_config:
-                    fname = fc.get("name", "")
-                    if fname not in schema_map or fname in _FIELD_SYSTEM:
-                        continue
-                    current = schema_map[fname]
-                    want_facet = fc.get("facet", current["facet"])
-                    want_multi = fc.get("multi_value", current["multi_value"])
-                    if want_facet != current["facet"] or want_multi != current["multi_value"]:
-                        ts.update_field_properties(
-                            meta.id, fname,
-                            facet=want_facet,
-                            multi_value=want_multi,
-                            current_type=current["type"],
-                        )
-            except Exception:
-                log.error("Post-rebuild field_config re-apply failed for index_id=%s — schema "
-                          "defaults are in effect instead of operator settings", idx_id, exc_info=True)
+        # Re-apply operator field config after rebuild recreates the collection
+        # (a rebuild into a replacement collection did it before switching).
+        if not staged and not meta.is_external:
+            _reapply_field_config(meta, meta.id)
 
         await _after_index(idx_id, run="rebuild", discover_affinity=True)
 
@@ -2297,8 +2257,40 @@ async def _prepare_manual_docs(meta: IndexMeta, items: list[tuple[str, dict]],
     return docs
 
 
-async def _restore_manual_docs(idx_id: str, plan: chunking.ChunkingConfig | None) -> int:
-    """Re-index every manual doc of an index from Postgres. Returns the count upserted."""
+def _reapply_field_config(meta: IndexMeta, target: str) -> None:
+    """
+    Apply the operator's facet / multi-value settings to a freshly built
+    collection (``target``: the index id, or a replacement being rebuilt).
+    Non-critical: schema defaults are still usable if this step fails.
+    """
+    if not meta.field_config:
+        return
+    try:
+        schema_map = {f["name"]: f for f in ts.get_all_fields(target)}
+        for fc in meta.field_config:
+            fname = fc.get("name", "")
+            if fname not in schema_map or fname in _FIELD_SYSTEM:
+                continue
+            current = schema_map[fname]
+            want_facet = fc.get("facet", current["facet"])
+            want_multi = fc.get("multi_value", current["multi_value"])
+            if want_facet != current["facet"] or want_multi != current["multi_value"]:
+                ts.update_field_properties(target, fname, facet=want_facet, multi_value=want_multi,
+                                           current_type=current["type"])
+    except Exception:
+        log.error("Post-rebuild field_config re-apply failed for index_id=%s — schema "
+                  "defaults are in effect instead of operator settings", meta.id, exc_info=True)
+
+
+async def _restore_manual_docs(idx_id: str, plan: chunking.ChunkingConfig | None, *,
+                              target: str | None = None, strict: bool = False) -> int:
+    """
+    Re-index every manual doc of an index from Postgres. Returns the count upserted.
+
+    ``target`` is a replacement collection being rebuilt (collection_swap); the
+    doc count is then left to the rebuild. ``strict`` raises when any manual
+    doc couldn't be written (so that replacement never goes live without them).
+    """
     items = await manual_docs.list_for_index(idx_id)
     if not items:
         return 0
@@ -2306,11 +2298,15 @@ async def _restore_manual_docs(idx_id: str, plan: chunking.ChunkingConfig | None
     if not meta:
         return 0
     docs = await _prepare_manual_docs(meta, items, plan)
-    ok = _upsert(idx_id, docs, plan)
-    await index_service.set_doc_count(idx_id, ts.count_documents(idx_id))
+    ok = await asyncio.to_thread(_upsert, target or idx_id, docs, plan)
+    if target is None:
+        await index_service.set_doc_count(idx_id, ts.count_documents(idx_id))
     if ok < len(items):
         log.error("Only %d of %d manual documents were re-indexed: index_id=%s",
                   ok, len(items), idx_id)
+        if strict:
+            raise RuntimeError(f"Only {ok} of {len(items)} manual documents could be indexed, "
+                               "so the current index was kept; see the API log")
     return ok
 
 

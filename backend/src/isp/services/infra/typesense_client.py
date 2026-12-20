@@ -136,11 +136,130 @@ def create_collection(index_id: str, vec_dim: int | None = None) -> None:
 
 
 def drop_collection(index_id: str) -> None:
-    """Delete an ISP-managed collection. Silently ignores missing collections."""
+    """
+    Delete an ISP-managed index's collection. Silently ignores missing collections.
+
+    ``isp_{id}`` is either a physical collection or (after a rebuild through
+    ``collection_swap``) an alias for ``isp_{id}__v{n}``. Both are removed, with
+    every versioned collection of the index, so the next ``create_collection``
+    starts clean.
+    """
+    client = get_client()
+    name = collection_name(index_id)
     try:
-        get_client().collections[collection_name(index_id)].delete()
+        versions = versioned_collections(index_id)
+    except Exception:
+        versions = []
+    for coll in [name, *versions]:
+        try:
+            client.collections[coll].delete()
+        except Exception:
+            pass
+    try:
+        client.aliases[name].delete()
     except Exception:
         pass
+
+
+# ── Versioned collections behind an alias (see services/infra/collection_swap.py) ──
+# A rebuild writes into ``isp_{id}__v{n}`` and then points the alias ``isp_{id}``
+# at it. Typesense resolves aliases for documents, search and schema calls, so
+# everything addressed by ``collection_name(index_id)`` keeps working. Typesense
+# refuses an alias named like an existing collection, so the physical
+# ``isp_{id}`` of an older index is deleted right before its first alias is set.
+
+VERSION_SEP = "__v"
+
+
+def _not_found(exc: Exception) -> bool:
+    import typesense.exceptions
+    return isinstance(exc, typesense.exceptions.ObjectNotFound)
+
+
+def alias_target(index_id: str) -> str | None:
+    """
+    Physical collection the alias ``isp_{id}`` points to, or None when there is no alias.
+
+    Raises on any other failure (connection, auth): callers decide what to
+    delete from this answer, so "couldn't ask" must never look like "no alias".
+    """
+    try:
+        return get_client().aliases[collection_name(index_id)].retrieve().get("collection_name")
+    except Exception as exc:
+        if _not_found(exc):
+            return None
+        raise
+
+
+def point_alias(index_id: str, physical: str) -> None:
+    """Point the alias ``isp_{id}`` at ``physical`` (creates or swaps it in one call)."""
+    get_client().aliases.upsert(collection_name(index_id), {"collection_name": physical})
+
+
+def has_physical(name: str) -> bool:
+    """True when a real collection (not just an alias) is named ``name``. Raises unless it's a 404."""
+    try:
+        return get_client().collections[name].retrieve().get("name") == name
+    except Exception as exc:
+        if _not_found(exc):
+            return False
+        raise
+
+
+def delete_physical(name: str) -> None:
+    """Delete one physical collection by its exact name (missing is fine)."""
+    try:
+        get_client().collections[name].delete()
+    except Exception:
+        pass
+
+
+def versioned_collections(index_id: str) -> list[str]:
+    """Every ``isp_{id}__v*`` collection, oldest first. Raises when the list can't be read."""
+    prefix = collection_name(index_id) + VERSION_SEP
+    names = [c["name"] for c in get_client().collections.retrieve() if str(c.get("name", "")).startswith(prefix)]
+    return sorted(names, key=lambda n: int(n[len(prefix):]) if n[len(prefix):].isdigit() else 0)
+
+
+def copy_collection(source: str, target: str) -> int:
+    """
+    Create physical ``target`` with ``source``'s schema and synonym sets, and copy
+    every document (vectors included). Returns how many documents were copied.
+
+    Raises:
+        RuntimeError: Any document was rejected (the copy is incomplete).
+    """
+    client = get_client()
+    src = client.collections[source].retrieve()
+    schema = {"name": target, "fields": [{k: v for k, v in f.items()} for f in src.get("fields", [])]}
+    if src.get("synonym_sets"):
+        schema["synonym_sets"] = src["synonym_sets"]
+    client.collections.create(schema)
+    raw = client.collections[source].documents.export()
+    docs = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    copied = 0
+    for i in range(0, len(docs), 500):
+        results = client.collections[target].documents.import_(docs[i:i + 500], {"action": "upsert"})
+        copied += sum(1 for r in results if r.get("success"))
+    if copied != len(docs):
+        raise RuntimeError(f"Only {copied} of {len(docs)} documents copied from {source} to {target}")
+    return copied
+
+
+def live_isp_collections() -> list[str]:
+    """
+    Names that serve ISP indexes right now: each alias ``isp_{id}`` and each
+    physical ``isp_{id}`` without one. Versioned collections (live, being built
+    or kept for rollback) are left out, so callers never see an index twice.
+    """
+    try:
+        aliases = [a["name"] for a in get_client().aliases.retrieve().get("aliases", [])
+                   if str(a.get("name", "")).startswith("isp_")]
+    except Exception:
+        aliases = []
+    physical = [c["name"] for c in list_all_collections()
+                if str(c.get("name", "")).startswith("isp_") and VERSION_SEP not in c["name"]]
+    return sorted(set(aliases) | set(physical))
 
 
 def collection_vec_dim(index_id: str) -> int | None:

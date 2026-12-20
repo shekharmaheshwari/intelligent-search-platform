@@ -22,6 +22,9 @@
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
   import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
+  import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
+  import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
+  import { progressText, fetchUnit } from './ingestProgress.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
@@ -31,6 +34,8 @@
   const connectorType = index.connectors[0]?.type ?? 'rest';
 
   const pre = getExistingRest(index);
+  // Shopify store settings (ShopifyConnectorForm), from the saved connector.
+  let shopify = initShopifyForm(connectorType === 'shopify' ? index.connectors[0] as Record<string, unknown> : {});
 
   let url            = pre.url ?? '';
   let method         = pre.method ?? 'GET';
@@ -89,6 +94,7 @@
   let stage = '';          // "Fetching…" | "Embedding…" | "Indexing…"
   let statusIndexed = 0;
   let statusTotal = 0;
+  let statusFetched = 0;
   let errMsg = '';
   let copied = false;
 
@@ -108,7 +114,7 @@
     errMsg = '';
     runState = 'running';
     stage = 'Fetching content…';
-    statusIndexed = 0; statusTotal = 0;
+    statusIndexed = 0; statusTotal = 0; statusFetched = 0;
 
     try {
       if (connectorType === 'gsheet') {
@@ -127,6 +133,10 @@
           field_map: Object.fromEntries(gsheetMappings.filter(r => r.key.trim() && r.value.trim()).map(r => [r.key.trim(), r.value.trim()])),
         };
         await indexService.rebuild(index.id, cfg);
+      } else if (connectorType === 'shopify') {
+        const shopErr = validateShopifyForm(shopify);
+        if (shopErr) { errMsg = shopErr; runState = 'idle'; return; }
+        await indexService.rebuild(index.id, buildShopifyConfig(shopify));
       } else if (connectorType === 'sitemap') {
         const urlErr = validateWebsiteForm(website);
         if (urlErr) { errMsg = urlErr; runState = 'idle'; return; }
@@ -172,7 +182,11 @@
         if (s.state === 'queued') {
           stage = 'Queued…';
         } else if (s.state === 'running') {
-          if (!s.total) {
+          statusFetched = s.crawled ?? 0;
+          if (statusFetched) {
+            // Streaming sources: fetched count first; Shopify's total is known only at the end.
+            stage = progressText(s, fetchUnit(connectorType));
+          } else if (!s.total) {
             stage = 'Fetching content…';
           } else if (s.indexed < s.total * 0.5) {
             stage = 'Generating embeddings…';
@@ -215,7 +229,11 @@
   </div>
 
   <div class="body">
-    {#if connectorType === 'gsheet'}
+    {#if connectorType === 'shopify'}
+      <fieldset class="form" disabled={runState === 'running'}>
+        <ShopifyConnectorForm bind:state={shopify} />
+      </fieldset>
+    {:else if connectorType === 'gsheet'}
       <!-- GSheet form -->
       <fieldset class="form" disabled={runState === 'running'}>
         <label class="field">
@@ -345,13 +363,13 @@
       {#if runState === 'idle' || runState === 'error'}
         <div class="actions">
           <button class="btn-cancel" on:click={() => dispatch('close')}>Cancel</button>
-          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file'}
+          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file' && connectorType !== 'shopify'}
             <button class="btn-copy-curl" on:click={copyCurl} disabled={!url.trim()} title="Copy full curl command">
               {copied ? '✓ Copied' : '⎘ Copy curl'}
             </button>
           {/if}
           <button class="btn-rebuild" on:click={runRebuild}
-            disabled={connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
+            disabled={connectorType === 'shopify' ? !shopify.storeUrl.trim() : connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
             ↺ Run Rebuild
           </button>
         </div>
@@ -375,7 +393,9 @@
               <span class="doc-total">{statusTotal.toLocaleString()} documents</span>
             </div>
           {:else}
-            <div class="doc-counter"><span class="doc-total">Starting…</span></div>
+            <div class="doc-counter"><span class="doc-total">{statusFetched
+              ? `${statusIndexed.toLocaleString()} documents indexed`
+              : 'Starting…'}</span></div>
           {/if}
         </div>
 

@@ -27,6 +27,9 @@
   import { settingsService } from '../../lib/services/settings/SettingsService';
   import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
+  import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
+  import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
+  import { progressText, fetchUnit } from './ingestProgress.helpers';
   import type { RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
   import RestAuthFields from './RestAuthFields.svelte';
@@ -52,7 +55,7 @@
   let externalUrlField = '';
 
   // ── Step 2: Connector ────────────────────────────────────────────────────────
-  let connectorType: 'rest' | 'sitemap' | 'gsheet' = 'rest';
+  let connectorType: 'rest' | 'sitemap' | 'gsheet' | 'shopify' = 'rest';
 
   // REST fields
   let restUrl = '';
@@ -67,6 +70,8 @@
   // Sitemap fields
   // Website connector form state (WebsiteConnectorForm); max pages starts at 100 for new indexes.
   let website = initWebsiteForm({ max_pages: 100 });
+  // Shopify connector form state (ShopifyConnectorForm).
+  let shopify = initShopifyForm();
 
 
 
@@ -246,10 +251,12 @@
       errMsg = restAuthError || validateAuth(restAuth); return;
     }
     if (connectorType === 'sitemap') { const e = validateWebsiteForm(website); if (e) { errMsg = e; return; } }
+    if (connectorType === 'shopify') { const e = validateShopifyForm(shopify); if (e) { errMsg = e; return; } }
     if (connectorType === 'gsheet' && !gsheetSpreadsheetId.trim()) { errMsg = 'Spreadsheet ID is required'; return; }
     if (connectorType === 'gsheet' && !gsheetTitleColumn.trim()) { errMsg = 'Title column is required — documents with no title are dropped'; return; }
-    // gsheet column mapping is done in step 2, so jump straight to extensions (step 4)
-    if (connectorType === 'gsheet') {
+    // gsheet column mapping is done in step 2, and Shopify products map to fixed
+    // fields (title, price, images …), so both jump straight to extensions (step 4)
+    if (connectorType === 'gsheet' || connectorType === 'shopify') {
       step = 4;
       if (extensionsList.length === 0 && !extensionsErr) loadExtensions();
       return;
@@ -360,6 +367,8 @@
           header_row: gsheetHeaderRow,
         };
         await indexService.ingestGSheet(indexId, cfg);
+      } else if (connectorType === 'shopify') {
+        await indexService.ingestShopify(indexId, buildShopifyConfig(shopify));
       }
 
       step = 6;
@@ -384,11 +393,9 @@
         statusTotal = s.total;
         statusCrawled = s.crawled ?? 0;
         if (s.state === 'running') {
-          statusText = statusCrawled > 0
-            ? `Crawled ${statusCrawled} / ${s.total} pages · ${s.indexed} indexed`
-            : `Indexing ${s.indexed} / ${s.total || '…'} documents`;
+          statusText = progressText(s, fetchUnit(connectorType));
         } else if (s.state === 'done') {
-          statusText = `Done — ${s.indexed} documents indexed`;
+          statusText = progressText(s);
           break;
         } else if (s.state === 'error') {
           statusText = `Error: ${s.error}`;
@@ -480,6 +487,7 @@
         <button class:sel={connectorType==='rest'} on:click={() => connectorType='rest'}>REST API</button>
         <button class:sel={connectorType==='sitemap'} on:click={() => connectorType='sitemap'}>Website</button>
         <button class:sel={connectorType==='gsheet'} on:click={() => connectorType='gsheet'}>Google Sheets</button>
+        <button class:sel={connectorType==='shopify'} on:click={() => connectorType='shopify'}>Shopify</button>
       </div>
 
       {#if connectorType === 'rest'}
@@ -500,6 +508,8 @@
         <RestAuthFields bind:auth={restAuth} bind:error={restAuthError} />
       {:else if connectorType === 'sitemap'}
         <WebsiteConnectorForm bind:state={website} showWorkers />
+      {:else if connectorType === 'shopify'}
+        <ShopifyConnectorForm bind:state={shopify} />
       {:else if connectorType === 'gsheet'}
         <div class="callout">
           <p>Share your spreadsheet with your service account email before indexing. The Spreadsheet ID is the long string in the sheet URL.</p>
@@ -548,7 +558,7 @@
         <button class="btn-secondary" on:click={() => step = 1}>← Back</button>
         <!-- gsheet has its own column mapping in step 2, so it jumps to extensions next -->
         <button class="btn-primary" on:click={stepTwo}>
-          {connectorType === 'gsheet' ? 'Next: Extensions →' : 'Next: Field Mapping →'}
+          {connectorType === 'gsheet' || connectorType === 'shopify' ? 'Next: Extensions →' : 'Next: Field Mapping →'}
         </button>
       </div>
     </div>
@@ -696,7 +706,7 @@
       {#if errMsg}<p class="err">{errMsg}</p>{/if}
       <div class="actions">
         <!-- gsheet skips step 3, so go back to step 2 instead -->
-        <button class="btn-secondary" on:click={() => step = connectorType === 'gsheet' ? 2 : 3}>← Back</button>
+        <button class="btn-secondary" on:click={() => step = connectorType === 'gsheet' || connectorType === 'shopify' ? 2 : 3}>← Back</button>
         <button class="btn-primary" on:click={stepFour} disabled={busy}>
           Next: Embedding Model →
         </button>
