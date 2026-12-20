@@ -228,11 +228,13 @@ async def test_failed_stale_cleanup_rolls_back_the_update(env, monkeypatch):
     assert set(fake.docs) >= set(before)       # nothing of the old layout was lost
 
 
-async def test_crawl_failing_after_first_batch_still_marks_chunks_applied(monkeypatch):
+async def test_crawl_failing_mid_rebuild_leaves_the_live_index_untouched(monkeypatch):
+    """The rebuild writes into a replacement collection: a failure discards it and
+    the live collection (and its applied chunk layout) stays as it was."""
     marks: list[dict] = []
+    swaps: list[tuple] = []
     async def merge(_idx, fields): marks.append(fields)
     async def nothing(*_a, **_k): pass
-    async def same(batch, _exts): return batch
     calls = {"n": 0}
     async def embed(docs, _model):
         calls["n"] += 1
@@ -241,22 +243,25 @@ async def test_crawl_failing_after_first_batch_still_marks_chunks_applied(monkey
     async def crawl(_cfg, on_batch, **_k):
         await on_batch([{"id": "p1", "title": "T", "content": _LONG}])
         await on_batch([{"id": "p2", "title": "T", "content": _LONG}])
+    written: list[str] = []
     monkeypatch.setattr(r.index_service, "merge_chunking", merge)
     monkeypatch.setattr(r.index_service, "set_status", nothing)
-    monkeypatch.setattr(r, "apply_extensions", same)
     monkeypatch.setattr(r, "_embed_in_place", embed)
     monkeypatch.setattr(r.sitemap_connector, "crawl_batches", crawl)
-    monkeypatch.setattr(r.ts, "drop_collection", lambda *_a: None)
-    monkeypatch.setattr(r.ts, "create_collection", lambda *_a, **_k: None)
-    monkeypatch.setattr(r.ts, "import_documents", lambda _i, docs: [None] * len(docs))
+    monkeypatch.setattr(r.batch_ingest.collection_swap, "begin", lambda i, _d: swaps.append(("begin", i)) or f"{i}__v1")
+    monkeypatch.setattr(r.batch_ingest.collection_swap, "discard", lambda st: swaps.append(("discard", st)))
+    monkeypatch.setattr(r.batch_ingest.collection_swap, "switch", lambda i, st: swaps.append(("switch", st)))
+    monkeypatch.setattr(r.ts, "import_documents", lambda i, docs: written.append(i) or [None] * len(docs))
     monkeypatch.setattr(r.embedding_service, "get_current_model", lambda: "voyage-3")
-    meta = _meta(**_APPLIED)
+    meta = _meta(**_APPLIED, applied=_APPLIED)
     plan = r.chunking.load(_APPLIED)
     s = r.IngestStatus(index_id="abc123")
     with pytest.raises(RuntimeError):
         await r._rebuild_sitemap_batched("abc123", meta, {}, r.SitemapConnectorConfig(url="https://x"),
                                          [], s, plan)
-    assert marks and marks[-1]["applied"]["chunk_tokens"] == 50
+    assert swaps == [("begin", "abc123"), ("discard", "abc123__v1")]
+    assert set(written) == {"abc123__v1"}            # nothing touched the live collection
+    assert marks == []                               # applied layout unchanged
 
 
 def _layout(fake, parent):

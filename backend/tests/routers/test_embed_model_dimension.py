@@ -228,7 +228,7 @@ def sitemap_env(monkeypatch):
 
 
 def _run(cfg_url="https://example.com/sitemap.xml"):
-    s = SimpleNamespace(state="running", indexed=0, crawled=0, total=0, error="")
+    s = SimpleNamespace(state="running", indexed=0, crawled=0, total=0, failed=0, retries=0, error="")
     cfg = router.SitemapConnectorConfig(url=cfg_url)
     return s, router._ingest_sitemap_batched("idx", {}, cfg, [], [], s)
 
