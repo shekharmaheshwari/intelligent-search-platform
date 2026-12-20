@@ -174,7 +174,7 @@ cp backend/.env.example backend/.env
           <tr>
             <td><code>CONNECTOR_SECRET_KEY</code></td>
             <td>Recommended</td>
-            <td>Fernet key that encrypts tokens saved with connectors (Shopify Admin API tokens). Read from the environment. Without it a key is generated and kept in the database, with a warning in the log. See <a href="security.html#connector-secrets" style="color:#7c6cf4">Security → Connector secrets</a>.</td>
+            <td>Fernet key that encrypts tokens saved with connectors (Shopify Admin API tokens). Can also come from Vault / AWS Secrets Manager. Without it a key is generated and kept in the database, with a warning in the log. See <a href="security.html#connector-secrets" style="color:#7c6cf4">Security → Connector secrets</a>.</td>
           </tr>
           <tr>
             <td><code>ISP_KEEP_PREVIOUS_COLLECTION</code></td>

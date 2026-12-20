@@ -68,6 +68,7 @@ All secrets stored under the `isp/` path prefix:
 | `isp/GOOGLE_SERVICE_ACCOUNT_JSON` | Google service account key (Sheets connector) | `{"type":"service_account",...}` |
 | `isp/OAUTH_CLIENT_SECRET` | OAuth2 client secret (Google, GitHub, or Microsoft) — required when `AUTH_ENABLED=true` | `GOCSPX-xxx...` |
 | `isp/JWT_SECRET` | HS256 signing key for admin session JWTs — required when `AUTH_ENABLED=true` | 32+ random hex chars |
+| `isp/CONNECTOR_SECRET_KEY` | Fernet key encrypting tokens saved with connectors — optional (see Connector secrets) | `Fernet.generate_key()` output |
 
 > **Note:** `OAUTH_PROVIDER`, `OAUTH_CLIENT_ID`, `OAUTH_TENANT_ID`, and `OAUTH_REDIRECT_URI` are not secrets — they are plain config values that live in `.env` and are not stored in Vault or AWS Secrets Manager.
 
@@ -78,10 +79,12 @@ deployment secrets, so they don't live in Vault/AWS. They are stored in the
 index's connector config, encrypted with Fernet as `enc:v1:<token>`, by
 `services/infra/connector_secrets.py`:
 
-- **Key:** `CONNECTOR_SECRET_KEY` (a Fernet key), read from the environment —
-  it is *not* in `_SECRET_KEYS`, so set it in the container environment. Without
-  it, a key is generated once and stored in `app_settings`
-  (`connector_secret_key`), with a warning; a database copy then reveals tokens.
+- **Key:** `CONNECTOR_SECRET_KEY` (a Fernet key). It is in `_SECRET_KEYS`, so
+  it can live in `.env`, Vault (`isp/CONNECTOR_SECRET_KEY`; `setup-secrets.sh`
+  writes it when the variable is set) or AWS Secrets Manager
+  (`isp/CONNECTOR_SECRET_KEY`). Without it, a key is generated once and stored
+  in `app_settings` (`connector_secret_key`), with a warning; a database copy
+  then reveals tokens.
 - **Write-only API:** responses blank secret fields and add `<field>_saved`.
   On save, `null` keeps the saved value, `""` removes it, anything else
   replaces it (`prepare()`).

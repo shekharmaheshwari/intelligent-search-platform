@@ -196,6 +196,7 @@ _SECRET_KEYS = [
     "GOOGLE_SERVICE_ACCOUNT_JSON",
     "OAUTH_CLIENT_SECRET",
     "JWT_SECRET",
+    "CONNECTOR_SECRET_KEY",
 ]</code></pre>
       <p>Non-secret auth config (<code>OAUTH_PROVIDER</code>, <code>OAUTH_CLIENT_ID</code>, <code>OAUTH_TENANT_ID</code>, etc.) lives in <code>.env</code> as plain config — not in the secrets store.</p>
       <table>
@@ -210,6 +211,7 @@ _SECRET_KEYS = [
           <tr><td><code>GOOGLE_SERVICE_ACCOUNT_JSON</code></td><td>Service account key JSON for the Sheets connector</td><td>gsheet_connector.py</td></tr>
           <tr><td><code>OAUTH_CLIENT_SECRET</code></td><td>OAuth2 client secret (Google, GitHub, or Microsoft)</td><td>auth/provider.py</td></tr>
           <tr><td><code>JWT_SECRET</code></td><td>HS256 signing key for ISP admin JWTs (32+ random chars)</td><td>auth/jwt_utils.py</td></tr>
+          <tr><td><code>CONNECTOR_SECRET_KEY</code></td><td>Fernet key encrypting tokens saved with connectors (optional)</td><td>connector_secrets.py</td></tr>
         </tbody>
       </table>
 
@@ -224,7 +226,7 @@ _SECRET_KEYS = [
       <table>
         <thead><tr><th>Key source</th><th>Protection</th></tr></thead>
         <tbody>
-          <tr><td><code>CONNECTOR_SECRET_KEY</code> set (recommended)</td><td>A copy of the database alone can't reveal tokens. Read from the environment; it is not one of the <code>_SECRET_KEYS</code> fetched from Vault/AWS, so set it in the container environment.</td></tr>
+          <tr><td><code>CONNECTOR_SECRET_KEY</code> set (recommended)</td><td>A copy of the database alone can't reveal tokens. It is one of the <code>_SECRET_KEYS</code>, so it can be set in <code>.env</code> or stored in Vault / AWS Secrets Manager as <code>isp/CONNECTOR_SECRET_KEY</code>.</td></tr>
           <tr><td>Not set</td><td>A key is generated once and stored in <code>app_settings</code> (<code>connector_secret_key</code>) — the same protection as other keys kept there. A warning is logged at first use.</td></tr>
         </tbody>
       </table>
