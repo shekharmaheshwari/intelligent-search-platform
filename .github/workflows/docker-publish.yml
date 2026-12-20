@@ -19,6 +19,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # A healthy build takes under 5 minutes; fail fast instead of hanging until the 6-hour limit.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
