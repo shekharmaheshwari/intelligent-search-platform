@@ -172,6 +172,16 @@ cp backend/.env.example backend/.env
             <td>Run the per-index <a href="connectors.html" style="color:#7c6cf4">scheduled reindexes</a> on this instance. Default <code>true</code>.</td>
           </tr>
           <tr>
+            <td><code>CONNECTOR_SECRET_KEY</code></td>
+            <td>Recommended</td>
+            <td>Fernet key that encrypts tokens saved with connectors (Shopify Admin API tokens). Read from the environment. Without it a key is generated and kept in the database, with a warning in the log. See <a href="security.html#connector-secrets" style="color:#7c6cf4">Security → Connector secrets</a>.</td>
+          </tr>
+          <tr>
+            <td><code>ISP_KEEP_PREVIOUS_COLLECTION</code></td>
+            <td>No</td>
+            <td><code>1</code> keeps the collection a website/Shopify rebuild replaced, so <code>POST /v1/indexes/{id}/rollback-rebuild</code> can switch back. Uses up to 2× storage per index. Default off.</td>
+          </tr>
+          <tr>
             <td><code>CHAT_QUERY_BOOST_ENABLED</code></td>
             <td>No</td>
             <td>Apply the learned query boost to chat retrieval as well as search. Default <code>false</code> (opt-in).</td>

@@ -137,7 +137,7 @@
           <tr>
             <td><span class="method post">POST</span></td>
             <td class="path-cell">/v1/indexes/{id}/ingest/sitemap</td>
-            <td>Trigger sitemap crawl (background). Returns 200 + <code>IngestStatus</code>. Returns 409 if already running.</td>
+            <td>Trigger a website crawl (background) — sitemap, followed links or a single page, per the connector's <code>discovery</code>. Returns 200 + <code>IngestStatus</code>. Returns 409 if already running.</td>
           </tr>
           <tr>
             <td><span class="method post">POST</span></td>
@@ -146,13 +146,28 @@
           </tr>
           <tr>
             <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/ingest/shopify</td>
+            <td>Import or refresh products from a Shopify store (background). Body: Shopify connector config; the config is saved too. After a successful run, later runs fetch only changed products. Returns 200 + <code>IngestStatus</code>; 409 if already running; 422 for an unusable store URL.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
             <td class="path-cell">/v1/indexes/{id}/rebuild</td>
-            <td>Full rebuild — drops and recreates the Typesense collection, then re-indexes all documents. Returns 200 + <code>IngestStatus</code>. Returns 409 if already running.</td>
+            <td>Full rebuild from the connector config in the body (any connector type; omitted settings keep their saved values). Website and Shopify rebuild into a replacement collection and switch search to it when complete — a failed rebuild leaves the index unchanged. REST, Google Sheets and JSON file drop and recreate the collection. Returns 200 + <code>IngestStatus</code>; 409 if already running.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/indexes/{id}/collection-versions</td>
+            <td><code>{ live, previous, keep_previous }</code>: the collection serving the index and the one kept for rollback (only with <code>ISP_KEEP_PREVIOUS_COLLECTION=1</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/rollback-rebuild</td>
+            <td>Serve the collection the last website/Shopify rebuild replaced; the newer one is deleted. 409 when none is kept or a job is running.</td>
           </tr>
           <tr>
             <td><span class="method get">GET</span></td>
             <td class="path-cell">/v1/indexes/{id}/status</td>
-            <td>Poll ingest/rebuild job state. Returns <code>{ state, total, indexed, error }</code>. States: <code>idle | queued | running | done | error</code>.</td>
+            <td>Poll ingest/rebuild job state. Returns <code>{ state, total, indexed, crawled, retries, failed, error }</code>. States: <code>idle | queued | running | done | error</code>. <code>crawled</code> is pages or products fetched so far (website, Shopify); for Shopify <code>total</code> stays 0 until the whole catalogue has been read. <code>retries</code> counts source requests retried; <code>failed</code> counts documents that couldn't be written.</td>
           </tr>
           <tr>
             <td><span class="method get">GET</span></td>
@@ -189,12 +204,17 @@
           <tr>
             <td><span class="method post">POST</span></td>
             <td class="path-cell">/v1/indexes/{id}/connectors/sitemap</td>
-            <td>Save sitemap connector config (sitemap URL, include/exclude patterns, user agent). Call <code>/ingest/sitemap</code> to start crawl.</td>
+            <td>Save website connector config (<code>url</code>, <code>discovery</code>: sitemap|links|single, <code>max_depth</code>, include/exclude patterns, user agent). Call <code>/ingest/sitemap</code> to start crawl.</td>
           </tr>
           <tr>
             <td><span class="method post">POST</span></td>
             <td class="path-cell">/v1/indexes/{id}/connectors/gsheet</td>
             <td>Save Google Sheets connector config (spreadsheet ID, sheet name, field mapping). Call <code>/ingest/gsheet</code> to start import.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/indexes/{id}/connectors/shopify</td>
+            <td>Save Shopify connector config without importing. <code>access_token</code> is write-only: <code>null</code> keeps the saved token, <code>""</code> removes it, a value replaces it (stored encrypted). Responses never contain it — they have <code>access_token_saved</code>. Saved <code>static_fields</code> are kept unless sent.</td>
           </tr>
         </tbody>
       </table>

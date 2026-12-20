@@ -186,6 +186,10 @@ Six infrastructure services each wrap one external system:
 | `extension_runner.py`   | PyMiniRacer (V8)   | One V8 isolate per extension per batch; sync loop in thread pool  |
 | `rest_connector.py`     | httpx              | Fetch → extract → field-normalise → `DocumentItem` dicts         |
 | `sitemap_connector.py`  | httpx + BeautifulSoup | Fetch sitemap → crawl pages → extract text → `DocumentItem` dicts |
+| `web_discovery.py`      | httpx + BeautifulSoup | Website `links` / `single` discovery: same-host BFS under the start path, robots.txt, depth/page limits |
+| `shopify/`              | httpx (REST + GraphQL) | Shopify connector: `client` (retries, shared Admin API cost budget), `storefront`, `admin`, `mapping`, `connector` (page iterator + scan), `sync` (incremental watermark) |
+| `connector_secrets.py`  | cryptography (Fernet) | Encrypts connector secrets at rest; redacts them from API responses; key rotation CLI |
+| `collection_swap.py`    | Typesense aliases  | Rebuild into `isp_{id}__v{n}`, switch alias `isp_{id}`, discard, keep-previous, rollback |
 | `job_lock.py`           | Redis (SET NX)     | Distributed mutex preventing concurrent rebuilds across instances |
 
 ```python
@@ -250,6 +254,10 @@ backend/
         extension_runner.py   ← PyMiniRacer V8 sandbox; apply_extensions(docs, extensions)
         rest_connector.py     ← httpx REST fetch; field-map renames; DocumentItem normalisation
         sitemap_connector.py  ← httpx sitemap crawl; BeautifulSoup HTML extraction
+        web_discovery.py      ← website link / single-page discovery (robots.txt, depth limits)
+        shopify/              ← Shopify connector package (client, storefront, admin, mapping, connector, sync)
+        connector_secrets.py  ← Fernet encryption + API redaction of connector secrets
+        collection_swap.py    ← replacement collection + alias switch for gap-free rebuilds
         job_lock.py           ← Redis distributed lock for ingest/rebuild (acquire/release/heartbeat)
         pipeline/             ← pipeline adapters: Postgres repo, index searcher, Redis cache, wiring
 

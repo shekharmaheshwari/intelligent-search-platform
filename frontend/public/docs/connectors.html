@@ -85,7 +85,7 @@
     <div class="content">
       <a class="back-link" href="index.html">← Back to docs</a>
       <h1>Connectors</h1>
-      <p class="page-subtitle">How ISP pulls data from REST APIs, sitemaps, and Google Sheets — on demand or on a schedule — and how to add documents by hand.</p>
+      <p class="page-subtitle">How ISP pulls data from REST APIs, websites, Google Sheets and Shopify stores — on demand or on a schedule — how rebuilds keep search running, and how to add documents by hand.</p>
 
       <!-- ── REST ─────────────────────────────────────────────────────── -->
       <h2>REST Connector <span class="badge">rest</span></h2>
@@ -120,36 +120,54 @@
   "url_field": "canonical_url"
 }</pre>
 
-      <!-- ── Sitemap ───────────────────────────────────────────────────── -->
-      <h2>Sitemap Connector <span class="badge">sitemap</span></h2>
+      <!-- ── Website ─────────────────────────────────────────────────── -->
+      <h2>Website Connector <span class="badge">sitemap</span></h2>
       <p>
-        The sitemap connector reads a sitemap XML file, crawls each listed URL, extracts page content using
-        BeautifulSoup, and indexes it. Useful for indexing documentation sites, blogs, or any publicly
-        accessible web content.
+        The website connector finds pages, crawls them, extracts their text with BeautifulSoup and indexes
+        each page as a document. Pages are embedded and written in batches while the crawl continues, so
+        memory stays flat and results appear in search early. It finds pages one of three ways
+        (<code>discovery</code>):
+      </p>
+      <table>
+        <thead><tr><th>Mode</th><th>Finds pages by</th><th>Use for</th></tr></thead>
+        <tbody>
+          <tr><td><code>sitemap</code> (default)</td><td>Reading the page URLs in the sitemap at <code>url</code> (sitemap index files are followed).</td><td>Sites that publish a sitemap.</td></tr>
+          <tr><td><code>links</code></td><td>Starting at <code>url</code> and following links on the same host, staying under that URL's path, up to <code>max_depth</code> links away. <code>https://example.com/docs/</code> indexes everything under <code>/docs/</code>.</td><td>Sites without a sitemap, or one section of a site.</td></tr>
+          <tr><td><code>single</code></td><td>Indexing <code>url</code> only.</td><td>One page.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Link discovery honours <code>robots.txt</code> (<code>Disallow</code> and <code>Crawl-delay</code>) and
+        meta robots <code>nofollow</code>, backs off on HTTP 429/503, and skips links to non-HTML files. The start
+        URL's redirect is resolved first, and the scope comes from the final URL.
       </p>
 
       <h3>Configuration fields</h3>
       <table>
         <thead><tr><th>Field</th><th>Required</th><th>Description</th></tr></thead>
         <tbody>
-          <tr><td><code>sitemap_url</code></td><td>Yes</td><td>URL of the sitemap XML file (supports sitemap index files).</td></tr>
-          <tr><td><code>include_patterns</code></td><td>No</td><td>List of URL substring patterns. Only URLs matching at least one pattern are crawled.</td></tr>
-          <tr><td><code>exclude_patterns</code></td><td>No</td><td>List of URL substring patterns. URLs matching any pattern are skipped, even if they match an include pattern.</td></tr>
-          <tr><td><code>user_agent</code></td><td>No</td><td>Custom User-Agent header sent with every request. Defaults to a generic browser string.</td></tr>
-          <tr><td><code>max_pages</code></td><td>No</td><td>Maximum number of pages to crawl. Defaults to 500.</td></tr>
-          <tr><td><code>content_selector</code></td><td>No</td><td>CSS selector for the element(s) whose text becomes the indexed <code>content</code>. Defaults to <code>body</code>.</td></tr>
-          <tr><td><code>meta_fields</code></td><td>No</td><td>List of HTML <code>&lt;meta&gt;</code> tag names to extract and store as additional document fields.</td></tr>
+          <tr><td><code>url</code></td><td>Yes</td><td>Sitemap URL (<code>sitemap</code>), start URL (<code>links</code>) or the page (<code>single</code>).</td></tr>
+          <tr><td><code>discovery</code></td><td>No</td><td><code>sitemap</code> | <code>links</code> | <code>single</code>. Defaults to <code>sitemap</code>.</td></tr>
+          <tr><td><code>max_depth</code></td><td>No</td><td><code>links</code> only: how many links away from the start URL to follow (0–20). Defaults to 5.</td></tr>
+          <tr><td><code>max_pages</code></td><td>No</td><td>Maximum number of pages to crawl. Defaults to 50.</td></tr>
+          <tr><td><code>include_patterns</code></td><td>No</td><td>URL substrings; only pages matching at least one are indexed.</td></tr>
+          <tr><td><code>exclude_patterns</code></td><td>No</td><td>URL substrings; matching pages are skipped (and not followed in <code>links</code> mode).</td></tr>
+          <tr><td><code>content_selector</code></td><td>No</td><td>CSS selector for the element(s) whose text becomes <code>content</code>. Defaults to the page body.</td></tr>
+          <tr><td><code>meta_fields</code></td><td>No</td><td>Maps HTML <code>&lt;meta&gt;</code> tag names to document fields.</td></tr>
+          <tr><td><code>user_agent</code></td><td>No</td><td>Overrides the default <code>ISP-Crawler/1.0</code> User-Agent.</td></tr>
+          <tr><td><code>pages_per_worker</code>, <code>max_workers</code></td><td>No</td><td>Crawl parallelism: one worker per <code>pages_per_worker</code> pages, at most <code>max_workers</code> (default 8).</td></tr>
         </tbody>
       </table>
 
       <h3>Example</h3>
       <pre>{
-  "sitemap_url": "https://docs.example.com/sitemap.xml",
-  "include_patterns": ["/en/", "/docs/"],
-  "exclude_patterns": ["/api/", "/changelog/"],
-  "content_selector": "article.main-content",
-  "max_pages": 200,
-  "meta_fields": ["description", "keywords"]
+  "type": "sitemap",
+  "url": "https://docs.example.com/guide/",
+  "discovery": "links",
+  "max_depth": 3,
+  "max_pages": 500,
+  "exclude_patterns": ["/changelog/"],
+  "content_selector": "article.main-content"
 }</pre>
 
       <!-- ── Google Sheets ─────────────────────────────────────────────── -->
@@ -203,9 +221,81 @@
   "url_column": "Page URL"
 }</pre>
 
+      <!-- ── Shopify ──────────────────────────────────────────────────── -->
+      <h2>Shopify Connector <span class="badge">shopify</span></h2>
+      <p>
+        The Shopify connector imports a store's products. Each product becomes one document with
+        <code>title</code>, <code>content</code> (the description as plain text), <code>url</code>,
+        <code>price</code> (lowest variant price), <code>compare_at_price</code>, <code>currency</code>,
+        <code>available</code> and <code>in_stock</code>, <code>images</code> and <code>image</code>,
+        <code>skus</code>, <code>tags</code>, <code>vendor</code>, <code>product_type</code>, one list field per
+        product option (e.g. <code>size</code>, <code>color</code>) and the created/updated/published dates.
+        Price and stock are worked out from every variant.
+      </p>
+      <table>
+        <thead><tr><th>Reads</th><th>When</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Public catalogue <code>https://{store}/products.json</code></td><td>No access token</td><td>Works for most stores. Published products only.</td></tr>
+          <tr><td>Admin GraphQL API</td><td>Access token set</td><td>For stores that hide <code>/products.json</code>; can include draft and archived products. Create a custom app (Settings → Apps → Develop apps) with the <code>read_products</code> scope.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="notice">
+        <strong>The access token is write-only.</strong> It is stored encrypted and never returned by the API —
+        responses have <code>access_token: ""</code> and <code>access_token_saved: true</code>. When saving, send
+        <code>null</code> to keep the saved token, <code>""</code> to remove it, or a new value to replace it.
+        Set <code>CONNECTOR_SECRET_KEY</code> in production (see <a href="security.html" style="color:#7c6cf4">Security</a>).
+      </div>
+
+      <h3>Configuration fields</h3>
+      <table>
+        <thead><tr><th>Field</th><th>Required</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>store_url</code></td><td>Yes</td><td><code>mystore</code>, <code>mystore.myshopify.com</code> or the storefront URL.</td></tr>
+          <tr><td><code>access_token</code></td><td>No</td><td>Admin API token (<code>read_products</code>). Empty reads the public catalogue.</td></tr>
+          <tr><td><code>api_version</code></td><td>No</td><td>Admin API version, <code>YYYY-MM</code>. Defaults to <code>2026-10</code>.</td></tr>
+          <tr><td><code>max_products</code></td><td>No</td><td>0 (default) imports every product.</td></tr>
+          <tr><td><code>include_unavailable</code></td><td>No</td><td>Keep sold-out products. Defaults to <code>true</code>.</td></tr>
+          <tr><td><code>include_drafts</code></td><td>No</td><td>Admin API only: also read draft and archived products. Defaults to <code>false</code>.</td></tr>
+          <tr><td><code>static_fields</code></td><td>No</td><td>Values stamped on every document (kept when the form is saved without them).</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Large stores and refreshes</h3>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li>Products are fetched, embedded and written page by page (batches of at most 500 documents or about 4 MB of text), so memory stays flat. Progress shows products <em>fetched</em> and <em>indexed</em>; the total appears once the whole catalogue has been read.</li>
+        <li>Requests back off on HTTP 429/5xx and on Admin API <code>THROTTLED</code>, and all imports from one store share its Admin API cost budget. The status reports <code>retries</code> and <code>failed</code> documents.</li>
+        <li><strong>Incremental refresh:</strong> after a successful import, later imports and scheduled refreshes read only products changed since then (with a 10-minute overlap). The public catalogue can't be filtered by date, so it is still read in full, but only changed products are re-embedded.</li>
+        <li>The next run reads everything again when the last one failed, when any product failed to write, or when the connector settings, extensions or chunking changed.</li>
+        <li>Sold-out products (with <code>include_unavailable</code> off) and archived/draft products are removed from the index when a run sees them. Products deleted from the store are removed only after a complete read — not one limited by <code>max_products</code>, and never when the store returns nothing.</li>
+      </ul>
+
+      <h3>Example</h3>
+      <pre>{
+  "type": "shopify",
+  "store_url": "mystore.myshopify.com",
+  "access_token": "shpat_…",
+  "include_unavailable": false
+}</pre>
+
+      <!-- ── Rebuilds ─────────────────────────────────────────────────── -->
+      <h2>How Rebuilds Work</h2>
+      <p>
+        <strong>↺ Rebuild</strong> re-indexes everything from the connector. For <strong>website and Shopify</strong>
+        indexes it writes into a new collection (<code>isp_{id}__v{n}</code>) while search keeps using the current one,
+        puts manual documents, synonym sets and field settings in place, then switches the alias <code>isp_{id}</code>
+        to the new collection in one step.
+      </p>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li>If the rebuild fails — or any document or manual document can't be written — the new collection is deleted and the index is exactly as before.</li>
+        <li>Set <code>ISP_KEEP_PREVIOUS_COLLECTION=1</code> to keep the replaced collection (one at most); <code>POST /v1/indexes/{id}/rollback-rebuild</code> switches back to it.</li>
+        <li><strong>Upgrading:</strong> an index created before 1.5.0 has a plain collection named <code>isp_{id}</code>. Typesense won't let an alias take an existing collection's name, so its first such rebuild deletes that collection just before creating the alias — searches on that index can fail for a few milliseconds, once.</li>
+        <li>REST, Google Sheets and JSON-file rebuilds still drop and recreate the collection.</li>
+      </ul>
+
       <h2>Scheduled Reindex</h2>
       <p>
-        Any index with a saved connector (REST, Sitemap, Google Sheets or JSON file) can re-run it on a schedule.
+        Any index with a saved connector (REST, Website, Google Sheets, JSON file or Shopify) can re-run it on a schedule.
         Open the index's <strong>Connector</strong> tab and use the <strong>Scheduled reindex</strong> card.
         A scheduled run is the same background job as the <strong>↺ Rebuild</strong> button or an ingest, with the saved
         connector config, so it gets the same extensions, chunking, image indexing, job lock and status reporting.
@@ -217,7 +307,7 @@
           <tr><td><code>every_hours</code></td><td>1, 2, 3, 4, 6, 8, 12</td><td>Hourly only. Divides 24, so runs stay aligned to midnight.</td></tr>
           <tr><td><code>run_hour_utc</code></td><td>0–23</td><td>Daily and weekly: the hour the run starts.</td></tr>
           <tr><td><code>weekday</code></td><td>0–6</td><td>Weekly only. 0 = Monday.</td></tr>
-          <tr><td><code>mode</code></td><td><code>rebuild</code> | <code>refresh</code></td><td><code>rebuild</code> re-fetches everything and drops items the source no longer has. <code>refresh</code> only adds and updates (not available on external indexes).</td></tr>
+          <tr><td><code>mode</code></td><td><code>rebuild</code> | <code>refresh</code></td><td><code>rebuild</code> re-fetches everything and drops items the source no longer has. <code>refresh</code> only adds and updates (not available on external indexes); for Shopify it fetches only changed products.</td></tr>
         </tbody>
       </table>
       <h3>How runs are decided</h3>

@@ -1,5 +1,11 @@
 # Sitemap Indexing — Implementation Details
 
+> The connector (type `sitemap`) finds pages three ways, set by `discovery`:
+> `sitemap` (this document's pipeline), `links` (follow same-host links under
+> the start URL's path, up to `max_depth`, honouring robots.txt — see
+> `services/infra/web_discovery.py`) or `single` (one page). All three crawl
+> and index through the same batched pipeline below.
+
 ## Pipeline Overview
 
 `POST /v1/indexes/{id}/ingest/sitemap` triggers a background job. The handler returns immediately with `state=queued`; poll `GET /v1/indexes/{id}/status` for progress.
@@ -329,8 +335,10 @@ crawl 500 pages (fetch HTML)
 transform()  ← existing: full doc filter, content-aware
   e.g. drops pages missing og:site_name  →  380 pass
   ↓
-embed + upsert in batches of 500 while the crawl continues
-  (rebuild drops the old collection only when the first batch is ready)
+embed + upsert in batches of 500 (≈4 MB of text at most) while the crawl continues
+  (a rebuild writes into a replacement collection and switches search to it
+   only when the crawl completed with no failed pages — see
+   docs/02-typesense-integration.md#collection-versions)
 ```
 
 ### What each hook can filter on

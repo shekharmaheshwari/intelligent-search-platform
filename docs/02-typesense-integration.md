@@ -11,6 +11,10 @@ Typesense is the **search engine and vector store**. It holds all indexed docume
 ### 1. ISP-Managed Collections (`isp_{id}`)
 Created by ISP when a user adds a new source via the Create Wizard.
 
+`isp_{id}` is either a physical collection or, after a website/Shopify rebuild,
+a Typesense **alias** for `isp_{id}__v{n}` (see [Collection versions](#collection-versions)).
+Code always addresses `collection_name(id)`; Typesense resolves the alias.
+
 **Schema:**
 ```json
 {
@@ -314,10 +318,39 @@ client.collections["catalog"].documents.delete({"filter_by": "type:=device"})
 ```
 
 ### Drop Collection
-Used when deleting an ISP-managed source:
-```python
-client.collections["isp_{id}"].delete()
+Used when deleting an ISP-managed source, and by REST / Google Sheets / JSON
+rebuilds. `ts.drop_collection(id)` removes the physical `isp_{id}`, every
+`isp_{id}__v*` and the alias, so the next `create_collection` starts clean.
+
+### Collection versions
+
+Website and Shopify rebuilds never touch the live collection until the new one
+is complete (`services/infra/collection_swap.py`):
+
 ```
+begin(id, vec_dim)   → creates isp_{id}__v{n}, links the live synonym sets
+  … BatchWriter writes every document (+ manual docs, field settings) …
+switch(id, staging)  → alias isp_{id} → isp_{id}__v{n}; previous version deleted
+                       (kept when ISP_KEEP_PREVIOUS_COLLECTION=1)
+discard(staging)     → on any failure, including one rejected document
+rollback(id)         → alias back to the kept version (POST …/rollback-rebuild)
+```
+
+- Typesense resolves aliases for import, search, retrieve, schema PATCH,
+  delete-by-filter, export and synonym-set links. A collection's `retrieve()`
+  returns the physical name.
+- Typesense **refuses an alias named like an existing collection**. The first
+  switch of an index built before aliases therefore deletes the physical
+  `isp_{id}` just before creating the alias (a few-millisecond gap, once). If
+  the alias still can't be created after retries, `isp_{id}` is rebuilt as a
+  verified complete copy of the replacement; if that fails too, the replacement
+  is kept as the only copy and `begin()` won't clean it up while the index has
+  no live collection.
+- `alias_target`, `has_physical` and `versioned_collections` raise on anything
+  but a 404: "couldn't ask" must never read as "no alias" when deciding what
+  to delete.
+- `live_isp_collections()` lists aliases plus un-aliased physical collections,
+  for catalog listings.
 
 ---
 

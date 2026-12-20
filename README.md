@@ -11,7 +11,7 @@
 
 # Intelligent Search Platform (ISP)
 
-A self-contained search backend that indexes content from REST APIs and sitemaps into [Typesense](https://typesense.org/), generates vector embeddings with a pluggable model ([Voyage AI](https://www.voyageai.com/) by default; OpenAI, RexBERT, or any OpenAI-compatible endpoint selectable in the UI), and exposes hybrid (lexical + semantic) search. Ships with a Svelte management UI, a JavaScript extension pipeline for field normalisation and merchandising, and public API endpoints for external consumers.
+A self-contained search backend that indexes content from REST APIs, websites (sitemap, followed links or a single page), Google Sheets and Shopify stores into [Typesense](https://typesense.org/), generates vector embeddings with a pluggable model ([Voyage AI](https://www.voyageai.com/) by default; OpenAI, RexBERT, or any OpenAI-compatible endpoint selectable in the UI), and exposes hybrid (lexical + semantic) search. Ships with a Svelte management UI, a JavaScript extension pipeline for field normalisation and merchandising, and public API endpoints for external consumers.
 
 ---
 
@@ -66,8 +66,8 @@ Browser (Admin UI / External App)
 | Term | Meaning |
 |---|---|
 | **Index** | A named data source (e.g. *Products*, *Blog*). Each index maps to one Typesense collection. |
-| **Connector** | Config telling ISP where to fetch data: REST endpoint or sitemap URL. |
-| **Ingest / Rebuild** | Background job: fetch → extensions → embed → upsert. Rebuild drops and recreates the collection; ingest appends. |
+| **Connector** | Config telling ISP where to fetch data: REST endpoint, website (sitemap, followed links or one page), Google Sheet, JSON file or Shopify store. See [Connectors](frontend/public/docs/connectors.html). |
+| **Ingest / Rebuild** | Background job: fetch → extensions → embed → upsert. Ingest appends (Shopify refreshes only what changed). Website and Shopify rebuilds build a replacement collection and switch search to it when complete, so the index stays searchable and a failed rebuild changes nothing; other connectors drop and recreate the collection. |
 | **Extension** | JavaScript `transform(doc)` function run in a V8 isolate before indexing. Chained by `run_order`. |
 | **External index** | ISP view over a pre-existing Typesense collection that ISP did not create. |
 | **Editorial boost** | Per-document ranking signals (`popularity`, `is_featured`, `boost_queries_equal`, `boost_queries_contains`) stored as top-level Typesense fields and applied after RRF fusion. |
@@ -75,6 +75,7 @@ Browser (Admin UI / External App)
 | **slug** | Human-readable URL alias for an index (e.g. `tablets`). Auto-generated from the index name on creation and back-filled for existing indexes on first startup after upgrade. All index routes accept either a slug or a hex ID — both always work. |
 | **Search pipeline** | Several indexes behind one search API, with a tab per index and an optional merged **All** tab. Each index keeps its own ranking; a failing index only marks its tab. See [Search Pipelines](docs/searchPipelines.md). |
 | **Google Sheets connector** | Connector type `gsheet` — fetches rows from a Google Spreadsheet using a service account. Column mapping, field renames, and row-id generation are all configured at ingest time; no schema changes required. |
+| **Shopify connector** | Connector type `shopify` — imports a store's products from the public `/products.json` (no token) or the Admin API (access token, stored encrypted). Streams page by page; later imports fetch only changed products. See [Shopify Connector](docs/shopifyConnector.md). |
 
 ---
 
@@ -378,8 +379,12 @@ Full Swagger UI at **http://localhost:8001/docs**
 | POST | `/v1/indexes/{id}/ingest/sitemap` | Append from sitemap |
 | POST | `/v1/indexes/{id}/connectors/gsheet` | Save Google Sheets connector config |
 | POST | `/v1/indexes/{id}/ingest/gsheet` | Append from Google Sheets |
-| POST | `/v1/indexes/{id}/rebuild` | Full rebuild (drop + re-index) |
-| GET | `/v1/indexes/{id}/status` | Poll job state |
+| POST | `/v1/indexes/{id}/connectors/shopify` | Save Shopify connector config (token write-only) |
+| POST | `/v1/indexes/{id}/ingest/shopify` | Import / refresh from a Shopify store |
+| POST | `/v1/indexes/{id}/rebuild` | Full rebuild (any connector type) |
+| GET | `/v1/indexes/{id}/collection-versions` | Live collection and the one kept for rollback |
+| POST | `/v1/indexes/{id}/rollback-rebuild` | Serve the collection the last rebuild replaced |
+| GET | `/v1/indexes/{id}/status` | Poll job state (`indexed`, `crawled` = fetched, `total`, `retries`, `failed`) |
 | GET | `/v1/indexes/{id}/documents` | List documents (includes `vec`) |
 | GET | `/v1/indexes/{id}/documents/public` | List documents (no `vec`) |
 | PATCH | `/v1/indexes/{id}/documents/{doc_id}` | Update editorial fields without re-indexing |
@@ -439,6 +444,17 @@ SECRET_PROVIDER=env
 
 # Required when SECRET_PROVIDER=aws
 # AWS_REGION=us-east-1
+
+# ── Connector secrets (e.g. Shopify Admin API tokens) ─────────────────────────
+# Fernet key that encrypts tokens saved with connectors. Recommended in
+# production; without it a key is generated and kept in the database.
+# Generate: python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+# CONNECTOR_SECRET_KEY=
+
+# ── Rebuilds ──────────────────────────────────────────────────────────────────
+# Keep the previous collection after each website/Shopify rebuild so
+# POST /v1/indexes/{id}/rollback-rebuild can switch back (uses 2× storage).
+# ISP_KEEP_PREVIOUS_COLLECTION=1
 
 # ── Optional: Google Sheets connector ─────────────────────────────────────────
 # Only needed to ingest from Google Sheets (and only when SECRET_PROVIDER=env).

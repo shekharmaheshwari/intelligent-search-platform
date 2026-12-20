@@ -88,8 +88,8 @@
 
       <h2>Purpose</h2>
       <p>
-        ISP is an internal search platform that lets operators connect external data sources — REST APIs, sitemaps,
-        and Google Sheets — and make them full-text and semantically searchable through a single UI. It also writes
+        ISP is an internal search platform that lets operators connect external data sources — REST APIs, websites,
+        Google Sheets and Shopify stores — and make them full-text and semantically searchable through a single UI. It also writes
         back to the shared <code>catalog</code> Typesense collection consumed by the PLP (Product Listing Page).
       </p>
       <p>
@@ -163,7 +163,9 @@
       <h3>2. Rebuild a Source</h3>
       <p>
         Click <strong>↺ Rebuild</strong> on a source. Fields are pre-populated from the saved connector config. Edit if needed, then "Run Rebuild" — calls <code>POST /v1/indexes/{id}/rebuild</code>.
-        The background task re-fetches all data, applies JS extensions in <code>run_order</code>, generates embeddings, drops and recreates the Typesense collection, and upserts all documents.
+        Website and Shopify indexes stay searchable during the rebuild and switch over when it completes; a failed rebuild changes nothing
+        (see <a href="connectors.html" style="color:#7c6cf4">Connectors → How Rebuilds Work</a>).
+        The background task re-fetches all data, applies JS extensions in <code>run_order</code>, generates embeddings and writes every document into a fresh Typesense collection.
       </p>
 
       <h3>3. Search (Admin UI)</h3>

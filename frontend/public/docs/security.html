@@ -213,6 +213,32 @@ _SECRET_KEYS = [
         </tbody>
       </table>
 
+      <h2 id="connector-secrets">Connector secrets</h2>
+      <p>
+        Tokens saved with a connector — today the Shopify Admin API token — are stored in the index's connector
+        config in Postgres, <strong>encrypted</strong> as <code>enc:v1:&lt;Fernet token&gt;</code>
+        (<code>services/infra/connector_secrets.py</code>), and are <strong>never returned by the API</strong>:
+        responses blank the value and add <code>access_token_saved: true</code>. Saving a connector without a new
+        token keeps the saved one.
+      </p>
+      <table>
+        <thead><tr><th>Key source</th><th>Protection</th></tr></thead>
+        <tbody>
+          <tr><td><code>CONNECTOR_SECRET_KEY</code> set (recommended)</td><td>A copy of the database alone can't reveal tokens. Read from the environment; it is not one of the <code>_SECRET_KEYS</code> fetched from Vault/AWS, so set it in the container environment.</td></tr>
+          <tr><td>Not set</td><td>A key is generated once and stored in <code>app_settings</code> (<code>connector_secret_key</code>) — the same protection as other keys kept there. A warning is logged at first use.</td></tr>
+        </tbody>
+      </table>
+      <p>Generate a key and rotate to it:</p>
+      <pre><code>python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+
+# with CONNECTOR_SECRET_KEY set to the NEW key, inside isp-api:
+python -m isp.services.infra.connector_secrets rotate --old-key &lt;previous key&gt;</code></pre>
+      <p>
+        Changing <code>CONNECTOR_SECRET_KEY</code> without rotating makes saved tokens unreadable; the next import
+        fails with "A saved connector token can't be decrypted — enter the token again". Tokens saved before
+        encryption existed still work and are encrypted the next time the connector is saved.
+      </p>
+
       <h2 id="env-provider">Provider: env</h2>
       <pre><code># backend/.env
 SECRET_PROVIDER=env

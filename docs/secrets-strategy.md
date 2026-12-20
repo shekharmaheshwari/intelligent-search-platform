@@ -71,6 +71,27 @@ All secrets stored under the `isp/` path prefix:
 
 > **Note:** `OAUTH_PROVIDER`, `OAUTH_CLIENT_ID`, `OAUTH_TENANT_ID`, and `OAUTH_REDIRECT_URI` are not secrets — they are plain config values that live in `.env` and are not stored in Vault or AWS Secrets Manager.
 
+### Connector secrets (stored in Postgres, encrypted)
+
+Tokens users save with a connector (today: the Shopify Admin API token) are not
+deployment secrets, so they don't live in Vault/AWS. They are stored in the
+index's connector config, encrypted with Fernet as `enc:v1:<token>`, by
+`services/infra/connector_secrets.py`:
+
+- **Key:** `CONNECTOR_SECRET_KEY` (a Fernet key), read from the environment —
+  it is *not* in `_SECRET_KEYS`, so set it in the container environment. Without
+  it, a key is generated once and stored in `app_settings`
+  (`connector_secret_key`), with a warning; a database copy then reveals tokens.
+- **Write-only API:** responses blank secret fields and add `<field>_saved`.
+  On save, `null` keeps the saved value, `""` removes it, anything else
+  replaces it (`prepare()`).
+- **Decrypted only in memory** for the request to Shopify
+  (`shopify/connector.py::with_plain_token`).
+- **Rotation:** with `CONNECTOR_SECRET_KEY` set to the new key, run
+  `python -m isp.services.infra.connector_secrets rotate --old-key <previous key>`.
+- Values saved before encryption existed are read as plaintext and encrypted on
+  the next save.
+
 ---
 
 ## Implementation

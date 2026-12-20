@@ -160,13 +160,20 @@
       <table>
         <thead><tr><th>Job</th><th>Started by</th><th>Location</th></tr></thead>
         <tbody>
-          <tr><td><strong>Ingest / rebuild</strong></td><td>API request (FastAPI background task) or a scheduled reindex</td><td><code>routers/indexes.py</code> (<code>_run_ingest</code>, <code>_run_rebuild</code>)</td></tr>
+          <tr><td><strong>Ingest / rebuild</strong></td><td>API request (FastAPI background task) or a scheduled reindex</td><td><code>routers/indexes.py</code> (<code>_run_ingest</code>, <code>_run_rebuild</code>); streaming sources write through <code>routers/batch_ingest.py</code>; Shopify runs in <code>routers/shopify_ingest.py</code></td></tr>
           <tr><td><strong>Reindex scheduler</strong></td><td>App startup; a loop that checks every 60 s and runs due indexes one at a time. Claims are a conditional Postgres <code>UPDATE</code>, so only one instance runs each slot.</td><td><code>services/domain/reindex/</code></td></tr>
           <tr><td><strong>Query-boost scheduler</strong></td><td>App startup; per-index scheduled retrains</td><td><code>services/domain/query_boost/</code></td></tr>
           <tr><td><strong>Image indexing</strong></td><td>End of every ingest/rebuild, manual-document save, or on demand</td><td><code>services/domain/image_index_service.py</code>, <code>services/infra/image_embedding.py</code></td></tr>
         </tbody>
       </table>
       <p>Chunking (<code>services/domain/chunking.py</code>) is a pure step inside the ingest pipeline — after extensions, before embedding — not a separate job.</p>
+      <h3>Streaming ingest and collection versions</h3>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li><strong>One batch pipeline.</strong> Website crawls and Shopify imports hand pages to <code>BatchWriter</code> (<code>routers/batch_ingest.py</code>): extensions → static fields → ISP schema → chunking → embedding → upsert, in batches of at most 500 documents or ~4 MB of text. Ingest and rebuild orchestration (status, collection lifecycle) stay in the callers.</li>
+        <li><strong>Replacement collections.</strong> Website and Shopify rebuilds write into <code>isp_{id}__v{n}</code> and point the Typesense alias <code>isp_{id}</code> at it when complete (<code>services/infra/collection_swap.py</code>). Typesense resolves the alias for search, documents, schema updates and synonym sets, so the rest of the code keeps using <code>collection_name(id)</code>. Any lookup that decides what to delete raises on errors rather than treating them as "missing".</li>
+        <li><strong>Catalog listings</strong> use <code>live_isp_collections()</code> (aliases plus un-aliased collections), so versioned collections never show twice.</li>
+        <li><strong>Shopify</strong> code lives in <code>services/infra/shopify/</code>: <code>client</code> (HTTP, retries, shared Admin API cost budget), <code>storefront</code>, <code>admin</code>, <code>mapping</code>, <code>connector</code> (page iterator and scan record) and <code>sync</code> (incremental watermark).</li>
+      </ul>
 
       <!-- ── Frontend ─────────────────────────────────────────────────── -->
       <h2>Frontend — 7-Layer Architecture</h2>
