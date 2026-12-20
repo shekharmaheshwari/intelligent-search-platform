@@ -17,8 +17,18 @@ import pytest
 import asyncpg
 from httpx import AsyncClient
 
-# Base URL of the already-running uvicorn server inside the container
-_BASE_URL = "http://localhost:8001"
+# Base URL of the already-running uvicorn server (CI points this elsewhere)
+_BASE_URL = os.environ.get("ISP_TEST_BASE_URL", "http://localhost:8001")
+
+# Fixtures that need a running API server or Postgres. Tests using them are
+# marked ``integration`` so a plain unit run can skip them: -m "not integration".
+_INTEGRATION_FIXTURES = {"client", "db", "test_index"}
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        if _INTEGRATION_FIXTURES & set(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.integration)
 
 
 # ── Auth helpers ──────────────────────────────────────────────────────────────
