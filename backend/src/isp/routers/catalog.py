@@ -40,7 +40,9 @@ log = logging.getLogger(__name__)
 
 def _get_isp_collections() -> list[str]:
     """Return all active ISP-managed Typesense collection names (those prefixed ``isp_``)."""
-    return [c["name"] for c in ts.list_all_collections() if c["name"].startswith("isp_")]
+    # Aliases and un-aliased collections only: a versioned collection being
+    # rebuilt or kept for rollback must not appear as a second copy.
+    return ts.live_isp_collections()
 
 
 def _parse_meta(raw_meta) -> dict:
