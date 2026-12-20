@@ -239,7 +239,8 @@ async def index_analytics(
     zero_counts   = {q: query_counts.get(q, 0) for q in zero_results}
 
     # fill in missing days with 0 so chart has a continuous x-axis
-    today = datetime.date.today()
+    # (UTC, like the day buckets above, so the labels match on any server timezone)
+    today = datetime.datetime.now(datetime.timezone.utc).date()
     volume = []
     for i in _range(days - 1, -1, -1):
         d = (today - datetime.timedelta(days=i)).isoformat()

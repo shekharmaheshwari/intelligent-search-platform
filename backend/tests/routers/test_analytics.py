@@ -146,7 +146,7 @@ async def test_analytics_volume_dates_are_continuous(client, auth_headers, db, t
         headers=auth_headers,
     )
     dates = [pt["date"] for pt in res.json()["volume"]]
-    today = datetime.date.today()
+    today = datetime.datetime.now(datetime.timezone.utc).date()
     expected = [(today - datetime.timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     assert dates == expected
 
@@ -299,7 +299,7 @@ async def test_analytics_volume_counts_events_on_correct_day(client, auth_header
         f"/v1/indexes/{test_index['id']}/analytics?range=7d",
         headers=auth_headers,
     )
-    today_str = datetime.date.today().isoformat()
+    today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     today_pt = next(pt for pt in res.json()["volume"] if pt["date"] == today_str)
     assert today_pt["count"] == 3
 
@@ -318,7 +318,7 @@ async def test_analytics_volume_click_count_per_day(client, auth_headers, db, te
         f"/v1/indexes/{test_index['id']}/analytics?range=7d",
         headers=auth_headers,
     )
-    today_str = datetime.date.today().isoformat()
+    today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     today_pt = next(pt for pt in res.json()["volume"] if pt["date"] == today_str)
     assert today_pt["clicks"] == 2
 
@@ -372,7 +372,7 @@ async def test_analytics_counts_searches_not_impression_rows(client, auth_header
     body = res.json()
     assert body["summary"]["total_searches"] == 2
     assert body["top_queries"][0] == {"query": "perfume", "count": 2, "avg_results": 0.0}
-    today_str = datetime.date.today().isoformat()
+    today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     today_pt = next(pt for pt in body["volume"] if pt["date"] == today_str)
     assert today_pt["count"] == 2
 
