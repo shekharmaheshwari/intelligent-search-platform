@@ -12,7 +12,7 @@ altering the schema.
 """
 from __future__ import annotations
 from typing import Literal, Optional, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 
 
 class RestAuthConfig(BaseModel):
@@ -226,15 +226,18 @@ class JsonFileConnectorConfig(BaseModel):
 
 class ShopifyConnectorConfig(BaseModel):
     """
-    Configuration for a Shopify store (see services/infra/shopify_connector.py).
+    Configuration for a Shopify store (see services/infra/shopify/).
 
     Without ``access_token`` the store's public ``/products.json`` is read;
     with one, the GraphQL Admin API (custom app token with ``read_products``).
-    The token is saved with the connector, like a REST connector's API key.
+    The token is stored encrypted and never returned (services/infra/connector_secrets.py).
     """
     type: Literal["shopify"] = "shopify"
     store_url: str = Field(description="mystore.myshopify.com, or the storefront URL.")
-    access_token: str = Field(default="", description="Admin API access token; empty = public storefront.")
+    access_token: Optional[str] = Field(
+        default=None,
+        description="Admin API access token. Write-only: null keeps the saved token, \"\" removes it "
+                    "(public storefront), a value replaces it. Stored encrypted, never returned.")
     api_version: str = Field(default="2026-10", pattern=r"^\d{4}-\d{2}$",
                              description="Admin API version (YYYY-MM).")
     max_products: int = Field(default=0, ge=0, le=200_000, description="0 = every product.")
@@ -325,6 +328,12 @@ class IndexMeta(BaseModel):
     # concept isn't (yet) in the cache. See docs/superlativePriceDesign.md.
     superlative_field_map: dict = {}
 
+    @field_serializer("connectors")
+    def _redact_connector_secrets(self, connectors: list[dict]) -> list[dict]:
+        """Responses never include connector secrets (storage writes ``connectors`` directly)."""
+        from isp.services.infra.connector_secrets import redact
+        return [redact(c) if isinstance(c, dict) else c for c in connectors]
+
 
 class IngestStatus(BaseModel):
     """Tracks the live state of an ingest or rebuild background job."""
@@ -332,7 +341,9 @@ class IngestStatus(BaseModel):
     state: str = "idle"      # idle | queued | running | done | error
     total: int = 0
     indexed: int = 0
-    crawled: int = 0         # sitemap only: pages fetched so far (indexed lags by one batch)
+    crawled: int = 0         # pages / products fetched so far (indexed lags by one batch)
+    retries: int = 0         # source requests retried (rate limits, server errors)
+    failed: int = 0          # documents that could not be written
     error: str = ""
 
 

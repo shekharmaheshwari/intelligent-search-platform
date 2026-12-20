@@ -14,7 +14,8 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
 from isp.models import IndexMeta, IngestStatus, ShopifyConnectorConfig
 from isp.services.domain import index_service
-from isp.services.infra.shopify_connector import store_host
+from isp.services.infra import connector_secrets
+from isp.services.infra.shopify import store_host
 
 router = APIRouter(prefix="/indexes", tags=["indexes"])
 
@@ -23,8 +24,11 @@ router = APIRouter(prefix="/indexes", tags=["indexes"])
 _KEPT_IF_OMITTED = ("static_fields",)
 
 
-def _checked(cfg: ShopifyConnectorConfig, saved: dict | None) -> dict:
-    """Validated config to store, keeping saved settings the request left out."""
+async def _checked(cfg: ShopifyConnectorConfig, saved: dict | None) -> dict:
+    """
+    Validated config to store: saved settings the request left out are kept, and
+    the access token is resolved (null = keep saved) and encrypted.
+    """
     try:
         store_host(cfg.store_url)
     except ValueError as exc:
@@ -33,7 +37,7 @@ def _checked(cfg: ShopifyConnectorConfig, saved: dict | None) -> dict:
     for key in _KEPT_IF_OMITTED:
         if key not in cfg.model_fields_set and saved and key in saved:
             new_cfg[key] = saved[key]
-    return new_cfg
+    return await connector_secrets.prepare(new_cfg, saved)
 
 
 def _saved_shopify(meta) -> dict | None:
@@ -48,7 +52,7 @@ async def save_shopify_connector(idx_id: str, cfg: ShopifyConnectorConfig):
     meta = resolved and await index_service.get_index(resolved.id)
     if not meta:
         raise HTTPException(404, "Index not found")
-    new_cfg = _checked(cfg, _saved_shopify(meta))
+    new_cfg = await _checked(cfg, _saved_shopify(meta))
     meta.connectors = [c for c in meta.connectors if c.get("type") != "shopify"] + [new_cfg]
     await index_service.update_index(meta)
     return meta
@@ -66,7 +70,7 @@ async def ingest_shopify(idx_id: str, cfg: ShopifyConnectorConfig, bg: Backgroun
     meta = await _resolve_index(idx_id)
     if not meta:
         raise HTTPException(404, "Index not found")
-    new_cfg = _checked(cfg, _saved_shopify(meta))
+    new_cfg = await _checked(cfg, _saved_shopify(meta))
     existing = await index_service.get_status(meta.id)
     if existing and existing.state in ("running", "queued"):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Ingest already in progress for this index")
