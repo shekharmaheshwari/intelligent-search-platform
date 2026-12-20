@@ -42,22 +42,10 @@ describe('TopSearches', () => {
     expect(getByText('500')).toBeTruthy();
   });
 
-  it('formats avg_results to one decimal place', () => {
-    const { getByText } = render(TopSearches, { queries });
-    expect(getByText('12.0')).toBeTruthy();
-    expect(getByText('2.5')).toBeTruthy();
-  });
-
-  it('applies low class to avg_results when < 3', () => {
-    const { container } = render(TopSearches, { queries });
-    const cells = container.querySelectorAll('td.num.low');
-    expect(cells.length).toBeGreaterThan(0);
-  });
-
-  it('does not apply low class to avg_results when >= 3', () => {
-    const { container } = render(TopSearches, { queries: [{ query: 'test', count: 10, avg_results: 5 }] });
-    const lowCells = container.querySelectorAll('td.num.low');
-    expect(lowCells.length).toBe(0);
+  it('has no Avg Results column (removed: results are not tracked yet)', () => {
+    const { queryByText } = render(TopSearches, { queries });
+    expect(queryByText('Avg Results')).toBeNull();
+    expect(queryByText('12.0')).toBeNull();
   });
 
   it('shows 0 queries in header when empty', () => {

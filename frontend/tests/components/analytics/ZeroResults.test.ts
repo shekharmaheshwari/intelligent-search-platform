@@ -14,12 +14,12 @@ const queries: ZeroResultQuery[] = [
 describe('ZeroResults', () => {
   it('shows success message when no zero-result queries', () => {
     const { getByText } = render(ZeroResults, { queries: [] });
-    expect(getByText('All searches returned results ✓')).toBeTruthy();
+    expect(getByText('Every query got at least one click ✓')).toBeTruthy();
   });
 
   it('shows badge with query count when queries exist', () => {
     const { getByText } = render(ZeroResults, { queries });
-    expect(getByText('2 queries returning nothing')).toBeTruthy();
+    expect(getByText('2 queries nobody clicked')).toBeTruthy();
   });
 
   it('renders each query in the table', () => {
@@ -42,16 +42,16 @@ describe('ZeroResults', () => {
 
   it('shows hint text when queries exist', () => {
     const { getByText } = render(ZeroResults, { queries });
-    expect(getByText('Add synonyms or new content to fix these gaps.')).toBeTruthy();
+    expect(getByText(/unmet demand/)).toBeTruthy();
   });
 
   it('does not show hint when no queries', () => {
     const { queryByText } = render(ZeroResults, { queries: [] });
-    expect(queryByText('Add synonyms or new content to fix these gaps.')).toBeNull();
+    expect(queryByText(/unmet demand/)).toBeNull();
   });
 
   it('does not show badge when no queries', () => {
     const { queryByText } = render(ZeroResults, { queries: [] });
-    expect(queryByText(/queries returning nothing/)).toBeNull();
+    expect(queryByText(/queries nobody clicked/)).toBeNull();
   });
 });
