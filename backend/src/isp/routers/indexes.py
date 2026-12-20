@@ -33,7 +33,8 @@ from isp.services.domain.external_results import (  # external-collection mappin
 from isp.services.infra import image_embedding
 from isp.services.domain.settings_service import DIM_BY_MODEL, get_custom_config
 from isp.services.infra import embedding_service, typesense_client as ts
-from isp.services.infra import rest_connector, sitemap_connector, gsheet_connector, json_file_connector
+from isp.services.infra import rest_connector, sitemap_connector, json_file_connector
+from isp.services.infra import document_connectors
 from isp.services.infra.extension_runner import apply_extensions
 from isp.services.infra.agent.setup_executor import _flatten_objects, _repair_doc
 from isp.services.infra.chat.service import CHAT_PERSONA_DEFAULTS
@@ -1538,9 +1539,8 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
                                    discover_affinity=not (meta and meta.affinity_dimensions))
                 await image_index_service.index_images_until_settled(idx_id)
             return  # finally still releases the lock
-        elif ctype == "gsheet":
-            cfg = GSheetConnectorConfig(**cfg_data)
-            docs = await gsheet_connector.fetch_and_parse(cfg)
+        elif ctype in document_connectors.TYPES:          # Google Sheets, Shopify
+            docs = await document_connectors.fetch_docs(ctype, cfg_data)
             s.total = len(docs)
             await index_service.set_status(s)
             docs = await apply_extensions(docs, ext_records)
@@ -1832,13 +1832,12 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
             ext_records = await extension_service.list_index_extensions(idx_id)
             await _rebuild_sitemap_batched(idx_id, meta, cfg_dict, sitemap_cfg, ext_records, s, plan)
 
-        elif ctype == "gsheet":
-            # ── ISP-managed Google Sheets path ──
-            gsheet_cfg = GSheetConnectorConfig(**cfg_data)
+        elif ctype in document_connectors.TYPES:
+            # ── ISP-managed Google Sheets / Shopify path ──
             ext_records = await extension_service.list_index_extensions(idx_id)
-            docs = await gsheet_connector.fetch_and_parse(gsheet_cfg)
+            docs = await document_connectors.fetch_docs(ctype, cfg_data)
             if not docs:
-                raise ValueError("0 rows fetched — check the spreadsheet ID and sheet name.")
+                raise ValueError(document_connectors.EMPTY_MESSAGE[ctype])
 
             s.total = len(docs)
             await index_service.set_status(s)

@@ -11,7 +11,7 @@
  */
 import type {
   IndexMeta, IngestStatus, SearchResult,
-  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig,
+  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig,
   ExtensionMeta, IndexExtension, AppSettings,
   Suggestion, SuggestionsResponse,
   MappingConfig, FieldEntry, FieldConfig,
@@ -138,6 +138,23 @@ export const api = {
     }),
 
   /**
+   * Start a Shopify import: the store's products, from /products.json or the Admin API.
+   * Returns immediately with ``state=queued``; poll ``getStatus`` to track progress.
+   */
+  ingestShopify: (id: string, cfg: ShopifyConnectorConfig) =>
+    req<IngestStatus>(`/indexes/${id}/ingest/shopify`, {
+      method: 'POST',
+      body: JSON.stringify(cfg),
+    }),
+
+  /** Persist Shopify connector config without importing. */
+  saveShopifyConnector: (id: string, cfg: ShopifyConnectorConfig) =>
+    req<IndexMeta>(`/indexes/${id}/connectors/shopify`, {
+      method: 'POST',
+      body: JSON.stringify(cfg),
+    }),
+
+  /**
    * Paginated listing of documents in an index, sorted newest first.
    * @param origin  ``all`` | ``manual`` (hand-entered) | ``connector`` (ingested)
    */
@@ -214,7 +231,7 @@ export const api = {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * For catalog write-back sources this runs the full extension pipeline.
    */
-  rebuild: (id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig) =>
+  rebuild: (id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig) =>
     req<IngestStatus>(`/indexes/${id}/rebuild`, {
       method: 'POST',
       body: JSON.stringify(cfg),

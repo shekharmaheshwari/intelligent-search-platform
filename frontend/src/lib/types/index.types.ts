@@ -116,7 +116,7 @@ export interface IndexMeta {
 
 /** Connector configuration stored in the ``connectors`` JSONB column on an index. */
 export interface ConnectorConfig {
-  type: 'rest' | 'sitemap' | 'gsheet' | 'external';
+  type: 'rest' | 'sitemap' | 'gsheet' | 'shopify' | 'json_file' | 'external';
   url?: string;
   [key: string]: unknown;
 }
@@ -161,6 +161,22 @@ export interface RestConnectorConfig {
 }
 
 /** Form values for a Google Sheets connector. */
+/** Shopify store connector (POST /v1/indexes/{id}/ingest/shopify or rebuild). */
+export interface ShopifyConnectorConfig {
+  type: 'shopify';
+  /** mystore.myshopify.com or the storefront URL. */
+  store_url: string;
+  /** Admin API access token (read_products); empty reads the public /products.json. */
+  access_token: string;
+  /** Admin API version, YYYY-MM. */
+  api_version: string;
+  /** 0 = every product. */
+  max_products: number;
+  include_unavailable: boolean;
+  /** Admin API only: also read draft and archived products. */
+  include_drafts: boolean;
+}
+
 export interface GSheetConnectorConfig {
   type: 'gsheet';
   spreadsheet_id: string;

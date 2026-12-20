@@ -36,7 +36,7 @@ from datetime import datetime, timedelta, timezone
 FREQUENCIES = ("hourly", "daily", "weekly")
 HOURLY_STEPS = (1, 2, 3, 4, 6, 8, 12)        # divisors of 24
 MODES = ("rebuild", "refresh")
-CONNECTOR_TYPES = ("rest", "sitemap", "gsheet", "json_file")
+CONNECTOR_TYPES = ("rest", "sitemap", "gsheet", "json_file", "shopify")
 MAX_FAILURES = 3
 
 # last_status values

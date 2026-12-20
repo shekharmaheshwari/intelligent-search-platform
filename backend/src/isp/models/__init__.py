@@ -14,6 +14,7 @@ from isp.models.index import (  # noqa: F401
     SitemapConnectorConfig,
     GSheetConnectorConfig,
     JsonFileConnectorConfig,
+    ShopifyConnectorConfig,
     ConnectorConfig,
     IndexCreate,
     ConnectorAdd,

@@ -224,7 +224,27 @@ class JsonFileConnectorConfig(BaseModel):
     static_fields: dict[str, str] = Field(default_factory=dict)
 
 
-ConnectorConfig = Union[RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, JsonFileConnectorConfig]
+class ShopifyConnectorConfig(BaseModel):
+    """
+    Configuration for a Shopify store (see services/infra/shopify_connector.py).
+
+    Without ``access_token`` the store's public ``/products.json`` is read;
+    with one, the GraphQL Admin API (custom app token with ``read_products``).
+    The token is saved with the connector, like a REST connector's API key.
+    """
+    type: Literal["shopify"] = "shopify"
+    store_url: str = Field(description="mystore.myshopify.com, or the storefront URL.")
+    access_token: str = Field(default="", description="Admin API access token; empty = public storefront.")
+    api_version: str = Field(default="2026-10", pattern=r"^\d{4}-\d{2}$",
+                             description="Admin API version (YYYY-MM).")
+    max_products: int = Field(default=0, ge=0, le=200_000, description="0 = every product.")
+    include_unavailable: bool = Field(default=True, description="Keep sold-out products.")
+    include_drafts: bool = Field(default=False, description="Admin API only: also read draft/archived products.")
+    static_fields: dict[str, str] = Field(default_factory=dict)
+
+
+ConnectorConfig = Union[RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, JsonFileConnectorConfig,
+                        ShopifyConnectorConfig]
 
 
 class IndexCreate(BaseModel):

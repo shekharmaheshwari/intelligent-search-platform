@@ -33,7 +33,7 @@ docker compose pull isp-api isp-ui sitebuilder
 docker compose up -d
 ```
 
-Pin a release with `ISP_VERSION=1.3.0`. Images are pulled through `ISP_IMAGE_REGISTRY` (see [Telemetry](#telemetry) for what image pulls report).
+Pin a release with `ISP_VERSION=1.4.0`. Images are pulled through `ISP_IMAGE_REGISTRY` (see [Telemetry](#telemetry) for what image pulls report).
 
 Login is **off by default** — no Google account or OAuth setup is needed to run locally. Google Sheets ingestion and SSO are optional add-ons (see [Environment Variables](#environment-variables)).
 

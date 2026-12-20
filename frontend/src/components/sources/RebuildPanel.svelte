@@ -22,6 +22,8 @@
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
   import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
+  import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
+  import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
@@ -31,6 +33,8 @@
   const connectorType = index.connectors[0]?.type ?? 'rest';
 
   const pre = getExistingRest(index);
+  // Shopify store settings (ShopifyConnectorForm), from the saved connector.
+  let shopify = initShopifyForm(connectorType === 'shopify' ? index.connectors[0] as Record<string, unknown> : {});
 
   let url            = pre.url ?? '';
   let method         = pre.method ?? 'GET';
@@ -127,6 +131,10 @@
           field_map: Object.fromEntries(gsheetMappings.filter(r => r.key.trim() && r.value.trim()).map(r => [r.key.trim(), r.value.trim()])),
         };
         await indexService.rebuild(index.id, cfg);
+      } else if (connectorType === 'shopify') {
+        const shopErr = validateShopifyForm(shopify);
+        if (shopErr) { errMsg = shopErr; runState = 'idle'; return; }
+        await indexService.rebuild(index.id, buildShopifyConfig(shopify));
       } else if (connectorType === 'sitemap') {
         const urlErr = validateWebsiteForm(website);
         if (urlErr) { errMsg = urlErr; runState = 'idle'; return; }
@@ -215,7 +223,11 @@
   </div>
 
   <div class="body">
-    {#if connectorType === 'gsheet'}
+    {#if connectorType === 'shopify'}
+      <fieldset class="form" disabled={runState === 'running'}>
+        <ShopifyConnectorForm bind:state={shopify} />
+      </fieldset>
+    {:else if connectorType === 'gsheet'}
       <!-- GSheet form -->
       <fieldset class="form" disabled={runState === 'running'}>
         <label class="field">
@@ -345,13 +357,13 @@
       {#if runState === 'idle' || runState === 'error'}
         <div class="actions">
           <button class="btn-cancel" on:click={() => dispatch('close')}>Cancel</button>
-          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file'}
+          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file' && connectorType !== 'shopify'}
             <button class="btn-copy-curl" on:click={copyCurl} disabled={!url.trim()} title="Copy full curl command">
               {copied ? '✓ Copied' : '⎘ Copy curl'}
             </button>
           {/if}
           <button class="btn-rebuild" on:click={runRebuild}
-            disabled={connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
+            disabled={connectorType === 'shopify' ? !shopify.storeUrl.trim() : connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
             ↺ Run Rebuild
           </button>
         </div>
