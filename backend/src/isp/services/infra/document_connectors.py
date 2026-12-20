@@ -9,7 +9,7 @@ picks the connector by type, so adding one does not touch the routers.
 from __future__ import annotations
 
 from isp.models import GSheetConnectorConfig, ShopifyConnectorConfig
-from isp.services.infra import gsheet_connector, shopify_connector
+from isp.services.infra import gsheet_connector, shopify
 
 TYPES = ("gsheet", "shopify")
 
@@ -25,5 +25,5 @@ async def fetch_docs(ctype: str, cfg_data: dict) -> list[dict]:
     if ctype == "gsheet":
         return await gsheet_connector.fetch_and_parse(GSheetConnectorConfig(**cfg_data))
     if ctype == "shopify":
-        return await shopify_connector.fetch_and_parse(ShopifyConnectorConfig(**cfg_data))
+        return await shopify.fetch_and_parse(ShopifyConnectorConfig(**cfg_data))
     raise ValueError(f"Not a document connector: {ctype}")

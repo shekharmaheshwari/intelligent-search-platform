@@ -14,7 +14,8 @@ from isp.models import ConnectorConfig, IndexMeta, ShopifyConnectorConfig
 from isp.routers import indexes as idx_router
 from isp.routers import shopify_connector as router_mod
 from isp.services.infra import document_connectors
-from isp.services.infra import shopify_connector as sc
+from isp.services.infra import shopify as sc
+from isp.services.infra.shopify import client as shopify_client
 
 STORE = "demo.myshopify.com"
 
@@ -101,10 +102,10 @@ def use_store(monkeypatch):
     async def no_sleep(_s):
         return None
 
-    monkeypatch.setattr(sc.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(shopify_client, "sleep", no_sleep)
 
     def install(store):
-        monkeypatch.setattr(sc, "_client", lambda: real(transport=httpx.MockTransport(store)))
+        monkeypatch.setattr(shopify_client, "new_client", lambda: real(transport=httpx.MockTransport(store)))
         return store
 
     return install
@@ -338,4 +339,21 @@ def test_saving_the_form_keeps_static_mappings(monkeypatch):
     # Sending static_fields explicitly still replaces them.
     client.post("/v1/indexes/abc123/connectors/shopify", json={**form, "static_fields": {}})
     assert saved[-1][0]["static_fields"] == {}
+
+
+async def test_max_products_stops_before_fetching_extra_variants(use_store):
+    """Only the products kept under max_products get their remaining variants fetched."""
+    store = Store()
+    for i in range(20):
+        node = admin_node(i)
+        node["id"] = f"gid://shopify/Product/{2000 + i}"
+        node["variants"] = {"nodes": [variant("5.00", True, f"S{i}")] * 25,
+                            "pageInfo": {"hasNextPage": True, "endCursor": "25"}}
+        store.nodes.append(node)
+        store.more_variants[node["id"]] = [variant("4.00", True, f"T{i}")]
+    use_store(store)
+    docs = await sc.fetch_and_parse(ShopifyConnectorConfig(store_url="demo", access_token="shpat_test",
+                                                           max_products=3))
+    assert len(docs) == 3 and all(d["price"] == 4.0 for d in docs)
+    assert len([r for r in store.requests if b"product(id:" in r.content]) == 3
 
