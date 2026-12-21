@@ -107,4 +107,31 @@ describe('site theme', () => {
     expect(look.theme.background).toBe({ ...defaultTheme(), ...garden.theme }.background);
     if (garden.custom_css?.source) expect(look.theme_css).toMatchObject({ source: garden.custom_css.source, compiled: '' });
   });
+
+  it('recognises the theme a site already has, whatever its logo', async () => {
+    const { hasLookOf, siteLookFrom } = await import('../../src/lib/sites/siteTheme');
+    const { PRESETS } = await import('../../src/themes/index');
+    const { defaultTheme } = await import('../../src/lib/types');
+    const site = { name: 'S', slug: 's', accent_color: '#111111', theme: defaultTheme(),
+                   shared: [], home_page_id: '', search_page_id: '', default_source: null } as any;
+    for (const pkg of PRESETS) {
+      const themed = { ...site, ...siteLookFrom(pkg, site) };
+      themed.theme = { ...themed.theme, logo_image: 'https://l.test/b.png' };
+      expect(PRESETS.filter(p => hasLookOf(p, themed)).map(p => p.name)).toEqual([pkg.name]);
+      expect(hasLookOf(pkg, { ...themed, theme: { ...themed.theme, background: '#123456' } })).toBe(false);
+    }
+  });
+});
+
+describe('page address', () => {
+  it('is inside the site when the page belongs to one', async () => {
+    const { pageUrl } = await import('../../src/lib/sites/pageUrl');
+    const sites = [{ id: 's1', slug: 'garden', url: 'http://x/s/garden', config: { home_page_id: 'p1' } }] as any;
+    const page = (id: string, config: object) => ({ id, url: `http://x/p/${id}`, config }) as any;
+    expect(pageUrl(page('p1', { site_id: 's1', slug: 'home' }), sites)).toBe('http://x/s/garden');
+    expect(pageUrl(page('p2', { site_id: 's1', slug: 'visit' }), sites)).toBe('http://x/s/garden/visit');
+    expect(pageUrl(page('p3', { site_id: 's1', slug: '' }), sites)).toBe('http://x/s/garden/p3');
+    expect(pageUrl(page('p4', { site_id: '', slug: 'a' }), sites)).toBe('http://x/p/p4');
+    expect(pageUrl(page('p5', { site_id: 'gone', slug: 'a' }), sites)).toBe('http://x/p/p5');
+  });
 });

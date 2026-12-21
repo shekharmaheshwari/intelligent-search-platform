@@ -6,6 +6,8 @@
   import { onMount } from 'svelte';
   import { fetchPages, deletePage } from '../../lib/repository/pagesRepository.js';
   import type { PageRecord } from '../../lib/types.js';
+  import { loadSites, sites } from '../../lib/controller/pageSiteController.js';
+  import { pageUrl } from '../../lib/sites/pageUrl.js';
 
   let pages: PageRecord[] = [];
   let loading = true;
@@ -14,7 +16,7 @@
 
   onMount(async () => {
     try {
-      pages = await fetchPages();
+      [pages] = await Promise.all([fetchPages(), loadSites()]);
     } catch (e: any) {
       error = e.message;
     } finally {
@@ -77,7 +79,7 @@
               {#if p.config.slug}
                 <div class="meta-row">
                   <span class="meta-label">Slug</span>
-                  <span class="meta-val">/p/{p.config.slug}</span>
+                  <span class="meta-val">{p.config.slug}</span>
                 </div>
               {/if}
               <div class="meta-row">
@@ -90,12 +92,12 @@
               </div>
               <div class="meta-row url-row">
                 <span class="meta-label">URL</span>
-                <a class="url-link" href={p.url} target="_blank" rel="noopener">{p.url}</a>
+                <a class="url-link" href={pageUrl(p, $sites)} target="_blank" rel="noopener">{pageUrl(p, $sites)}</a>
               </div>
             </div>
 
             <div class="card-actions">
-              <a class="btn-open" href={p.url} target="_blank" rel="noopener"
+              <a class="btn-open" href={pageUrl(p, $sites)} target="_blank" rel="noopener"
                  style="background:{accent(p)}">Open ↗</a>
               <a class="btn-edit" href={`/builder?page=${p.id}`}>Edit</a>
               <button class="btn-delete" on:click={() => remove(p)}
