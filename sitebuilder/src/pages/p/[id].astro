@@ -2,7 +2,9 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 import SearchPage from '../../components/renderer/SearchPage.svelte';
-import { fontHref, safeImage, safeColor } from '../../lib/helpers/themeHelper';
+import { themeFontsHref, safeImage, safeColor } from '../../lib/helpers/themeHelper';
+import { BASE_CSS } from '../../lib/styles/baseCss';
+import { railsForPage } from '../../lib/rails/serverRails';
 
 const { id } = Astro.params;
 // Server-side fetch: inside Docker ISP is reachable as http://isp-api:8001, not localhost.
@@ -22,7 +24,8 @@ try {
 } catch (e: any) {
   error = e?.message === 'Page not found' ? e.message : 'This page is unavailable right now.';
 }
-const fontUrl = config ? fontHref(config.theme?.font) : null;
+const rails   = config ? await railsForPage(API, config, id ?? '') : {};
+const fontUrl = config ? themeFontsHref(config.theme) : null;
 const favicon = config ? safeImage(config.theme?.logo_image) : '';
 const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
 ---
@@ -30,6 +33,8 @@ const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- Layer order first, so it holds whatever order stylesheets load in (lib/styles/cssLayers.mjs). -->
+  <style is:inline set:html={BASE_CSS} />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{config?.page_title ?? 'Page not found'}</title>
   {fontUrl && <link rel="preconnect" href="https://fonts.googleapis.com" />}
@@ -37,15 +42,11 @@ const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
   {fontUrl && <link rel="stylesheet" href={fontUrl} />}
   {favicon && <link rel="icon" href={favicon} />}
   {config && <meta name="theme-color" content={safeColor(config.accent_color, '#6366f1')} />}
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; }
-  </style>
 </head>
 <body style={bodyBg ? `background:${bodyBg}` : undefined}>
   {error
     ? <p style="padding:40px;color:#dc2626">{error}</p>
-    : <SearchPage config={config} client:load />
+    : <SearchPage config={config} rails={rails} client:load />
   }
 </body>
 </html>

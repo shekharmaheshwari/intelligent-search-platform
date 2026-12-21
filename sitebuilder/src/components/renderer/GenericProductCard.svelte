@@ -6,7 +6,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { CardConfig } from '../../lib/types.js';
   import { getImageUrl } from '../../lib/helpers/imageHelper.js';
-  import { parseMeta, field, colorOptions, inStock as isInStock, colorToCss } from '../../lib/helpers/itemHelper.js';
+  import { parseMeta, field, colorOptions, stockLevel, colorToCss } from '../../lib/helpers/itemHelper.js';
 
   export let item:   Record<string, any>;
   export let card:   CardConfig;
@@ -14,6 +14,8 @@
   export let rank:   number = 0;
   /** Open the quick-view modal on click instead of following the product link. */
   export let quickView = false;
+  /** 'image-only' draws the image alone (title kept for screen readers). */
+  export let layout: 'standard' | 'image-only' = 'standard';
 
   const dispatch = createEventDispatcher<{ cardclick: { item: Record<string, any>; rank: number } }>();
 
@@ -24,7 +26,7 @@
   $: price   = field(item, card.price_field, meta) ?? null;
   $: badge   = card.badge_field    ? get(card.badge_field)    : '';
   $: sub     = card.subtitle_field ? get(card.subtitle_field) : '';
-  $: inStock = isInStock(item);
+  $: stock   = stockLevel(item);
   $: url     = card.url_field ? get(card.url_field) : '';
   $: colors  = colorOptions(item);
 
@@ -45,20 +47,20 @@
   on:click={onClick}
   on:keydown={e => { if (!url && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dispatch('cardclick', { item, rank }); } }}
 >
-  <article class="card" style="--accent:{accent}">
-    <div class="card-img">
+  <article class="card isp-card" class:image-only={layout === 'image-only'}>
+    <div class="card-img isp-card__media">
       {#if imgUrl}
         <img src={imgUrl} alt={title} loading="lazy" />
       {:else}
         <div class="card-img-placeholder">📦</div>
       {/if}
       {#if badge}
-        <span class="card-badge">{badge}</span>
+        <span class="card-badge isp-card__badge">{badge}</span>
       {/if}
     </div>
-    <div class="card-body">
-      {#if sub}<p class="card-sub">{sub}</p>{/if}
-      <h3 class="card-title">{title}</h3>
+    <div class="card-body isp-card__body" class:sr-only={layout === 'image-only'}>
+      {#if sub}<p class="card-sub isp-card__subtitle">{sub}</p>{/if}
+      <h3 class="card-title isp-card__title">{title}</h3>
       {#if colors.length}
         <div class="card-swatches" aria-label="{colors.length} colours">
           {#each colors.slice(0, 5) as c}
@@ -69,11 +71,11 @@
       {/if}
       <div class="card-footer">
         {#if card.show_price && price !== null && price !== ''}
-          <span class="card-price">${Number(price).toFixed(2)}</span>
+          <span class="card-price isp-card__price">${Number(price).toFixed(2)}</span>
         {/if}
         {#if card.show_in_stock}
-          <span class="card-stock" class:out={!inStock}>
-            {inStock ? 'In stock' : 'Out of stock'}
+          <span class="card-stock isp-card__stock" class:out={stock === 'out'} class:low={stock === 'low'}>
+            {stock === 'out' ? 'Out of stock' : stock === 'low' ? 'Low stock' : 'In stock'}
           </span>
         {/if}
       </div>
@@ -97,7 +99,8 @@
   .card-link:hover .card-img img { transform:scale(var(--img-zoom, 1.04)); }
   .card-img-placeholder { position:absolute; inset:0; display:flex; align-items:center;
                            justify-content:center; font-size:40px; opacity:0.5; }
-  .card-badge    { position:absolute; top:10px; left:10px; max-width:calc(100% - 20px);
+  .card-badge    { position:absolute; top:var(--badge-top, 10px); left:var(--badge-left, 10px);
+                   right:var(--badge-right, auto); bottom:var(--badge-bottom, auto); max-width:calc(100% - 20px);
                    background:var(--badge-bg, #fff); color:var(--badge-fg, #111827);
                    font-size:10px; font-weight:600; padding:4px 9px; border-radius:999px;
                    text-transform:uppercase; letter-spacing:0.05em; box-shadow:0 1px 3px #11182714;
@@ -114,7 +117,10 @@
   .card-footer   { margin-top:auto; display:flex; flex-wrap:wrap; align-items:center;
                    justify-content:var(--footer-justify, space-between); gap:4px 10px; }
   .card-price    { font-size:16px; font-weight:700; color:var(--price-color, var(--text, #111827)); letter-spacing:-0.01em; }
-  .card-stock    { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; color:#15803d; }
+  .card-stock    { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; color:var(--in-stock, #15803d); }
   .card-stock::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
-  .card-stock.out { color:#b91c1c; }
+  .card-stock.out { color:var(--sold-out, #b91c1c); }
+  .card-stock.low { color:var(--low-stock, #b45309); }
+  .image-only    { border-color:transparent; box-shadow:none; background:none; }
+  .sr-only       { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 </style>

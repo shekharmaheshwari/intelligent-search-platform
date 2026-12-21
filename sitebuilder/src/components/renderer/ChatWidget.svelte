@@ -215,14 +215,14 @@
 </script>
 
 <!-- Floating toggle button -->
-<button class="chat-fab" style="background:{accent}" on:click={() => (open = !open)}
+<button class="chat-fab isp-chat__button" on:click={() => (open = !open)}
         aria-label={open ? 'Close chat' : 'Open chat assistant'} aria-expanded={open}>
   {#if open}✕{:else}💬{/if}
 </button>
 
 {#if open}
-  <div class="chat-panel" style="--accent:{accent}" role="dialog" aria-label={chat.title || 'Assistant'}>
-    <div class="chat-header" style="background:{accent}">
+  <div class="chat-panel isp-chat" role="dialog" aria-label={chat.title || 'Assistant'}>
+    <div class="chat-header isp-chat__header">
       <span class="chat-title">{chat.title || 'Assistant'}</span>
       <div class="chat-header-btns">
         {#if messages.length}
@@ -289,7 +289,7 @@
               {/if}
             </div>
           {:else}
-            <div class="msg-bubble user-bubble" style="background:{accent}">{msg.content}</div>
+            <div class="msg-bubble user-bubble">{msg.content}</div>
           {/if}
         </div>
       {/each}
@@ -323,7 +323,7 @@
         disabled={busy}
         autocomplete="off"
       />
-      <button class="chat-send" style="background:{accent}" on:click={() => send()} disabled={busy || !input.trim()} aria-label="Send">
+      <button class="chat-send" on:click={() => send()} disabled={busy || !input.trim()} aria-label="Send">
         →
       </button>
     </div>
@@ -333,7 +333,7 @@
 <style>
   /* FAB */
   .chat-fab  { position:fixed; bottom:24px; right:24px; width:52px; height:52px; border-radius:50%;
-               border:none; color:#fff; font-size:20px; cursor:pointer; z-index:300;
+               border:none; background:var(--accent); color:#fff; font-size:20px; cursor:pointer; z-index:300;
                box-shadow:0 4px 16px #0003; display:flex; align-items:center; justify-content:center;
                transition:transform 0.15s; }
   .chat-fab:hover { transform:scale(1.08); }
@@ -345,7 +345,7 @@
                  overflow:hidden; }
 
   .chat-header { display:flex; align-items:center; justify-content:space-between;
-                 padding:14px 16px; color:#fff; flex-shrink:0; }
+                 padding:14px 16px; background:var(--accent); color:#fff; flex-shrink:0; }
   .chat-title  { font-size:15px; font-weight:700; }
   .chat-header-btns { display:flex; gap:6px; }
   .chat-hbtn   { background:rgba(255,255,255,0.2); border:none; color:#fff; height:26px; padding:0 8px;
@@ -367,7 +367,7 @@
   .msg-assistant   { justify-content:flex-start; }
   .assistant-col   { display:flex; flex-direction:column; gap:8px; max-width:100%; min-width:0; }
   .msg-bubble      { max-width:85%; border-radius:12px; padding:10px 13px; font-size:13px; line-height:1.5; }
-  .user-bubble     { color:#fff; border-radius:12px 12px 2px 12px; }
+  .user-bubble     { background:var(--accent); color:#fff; border-radius:12px 12px 2px 12px; }
   .assistant-bubble{ background:#f3f4f6; color:#111; border-radius:12px 12px 12px 2px; align-self:flex-start; }
   .msg-text        { margin:0; white-space:pre-wrap; }
   .cursor          { opacity:0.6; animation:blink 1s infinite; }
@@ -402,7 +402,7 @@
   .chat-input     { flex:1; min-width:0; padding:10px 13px; border:1.5px solid #e5e7eb; border-radius:8px 0 0 8px;
                     font-size:13px; outline:none; font-family:inherit; }
   .chat-input:focus { border-color:var(--accent); }
-  .chat-send      { padding:10px 16px; border:none; color:#fff; border-radius:0 8px 8px 0;
+  .chat-send      { padding:10px 16px; border:none; background:var(--accent); color:#fff; border-radius:0 8px 8px 0;
                     font-size:16px; cursor:pointer; }
   .chat-send:disabled { opacity:0.4; cursor:not-allowed; }
   .chat-sugg      { position:absolute; left:12px; right:12px; bottom:100%; margin:0 0 4px; padding:4px 0;

@@ -1,0 +1,461 @@
+{
+  "version": 1,
+  "regions": [
+    "top",
+    "lead",
+    "aside",
+    "main",
+    "tail",
+    "bottom"
+  ],
+  "page_kinds": [
+    "search",
+    "content"
+  ],
+  "aside_positions": [
+    "left",
+    "right",
+    "hidden"
+  ],
+  "limits": {
+    "sections": 60,
+    "columns_min": 2,
+    "columns_max": 4,
+    "string": 2000, "markdown": 20000,
+    "list": 50,
+    "depth": 5,
+    "id": 64
+  },
+  "structural_roles": [
+    "results",
+    "filters"
+  ],
+  "types": {
+    "announcement": {
+      "regions": [
+        "top"
+      ],
+      "max": 1,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "static",
+        "rotating"
+      ],
+      "content": [
+        "messages"
+      ],
+      "style": [
+        "interval",
+        "arrows"
+      ]
+    },
+    "header": {
+      "regions": [
+        "top"
+      ],
+      "max": 1,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "logo-left",
+        "logo-center",
+        "minimal"
+      ],
+      "content": [
+        "logo_text",
+        "logo_image",
+        "links",
+        "cart_url"
+      ],
+      "style": [
+        "show_logo",
+        "show_logo_text",
+        "search",
+        "sticky"
+      ]
+    },
+    "hero": {
+      "regions": [
+        "lead"
+      ],
+      "max": 1,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "centered",
+        "media-right",
+        "media-left",
+        "background"
+      ],
+      "content": [
+        "eyebrow",
+        "title",
+        "subtitle",
+        "image",
+        "buttons",
+        "chips",
+        "meta"
+      ],
+      "style": [
+        "background",
+        "title_size",
+        "align",
+        "count_chip",
+        "search"
+      ]
+    },
+    "banner": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "image",
+        "text"
+      ],
+      "content": [
+        "image",
+        "text",
+        "link"
+      ],
+      "style": [
+        "height",
+        "align"
+      ]
+    },
+    "info-strip": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "inline",
+        "cards"
+      ],
+      "content": [
+        "items"
+      ],
+      "style": []
+    },
+    "feature-cards": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "grid-2",
+        "grid-3",
+        "carousel"
+      ],
+      "content": [
+        "title",
+        "cards"
+      ],
+      "style": [
+        "image_ratio"
+      ]
+    },
+    "link-cards": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "grid-2",
+        "grid-4"
+      ],
+      "content": [
+        "title",
+        "cards"
+      ],
+      "style": [
+        "image_ratio"
+      ]
+    },
+    "image-text": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "image-left",
+        "image-right",
+        "full-bleed"
+      ],
+      "content": [
+        "image",
+        "eyebrow",
+        "title",
+        "text",
+        "buttons"
+      ],
+      "style": [
+        "image_ratio"
+      ]
+    },
+    "event-list": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "numbered",
+        "cards"
+      ],
+      "content": [
+        "title",
+        "items",
+        "source",
+        "mapping",
+        "view_all"
+      ],
+      "style": []
+    },
+    "content": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "markdown"
+      ],
+      "content": [
+        "markdown"
+      ],
+      "style": [
+        "width",
+        "align"
+      ]
+    },
+    "spacer": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "default"
+      ],
+      "content": [],
+      "style": [
+        "height"
+      ]
+    },
+    "product-rail": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": 4,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "row",
+        "carousel",
+        "grid"
+      ],
+      "content": [
+        "title",
+        "source",
+        "query",
+        "filters",
+        "sort",
+        "count",
+        "shop_all"
+      ],
+      "style": [
+        "card"
+      ]
+    },
+    "newsletter": {
+      "regions": [
+        "tail",
+        "bottom"
+      ],
+      "max": 1,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "inline",
+        "card"
+      ],
+      "content": [
+        "title",
+        "text",
+        "action",
+        "button_label"
+      ],
+      "style": []
+    },
+    "filters": {
+      "regions": [
+        "aside",
+        "main"
+      ],
+      "max": 1,
+      "kinds": [
+        "search"
+      ],
+      "variants": [
+        "sidebar",
+        "top-bar",
+        "drawer"
+      ],
+      "content": [],
+      "style": [
+        "show_count",
+        "sort_in_bar"
+      ],
+      "requires": "results",
+      "variant_regions": {
+        "sidebar": [
+          "aside"
+        ],
+        "top-bar": [
+          "main"
+        ],
+        "drawer": [
+          "main"
+        ]
+      }
+    },
+    "results": {
+      "regions": [
+        "main"
+      ],
+      "max": 1,
+      "min_search": 1,
+      "kinds": [
+        "search"
+      ],
+      "variants": [
+        "grid",
+        "list"
+      ],
+      "content": [],
+      "style": []
+    },
+    "footer": {
+      "regions": [
+        "bottom"
+      ],
+      "max": 1,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "simple",
+        "columns"
+      ],
+      "content": [
+        "text",
+        "columns",
+        "social",
+        "legal"
+      ],
+      "style": []
+    },
+    "columns": {
+      "regions": [
+        "lead",
+        "main",
+        "tail"
+      ],
+      "max": null,
+      "kinds": [
+        "search",
+        "content"
+      ],
+      "variants": [
+        "equal",
+        "wide-left",
+        "wide-right"
+      ],
+      "content": [],
+      "style": [
+        "gap",
+        "stack_below"
+      ],
+      "container": true
+    }
+  },
+  "not_in_columns": [
+    "announcement",
+    "header",
+    "hero",
+    "filters",
+    "results",
+    "newsletter",
+    "footer",
+    "columns"
+  ],
+  "url_keys": [
+    "image",
+    "logo_image",
+    "link",
+    "url",
+    "href",
+    "cart_url",
+    "action"
+  ]
+}

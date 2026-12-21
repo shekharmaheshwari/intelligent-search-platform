@@ -6,6 +6,7 @@
  */
 import type { PageRecord, PageConfig } from '../types.js';
 import { authHeaders, markUnauthorized } from '../auth.js';
+import { cssProblemsFrom } from './siteCssRepository.js';
 
 const BASE = import.meta.env.PUBLIC_ISP_API_URL ?? 'http://localhost:8001';
 
@@ -23,7 +24,12 @@ async function _request<T>(method: string, path: string, body?: unknown): Promis
   if (!res.ok) {
     if (res.status === 401) markUnauthorized();
     let detail = '';
-    try { const d = (await res.json()).detail; if (typeof d === 'string') detail = d; } catch { /* not JSON */ }
+    try {
+      const d = (await res.json()).detail;
+      const problems = cssProblemsFrom(d);
+      if (typeof d === 'string') detail = d;
+      else if (problems) detail = `Custom CSS: ${problems.map(p => (p.line ? `line ${p.line}: ` : '') + p.message).join('; ')}`;
+    } catch { /* not JSON */ }
     throw new PagesError(res.status, detail || (res.status === 401
       ? 'Your ISP sign-in is missing or has expired.'
       : `Pages ${method} ${path} → HTTP ${res.status}`));

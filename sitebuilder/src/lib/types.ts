@@ -1,5 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
+import type { CustomCss } from './styles/customCss.js';
+import type { PageLayout } from './layout/schema.js';
 export interface CardConfig {
   image_field:    string;
   title_field:    string;
@@ -12,7 +14,7 @@ export interface CardConfig {
 }
 
 export interface GridConfig {
-  desktop:  2 | 3 | 4;
+  desktop:  2 | 3 | 4 | 5;
   tablet:   1 | 2 | 3;
   mobile:   1 | 2;
   per_page: 6 | 9 | 12 | 24;
@@ -44,7 +46,8 @@ export interface FeaturesConfig {
 }
 
 export type PageWidth = 'narrow' | 'standard' | 'wide' | 'full';
-export type FontKey   = 'inter' | 'system' | 'dm_sans' | 'poppins' | 'lora' | 'playfair';
+export type FontKey   = 'inter' | 'system' | 'dm_sans' | 'poppins' | 'lora' | 'playfair'
+  | 'oswald' | 'work_sans' | 'anonymous_pro' | 'inter_tight' | 'space_grotesk';
 
 /** Look of the published page. Defaults reproduce the built-in style. */
 export interface ThemeConfig {
@@ -95,6 +98,19 @@ export interface ThemeConfig {
   title_lines:  1 | 2 | 3;
   text_align:   'left' | 'center';
   hover_effect: boolean;
+  /** Headings and body text; '' = use `font`. */
+  font_heading:   FontKey | '';
+  font_body:      FontKey | '';
+  eyebrow_case:   'upper' | 'none';
+  chip_style:     'outline' | 'filled' | 'soft';
+  /** Background of the top filter bar ('' = surface). */
+  filter_bar_bg:  string;
+  badge_position: 'top-left' | 'top-right' | 'bottom-left';
+  in_stock:       string;
+  low_stock:      string;
+  sold_out:       string;
+  /** Result cards: image, title and price, or the image alone. */
+  card_layout:    'standard' | 'image-only';
 }
 
 export function defaultTheme(): ThemeConfig {
@@ -140,6 +156,16 @@ export function defaultTheme(): ThemeConfig {
     title_lines:  2,
     text_align:   'left',
     hover_effect: true,
+    font_heading:   '',
+    font_body:      '',
+    eyebrow_case:   'upper',
+    chip_style:     'outline',
+    filter_bar_bg:  '',
+    badge_position: 'top-left',
+    in_stock:       '#15803d',
+    low_stock:      '#b45309',
+    sold_out:       '#b91c1c',
+    card_layout:    'standard',
   };
 }
 
@@ -176,6 +202,18 @@ export interface PageConfig {
   footer_text:  string;
   /** Pipeline pages: settings per tab, keyed by the source's index id. */
   tabs:         Record<string, TabConfig>;
+  /** Sections in regions (lib/layout). Null/absent = derived from `blocks` (lib/layout/legacy.ts). */
+  layout?:      PageLayout | null;
+  custom_css?:  CustomCss | null;
+  /** CSS of the applied theme package (isp-theme layer); compiled on save. */
+  theme_css?:   CustomCss | null;
+  /** Site CSS (isp-site layer), set when a page is shown as part of its site. */
+  site_css?:    CustomCss | null;
+  /** Search pages run a search; content pages (in a site) don't. */
+  kind?:        'search' | 'content';
+  site_id?:     string;
+  /** Roles of the site's shared sections hidden on this page. */
+  hidden_shared?: string[];
 }
 
 export interface PageRecord {

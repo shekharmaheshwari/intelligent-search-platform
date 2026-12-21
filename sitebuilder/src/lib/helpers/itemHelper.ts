@@ -43,6 +43,17 @@ export function inStock(item: Record<string, any>): boolean {
   return field(item, 'in_stock') !== false;
 }
 
+/** At or below this many units, an in-stock item shows "Low stock". */
+export const LOW_STOCK_AT = 5;
+
+/** in / low / out, from `in_stock` and an inventory count when the index has one. */
+export function stockLevel(item: Record<string, any>): 'in' | 'low' | 'out' {
+  if (!inStock(item)) return 'out';
+  const n = Number(field(item, 'inventory_quantity') ?? field(item, 'stock_quantity'));
+  if (Number.isFinite(n) && n <= 0) return 'out';
+  return Number.isFinite(n) && n <= LOW_STOCK_AT ? 'low' : 'in';
+}
+
 export function formatPrice(v: unknown): string {
   const n = Number(v);
   if (v == null || v === '' || Number.isNaN(n)) return '';

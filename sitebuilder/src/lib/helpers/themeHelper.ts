@@ -9,6 +9,11 @@ export const FONTS: Record<FontKey, { label: string; stack: string; google?: str
   poppins:  { label: 'Poppins',          stack: "'Poppins', system-ui, sans-serif",          google: 'Poppins:wght@400;500;600;700;800' },
   lora:     { label: 'Lora (serif)',     stack: "'Lora', Georgia, serif",                    google: 'Lora:wght@400;500;600;700' },
   playfair: { label: 'Playfair (serif)', stack: "'Playfair Display', Georgia, serif",        google: 'Playfair+Display:wght@400;500;600;700;800' },
+  oswald:        { label: 'Oswald (condensed)',  stack: "'Oswald', 'Arial Narrow', sans-serif",     google: 'Oswald:wght@400;500;600;700' },
+  work_sans:     { label: 'Work Sans',           stack: "'Work Sans', system-ui, sans-serif",       google: 'Work+Sans:wght@400;500;600;700;800' },
+  anonymous_pro: { label: 'Anonymous Pro (mono)', stack: "'Anonymous Pro', ui-monospace, monospace", google: 'Anonymous+Pro:wght@400;700' },
+  inter_tight:   { label: 'Inter Tight',         stack: "'Inter Tight', system-ui, sans-serif",     google: 'Inter+Tight:wght@400;500;600;700;800' },
+  space_grotesk: { label: 'Space Grotesk',       stack: "'Space Grotesk', system-ui, sans-serif",   google: 'Space+Grotesk:wght@400;500;600;700' },
 };
 
 export const PAGE_WIDTHS: Record<PageWidth, { label: string; css: string }> = {
@@ -26,6 +31,23 @@ const RATIOS = { square: '1 / 1', portrait: '4 / 5', landscape: '4 / 3' } as con
 export function fontHref(font: FontKey | undefined): string | null {
   const g = FONTS[font ?? 'inter']?.google;
   return g ? `https://fonts.googleapis.com/css2?family=${g}&display=swap` : null;
+}
+
+/** Heading and body fonts; '' (or unknown) falls back to the theme's single `font`. */
+export function themeFonts(t: Partial<Pick<ThemeConfig, 'font' | 'font_heading' | 'font_body'>> | undefined):
+  { heading: FontKey; body: FontKey } {
+  const base: FontKey = t?.font && FONTS[t.font] ? t.font : 'inter';
+  const pick = (k: FontKey | '' | undefined): FontKey => (k && FONTS[k] ? k : base);
+  return { heading: pick(t?.font_heading), body: pick(t?.font_body) };
+}
+
+/** One Google Fonts URL for every web font the theme uses, or null when none. */
+export function themeFontsHref(t: Parameters<typeof themeFonts>[0]): string | null {
+  const { heading, body } = themeFonts(t);
+  const families = [...new Set([body, heading])].map(k => FONTS[k].google).filter(Boolean);
+  return families.length
+    ? `https://fonts.googleapis.com/css2?${families.map(f => `family=${f}`).join('&')}&display=swap`
+    : null;
 }
 
 /** A colour scheme sets the accent and the three base colours together. */
@@ -135,6 +157,17 @@ export function themeStyle(t: ThemeConfig, accentRaw: string): string {
   const hero = t.hero_style === 'custom'
     ? custom(t.hero_bg, t.hero_fg, '#eef2ff', '#111827')
     : t.hero_style === 'accent' ? { bg: accent, fg: onAccent } : { bg: surface, fg: text };
+  const fonts = themeFonts(t);
+  const badgeAt = {
+    'top-left':    ['10px', '10px', 'auto', 'auto'],
+    'top-right':   ['10px', 'auto', '10px', 'auto'],
+    'bottom-left': ['auto', '10px', 'auto', '10px'],
+  }[t.badge_position] ?? ['10px', '10px', 'auto', 'auto'];
+  const chip = {
+    outline: { bg: 'transparent', fg: 'currentColor', border: 'currentColor' },
+    filled:  { bg: accent, fg: onAccent, border: accent },
+    soft:    { bg: `color-mix(in srgb, ${accent} 12%, ${surface})`, fg: text, border: 'transparent' },
+  }[t.chip_style] ?? { bg: 'transparent', fg: 'currentColor', border: 'currentColor' };
   const priceColor = t.price_color === 'accent' ? accent
     : t.price_color === 'custom' ? safeColor(t.price_hex, text) : text;
 
@@ -147,7 +180,9 @@ export function themeStyle(t: ThemeConfig, accentRaw: string): string {
     '--text-muted':      `color-mix(in srgb, ${text} 60%, ${surface})`,
     '--border':          `color-mix(in srgb, ${text} 11%, ${surface})`,
     '--surface-sunken':  `color-mix(in srgb, ${text} 4%, ${surface})`,
-    '--font':            FONTS[t.font]?.stack ?? FONTS.inter.stack,
+    '--font':            FONTS[fonts.body].stack,
+    '--font-body':       FONTS[fonts.body].stack,
+    '--font-heading':    FONTS[fonts.heading].stack,
     '--content-max':     PAGE_WIDTHS[t.page_width]?.css ?? '1360px',
     '--side-pad':        SIDE_PADDING[t.side_padding] ?? SIDE_PADDING.normal,
     '--gap':             compact ? '12px' : '20px',
@@ -181,6 +216,18 @@ export function themeStyle(t: ThemeConfig, accentRaw: string): string {
     '--footer-fg':       footer.fg,
     '--announce-bg':     announce.bg,
     '--announce-fg':     announce.fg,
+    '--badge-top':       badgeAt[0],
+    '--badge-left':      badgeAt[1],
+    '--badge-right':     badgeAt[2],
+    '--badge-bottom':    badgeAt[3],
+    '--in-stock':        safeColor(t.in_stock, '#15803d'),
+    '--low-stock':       safeColor(t.low_stock, '#b45309'),
+    '--sold-out':        safeColor(t.sold_out, '#b91c1c'),
+    '--eyebrow-case':    t.eyebrow_case === 'none' ? 'none' : 'uppercase',
+    '--chip-bg':         chip.bg,
+    '--chip-fg':         chip.fg,
+    '--chip-border':     chip.border,
+    '--filter-bar-bg':   t.filter_bar_bg ? safeColor(t.filter_bar_bg, surface) : surface,
   };
   // Native controls (checkboxes, selects, scrollbars) follow the page's lightness.
   vars['color-scheme'] = isDark(bg) ? 'dark' : 'light';

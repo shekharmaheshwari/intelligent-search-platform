@@ -43,7 +43,7 @@
 
 {#if item}
   <div class="qv-overlay" on:click={close} role="presentation"></div>
-  <div class="qv" role="dialog" aria-modal="true" aria-label={title} style="--accent:{accent}">
+  <div class="qv" role="dialog" aria-modal="true" aria-label={title}>
     <button class="qv-close" on:click={close} aria-label="Close">✕</button>
 
     <div class="qv-gallery">

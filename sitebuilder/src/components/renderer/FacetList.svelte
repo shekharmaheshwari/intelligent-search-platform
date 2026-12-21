@@ -19,10 +19,10 @@
 </script>
 
 {#if showPrice}
-  <div class="facet-group">
-    <h4 class="facet-title">Price</h4>
+  <div class="facet-group isp-facets__group">
+    <h4 class="facet-title isp-facets__title">Price</h4>
     {#each PRICE_BANDS as band}
-      <label class="facet-opt">
+      <label class="facet-opt isp-facets__item">
         <input type="checkbox" checked={$priceBands.includes(band.key)} on:change={() => togglePriceBand(band.key)} />
         {band.label}
       </label>
@@ -34,10 +34,10 @@
   {@const opts = $facets[field] ?? []}
   {#if opts.length}
     {@const selected = $activeFilters[field] ?? []}
-    <div class="facet-group">
-      <h4 class="facet-title">{label(field)}</h4>
+    <div class="facet-group isp-facets__group">
+      <h4 class="facet-title isp-facets__title">{label(field)}</h4>
       {#each (expanded[field] ? opts : opts.slice(0, INIT_SHOW)) as opt}
-        <label class="facet-opt" class:facet-empty={opt.count === 0 && !selected.includes(opt.value)}>
+        <label class="facet-opt isp-facets__item" class:facet-empty={opt.count === 0 && !selected.includes(opt.value)}>
           <input type="checkbox"
                  checked={selected.includes(opt.value)}
                  on:change={() => toggleFilter(field, opt.value)} />

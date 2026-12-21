@@ -76,7 +76,7 @@
 </script>
 
 {#if state !== 'hidden'}
-  <section class="overview" style="--accent:{accent}" aria-live="polite">
+  <section class="overview isp-overview" aria-live="polite">
     <header class="ov-head">
       <span class="ov-title">✦ AI Overview</span>
       {#if state === 'done'}
