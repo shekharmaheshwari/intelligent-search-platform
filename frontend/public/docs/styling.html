@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Styling reference — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Styling reference</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#rules">How custom CSS applies</a></li>
+        <li><a href="#classes">Classes</a></li>
+        <li><a href="#content">Content sections</a></li>
+        <li><a href="#variables">Variables</a></li>
+        <li><a href="#sections">Section types</a></li>
+      </ul>
+    </nav>
+    <div class="content">
+      <a class="back-link" href="siteBuilder.html">← Site Builder</a>
+      <h1>Styling reference</h1>
+      <p class="page-subtitle">Class names and CSS variables that theme, site and page CSS can rely on. Generated from the Site Builder source; renaming or removing one is a breaking change.</p>
+
+      <h2 id="rules">How custom CSS applies</h2>
+      <p>Published pages put their styles in cascade layers, lowest first:</p>
+      <pre>@layer isp-base, isp-sections, isp-theme, isp-site, isp-page;</pre>
+      <ul>
+        <li><strong>Theme CSS</strong> (from a theme package) is in <code>isp-theme</code>, <strong>site CSS</strong> in <code>isp-site</code>, <strong>page CSS</strong> in <code>isp-page</code>. A later layer wins, whatever the selector.</li>
+        <li>The backend compiles CSS or SCSS when you save. Every rule is scoped to <code>.isp-page</code>, and <code>@keyframes</code> and other names get the prefix <code>isp-&lt;owner&gt;-</code>.</li>
+        <li>Allowed at-rules: <code>@media</code>, <code>@supports</code>, <code>@container</code>, <code>@keyframes</code>, <code>@font-face</code>, <code>@layer</code> (so no <code>@import</code>). <code>url()</code> may point only to an uploaded ISP asset (<code>/v1/assets/…</code>) or a small <code>data:</code> image; <code>expression()</code> and <code>env()</code> are refused. Up to 50&nbsp;KB of source. The editor lists every problem with its line.</li>
+        <li>Set variables on <code>.isp-page</code>: <code>.isp-page { --accent: #2f6b3a; }</code>.</li>
+        <li>Every section is wrapped in <code>.isp-section</code> with <code>data-type</code>, <code>data-role</code>, <code>data-variant</code> and <code>data-section</code> (its id), e.g. <code>.isp-section[data-role="hero"]</code>.</li>
+      </ul>
+
+      <h2 id="classes">Classes</h2>
+      <table>
+        <thead><tr><th>Class</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>.isp-page</code></td><td>Page root; carries the CSS variables. Custom CSS is scoped to it.</td></tr>
+          <tr><td><code>.isp-region--main</code></td><td>Main column beside the aside (results and anything placed in main).</td></tr>
+          <tr><td><code>.isp-section</code></td><td>Wrapper of every section; has data-section, data-role, data-type, data-variant. Takes no box.</td></tr>
+          <tr><td><code>.isp-announcement</code></td><td>Announcement bar.</td></tr>
+          <tr><td><code>.isp-header</code></td><td>Header bar.</td></tr>
+          <tr><td><code>.isp-header__logo</code></td><td>Logo image and store name.</td></tr>
+          <tr><td><code>.isp-header__search</code></td><td>Header search box.</td></tr>
+          <tr><td><code>.isp-hero</code></td><td>Hero section.</td></tr>
+          <tr><td><code>.isp-hero__title</code></td><td>Hero title.</td></tr>
+          <tr><td><code>.isp-hero__subtitle</code></td><td>Hero subtitle.</td></tr>
+          <tr><td><code>.isp-hero__media</code></td><td>Hero image.</td></tr>
+          <tr><td><code>.isp-filters</code></td><td>Filters (sidebar variant: the aside panel).</td></tr>
+          <tr><td><code>.isp-facets__group</code></td><td>One facet field.</td></tr>
+          <tr><td><code>.isp-facets__title</code></td><td>Facet field heading.</td></tr>
+          <tr><td><code>.isp-facets__item</code></td><td>One facet value (checkbox + label).</td></tr>
+          <tr><td><code>.isp-results__toolbar</code></td><td>Result count, filters button and sort.</td></tr>
+          <tr><td><code>.isp-results</code></td><td>Product grid.</td></tr>
+          <tr><td><code>.isp-card</code></td><td>Product card.</td></tr>
+          <tr><td><code>.isp-card__media</code></td><td>Card image area.</td></tr>
+          <tr><td><code>.isp-card__badge</code></td><td>Card badge.</td></tr>
+          <tr><td><code>.isp-card__body</code></td><td>Card text area.</td></tr>
+          <tr><td><code>.isp-card__subtitle</code></td><td>Card subtitle (e.g. vendor).</td></tr>
+          <tr><td><code>.isp-card__title</code></td><td>Card title.</td></tr>
+          <tr><td><code>.isp-card__price</code></td><td>Card price.</td></tr>
+          <tr><td><code>.isp-card__stock</code></td><td>Stock label.</td></tr>
+          <tr><td><code>.isp-pagination</code></td><td>Pagination.</td></tr>
+          <tr><td><code>.isp-footer</code></td><td>Footer.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="content">Content sections</h2>
+      <p>Each content section also has a modifier class for its variant, <code>.isp-&lt;type&gt;--&lt;variant&gt;</code>.</p>
+      <table>
+        <thead><tr><th>Class</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>.isp-info-strip</code></td><td>Info strip (hours, address…). Modifier per variant: --inline, --cards.</td></tr>
+          <tr><td><code>.isp-info-strip__item</code></td><td>One info item.</td></tr>
+          <tr><td><code>.isp-feature-cards</code></td><td>Feature cards. Modifiers: --grid-2, --grid-3, --carousel.</td></tr>
+          <tr><td><code>.isp-feature-cards__card</code></td><td>One feature card.</td></tr>
+          <tr><td><code>.isp-link-cards</code></td><td>Link ("pathway") cards. Modifiers: --grid-2, --grid-4.</td></tr>
+          <tr><td><code>.isp-link-cards__card</code></td><td>One link card.</td></tr>
+          <tr><td><code>.isp-image-text</code></td><td>Image with text. Modifiers: --image-left, --image-right, --full-bleed.</td></tr>
+          <tr><td><code>.isp-image-text__title</code></td><td>Its title.</td></tr>
+          <tr><td><code>.isp-event-list</code></td><td>Event list. Modifiers: --numbered, --cards.</td></tr>
+          <tr><td><code>.isp-event-list__item</code></td><td>One event.</td></tr>
+          <tr><td><code>.isp-product-rail</code></td><td>Product rail (cards are isp-card). Modifiers: --row, --carousel, --grid.</td></tr>
+          <tr><td><code>.isp-product-rail__title</code></td><td>Rail title.</td></tr>
+          <tr><td><code>.isp-product-rail__all</code></td><td>"Shop all" link.</td></tr>
+          <tr><td><code>.isp-columns</code></td><td>Columns container. Modifiers: --equal, --wide-left, --wide-right.</td></tr>
+          <tr><td><code>.isp-columns__column</code></td><td>One column; has data-column (1–4).</td></tr>
+          <tr><td><code>.isp-content</code></td><td>Text (markdown) section.</td></tr>
+          <tr><td><code>.isp-banner</code></td><td>Banner. Modifiers: --image, --text.</td></tr>
+          <tr><td><code>.isp-banner__text</code></td><td>Banner text.</td></tr>
+          <tr><td><code>.isp-newsletter</code></td><td>Newsletter sign-up. Modifiers: --inline, --card.</td></tr>
+          <tr><td><code>.isp-spacer</code></td><td>Empty space.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="variables">Variables</h2>
+      <table>
+        <thead><tr><th>Variable</th><th>What it sets</th></tr></thead>
+        <tbody>
+          <tr><td><code>--accent</code></td><td>Accent colour (buttons, links, focus).</td></tr>
+          <tr><td><code>--on-accent</code></td><td>Text on accent backgrounds.</td></tr>
+          <tr><td><code>--bg</code></td><td>Page background.</td></tr>
+          <tr><td><code>--surface</code></td><td>Cards, sidebar, header, search bar.</td></tr>
+          <tr><td><code>--text</code></td><td>Main text colour.</td></tr>
+          <tr><td><code>--text-muted</code></td><td>Secondary text.</td></tr>
+          <tr><td><code>--border</code></td><td>Borders and dividers.</td></tr>
+          <tr><td><code>--font</code></td><td>Body font stack.</td></tr>
+          <tr><td><code>--font-heading</code></td><td>Heading font stack (titles, section headings).</td></tr>
+          <tr><td><code>--font-body</code></td><td>Body font stack when headings use another font.</td></tr>
+          <tr><td><code>--in-stock</code></td><td>In-stock label colour.</td></tr>
+          <tr><td><code>--low-stock</code></td><td>Low-stock label colour.</td></tr>
+          <tr><td><code>--sold-out</code></td><td>Sold-out label colour.</td></tr>
+          <tr><td><code>--radius-card</code></td><td>Card corner radius.</td></tr>
+          <tr><td><code>--btn-radius</code></td><td>Button and input corner radius.</td></tr>
+          <tr><td><code>--gap</code></td><td>Grid gap.</td></tr>
+          <tr><td><code>--section-pad</code></td><td>Vertical padding between page areas.</td></tr>
+          <tr><td><code>--content-max</code></td><td>Maximum content width.</td></tr>
+          <tr><td><code>--nav-bg</code></td><td>Header background.</td></tr>
+          <tr><td><code>--nav-fg</code></td><td>Header text.</td></tr>
+          <tr><td><code>--hero-bg</code></td><td>Hero background (accent / custom heroes).</td></tr>
+          <tr><td><code>--hero-fg</code></td><td>Hero text (accent / custom heroes).</td></tr>
+          <tr><td><code>--footer-bg</code></td><td>Footer background.</td></tr>
+          <tr><td><code>--footer-fg</code></td><td>Footer text.</td></tr>
+          <tr><td><code>--badge-bg</code></td><td>Card badge background.</td></tr>
+          <tr><td><code>--badge-fg</code></td><td>Card badge text.</td></tr>
+          <tr><td><code>--price-color</code></td><td>Card price colour.</td></tr>
+          <tr><td><code>--announce-bg</code></td><td>Announcement bar background.</td></tr>
+          <tr><td><code>--announce-fg</code></td><td>Announcement bar text.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="sections">Section types</h2>
+      <p>Where each section type can go, and its variants. Regions: <code>top</code>, <code>lead</code>, <code>aside</code>, <code>main</code>, <code>tail</code>, <code>bottom</code>.</p>
+      <table>
+        <thead><tr><th>Type</th><th>Regions</th><th>Variants</th></tr></thead>
+        <tbody>
+          <tr><td><code>announcement</code></td><td>top</td><td><code>static</code> <code>rotating</code></td></tr>
+          <tr><td><code>header</code></td><td>top</td><td><code>logo-left</code> <code>logo-center</code> <code>minimal</code></td></tr>
+          <tr><td><code>hero</code></td><td>lead</td><td><code>centered</code> <code>media-right</code> <code>media-left</code> <code>background</code></td></tr>
+          <tr><td><code>banner</code></td><td>lead, main, tail</td><td><code>image</code> <code>text</code></td></tr>
+          <tr><td><code>info-strip</code></td><td>lead, main, tail</td><td><code>inline</code> <code>cards</code></td></tr>
+          <tr><td><code>feature-cards</code></td><td>lead, main, tail</td><td><code>grid-2</code> <code>grid-3</code> <code>carousel</code></td></tr>
+          <tr><td><code>link-cards</code></td><td>lead, main, tail</td><td><code>grid-2</code> <code>grid-4</code></td></tr>
+          <tr><td><code>image-text</code></td><td>lead, main, tail</td><td><code>image-left</code> <code>image-right</code> <code>full-bleed</code></td></tr>
+          <tr><td><code>event-list</code></td><td>lead, main, tail</td><td><code>numbered</code> <code>cards</code></td></tr>
+          <tr><td><code>content</code></td><td>lead, main, tail</td><td><code>markdown</code></td></tr>
+          <tr><td><code>spacer</code></td><td>lead, main, tail</td><td><code>default</code></td></tr>
+          <tr><td><code>product-rail</code></td><td>lead, main, tail</td><td><code>row</code> <code>carousel</code> <code>grid</code></td></tr>
+          <tr><td><code>newsletter</code></td><td>tail, bottom</td><td><code>inline</code> <code>card</code></td></tr>
+          <tr><td><code>filters</code></td><td>aside, main</td><td><code>sidebar</code> <code>top-bar</code> <code>drawer</code></td></tr>
+          <tr><td><code>results</code></td><td>main</td><td><code>grid</code> <code>list</code></td></tr>
+          <tr><td><code>footer</code></td><td>bottom</td><td><code>simple</code> <code>columns</code></td></tr>
+          <tr><td><code>columns</code></td><td>lead, main, tail</td><td><code>equal</code> <code>wide-left</code> <code>wide-right</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>

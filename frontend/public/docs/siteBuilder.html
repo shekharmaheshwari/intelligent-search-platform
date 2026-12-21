@@ -78,6 +78,7 @@
         <li><a href="index.html">← All docs</a></li>
         <li><a href="#what">What it is</a></li>
         <li><a href="#pipelines">Pages on a pipeline</a></li>
+        <li><a href="#design">Sections, themes &amp; sites</a></li>
         <li><a href="#fit">How it fits in</a></li>
         <li><a href="#run">Run</a></li>
         <li><a href="#config">Configuration</a></li>
@@ -143,6 +144,17 @@
         The search controller only uses that interface.
       </p>
 
+      <h2 id="design">Sections, themes and sites</h2>
+      <ul>
+        <li><strong>Sections.</strong> A page is a list of sections placed in regions (top, lead, side column, main, below results, bottom). In <em>Layout &amp; sections</em> you add, order, hide and edit them, and pick each one's style (variant). Content sections: info strip, feature cards, link cards, image and text, events, newsletter, banner, text (markdown), spacer, columns, and product rails. The builder and the API apply the same rules, so a layout the builder accepts also saves.</li>
+        <li><strong>Preview.</strong> <em>Preview</em> shows the real published page with your unsaved changes, at desktop, tablet and phone widths.</li>
+        <li><strong>Themes.</strong> A theme package holds colours, fonts, card style, section layouts and theme CSS. Apply a built-in theme, one from your library, or an imported JSON file; undo goes back. The page keeps its own text and images, and the theme's sample text shows in the preview only, until you edit it.</li>
+        <li><strong>Custom CSS / SCSS.</strong> Theme, site and page CSS are compiled and checked by the API when you save, scoped to the page, and layered so page CSS beats site CSS, which beats theme CSS. See the <a href="styling.html">styling reference</a> for the class names and variables you can rely on.</li>
+        <li><strong>Page templates.</strong> Start a content page from <em>Home</em>, <em>About / Visit</em> or <em>Landing</em>.</li>
+        <li><strong>Sites.</strong> A site (<em>Sites</em> in the pages console) groups pages under one look and a shared header, footer and announcement, with a home page and a search page. It's published at <code>/s/&lt;site&gt;</code> (home) and <code>/s/&lt;site&gt;/&lt;page&gt;</code>. The header search on any page goes to the search page. Content pages need no index. <em>Start from “Home”</em> creates a site with a ready home page.</li>
+        <li><strong>Product rails</strong> run a search on the server when the page is rendered, using their own source or the site's default source. Limits: up to 4 rails per page, 24 products each, 1.5&nbsp;s per search and 2.5&nbsp;s for all of them. A rail that fails, runs late or finds nothing is hidden. Results are cached for 60&nbsp;s and are the same for every visitor (no session or shopper history is sent). <em>Shop all</em> goes to the site's search page with the rail's query.</li>
+      </ul>
+
       <h2 id="fit">How it fits into ISP</h2>
       <table>
         <thead><tr><th>Part</th><th>Where</th></tr></thead>
@@ -199,6 +211,10 @@ npm test                                # vitest (tests/)</pre>
           <tr><td>GET</td><td><code>/v1/pages/{id}/public</code></td><td>Get a published page's config. <strong>No auth.</strong></td></tr>
           <tr><td>PUT</td><td><code>/v1/pages/{id}</code></td><td>Replace a page's config.</td></tr>
           <tr><td>DELETE</td><td><code>/v1/pages/{id}</code></td><td>Delete a page. 204.</td></tr>
+          <tr><td>POST</td><td><code>/v1/site-css/preview</code></td><td>Compile and check CSS or SCSS for an owner (theme, site, page); 422 lists every problem.</td></tr>
+          <tr><td>GET / POST</td><td><code>/v1/site-themes</code></td><td>Theme library: list and save theme packages. <code>POST /validate</code> checks a package; <code>GET / PUT / DELETE /{id}</code>.</td></tr>
+          <tr><td>GET / POST</td><td><code>/v1/sites</code></td><td>Sites: list and create; <code>GET / PUT / DELETE /{id}</code>. Saving re-checks every page in the site.</td></tr>
+          <tr><td>GET</td><td><code>/v1/sites/{site}/home/public</code>, <code>/v1/sites/{site}/pages/{page}/public</code></td><td>A site page as published: site, page, search path and source, and a cache key. <strong>No auth.</strong></td></tr>
         </tbody>
       </table>
 
