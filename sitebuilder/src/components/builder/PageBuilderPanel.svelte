@@ -6,7 +6,8 @@
   import { onMount } from 'svelte';
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
-  import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
+  import PreviewPane     from './PreviewPane.svelte';
+  import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines, builderView } from '../../lib/stores/builderStore.js';
   import {
     loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
     loadAllPages, publish as ctrlPublish, removePage as ctrlRemovePage,
@@ -15,10 +16,10 @@
   import { fetchPage } from '../../lib/repository/pagesRepository.js';
   import type { PageRecord } from '../../lib/types.js';
   import { withDefaults } from '../../lib/types.js';
-  import { fontHref } from '../../lib/helpers/themeHelper.js';
+  import { themeFontsHref } from '../../lib/helpers/themeHelper.js';
   import { authRequired, ISP_UI_URL } from '../../lib/auth.js';
 
-  $: fontUrl = fontHref($config.theme?.font);
+  $: fontUrl = themeFontsHref($config.theme);
 
   let pages:      PageRecord[] = [];
   let showPages   = false;
@@ -124,10 +125,14 @@
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
+      <button class="btn-pages" aria-pressed={$builderView === 'preview'}
+              on:click={() => builderView.update(v => (v === 'preview' ? 'canvas' : 'preview'))}>
+        {$builderView === 'preview' ? 'Edit blocks' : 'Preview'}
+      </button>
       <button class="btn-settings" on:click={() => selectedId.set(null)} title="Page settings">
         ⚙
       </button>
-      <button class="btn-publish" on:click={publish} disabled={!choiceValue($config) || $saving}>
+      <button class="btn-publish" on:click={publish} disabled={!(choiceValue($config) || $config.kind === 'content') || $saving}>
         {$saving ? 'Saving…' : $savedPageId ? 'Update' : 'Publish'}
       </button>
     </div>
@@ -169,7 +174,7 @@
 
   <!-- ── Main layout ────────────────────────────────────────────── -->
   <div class="builder-body">
-    <Canvas />
+    {#if $builderView === 'preview'}<PreviewPane />{:else}<Canvas />{/if}
     <PropertiesPanel />
   </div>
 

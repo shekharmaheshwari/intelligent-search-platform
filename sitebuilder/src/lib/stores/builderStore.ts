@@ -8,6 +8,8 @@ export const config      = writable<PageConfig>(defaultPageConfig());
 export const selectedId  = writable<string | null>(null);
 export const savedPageId = writable<string>('');
 export const saving      = writable(false);
+/** Builder centre: the block canvas or the live preview of the real page. */
+export const builderView = writable<'canvas' | 'preview'>('canvas');
 export const saveError   = writable('');
 export const ispIndexes  = writable<ISPIndex[]>([]);
 export const ispPipelines = writable<ISPPipeline[]>([]);

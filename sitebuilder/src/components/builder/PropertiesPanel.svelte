@@ -16,6 +16,12 @@
   import OptionButtons from './OptionButtons.svelte';
   import { facetsFor, isPipelinePage, isSourceTab, tabChat } from '../../lib/search/pageSource.js';
   import ColorField from './ColorField.svelte';
+  import CustomCssPanel from './CustomCssPanel.svelte';
+  import ThemeDetailsPanel from './ThemeDetailsPanel.svelte';
+  import SectionsPanel from './sections/SectionsPanel.svelte';
+  import ThemesPanel from './ThemesPanel.svelte';
+  import PageSitePanel from './PageSitePanel.svelte';
+  import TemplatesPanel from './TemplatesPanel.svelte';
 
   type Opt<K extends keyof ThemeConfig> = { value: ThemeConfig[K]; label: string }[];
   const WIDTHS = Object.entries(PAGE_WIDTHS).map(([value, w]) => ({ value, label: w.label })) as Opt<'page_width'>;
@@ -177,6 +183,12 @@
 
       <span class="hint">Logo, hero, card and footer styles are in each section's settings — click it on the canvas.</span>
       <button class="reset-btn" on:click={() => patchTheme(defaultTheme())}>Reset all style settings</button>
+      <PageSitePanel />
+      <TemplatesPanel />
+      <ThemesPanel />
+      <SectionsPanel />
+      <ThemeDetailsPanel />
+      <CustomCssPanel />
     {/if}
 
     <!-------------------------------- NAV -------------------------------->
@@ -457,7 +469,7 @@
         <div class="cols-row">
           {#each ['Desktop', 'Tablet', 'Mobile'] as label, i}
             {@const key = label.toLowerCase()}
-            {@const opts = i === 0 ? [2,3,4] : i === 1 ? [1,2,3] : [1,2]}
+            {@const opts = i === 0 ? [2,3,4,5] : i === 1 ? [1,2,3] : [1,2]}
             <div class="cols-group">
               <span class="cols-label">{label}</span>
               <div class="cols-btns">

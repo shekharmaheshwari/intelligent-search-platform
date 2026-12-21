@@ -1,0 +1,23 @@
+---
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Builder preview: the real published page, drawn from the builder's draft
+ * config (sent by postMessage from the same origin). Nothing is saved.
+ */
+import PreviewHost from '../../components/preview/PreviewHost.svelte';
+import { BASE_CSS } from '../../lib/styles/baseCss';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style is:inline set:html={BASE_CSS} />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Preview · Site Builder</title>
+</head>
+<body>
+  <PreviewHost client:only="svelte" />
+</body>
+</html>
