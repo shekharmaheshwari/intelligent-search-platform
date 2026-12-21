@@ -13,6 +13,7 @@ Route protection rules (evaluated in order):
      /v1/indexes/{id}/facets                         → open (PLP-facing facet counts, no auth)
      /v1/indexes/{id}/chat, /search/overview         → open (PLP-facing; overview gated by Settings)
      GET /v1/pages/{id}/public                       → open (published Site Builder page config)
+     GET /v1/sites/{site}[/home|/pages/{slug}]/public → open (published site and its pages)
      POST /v1/pipelines/{id}/search/public           → open (pipeline search)
      GET  /v1/pipelines/{id}/public                  → open (pipeline tabs for a storefront)
      Future: enforce X-Api-Key here when API key management UI is built.
@@ -52,6 +53,8 @@ _CHAT_PUBLIC    = re.compile(r"^/v1/indexes/[^/]+/chat$")   # PLP-facing, called
 _OVERVIEW_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/search/overview$")
 # Published Site Builder page config — read-only, shoppers have no ISP login
 _PAGE_PUBLIC     = re.compile(r"^/v1/pages/[^/]+/public$")
+# Published sites: the site and one of its pages (routers/sites.py)
+_SITE_PUBLIC     = re.compile(r"^/v1/sites/[^/]+(/home|/pages/[^/]+)?/public$")
 # Pipelines: shopper search (POST) and the tab list a storefront renders (GET)
 _PIPELINE_SEARCH_PUBLIC = re.compile(r"^/v1/pipelines/[^/]+/search/public$")
 _PIPELINE_PUBLIC        = re.compile(r"^/v1/pipelines/[^/]+/public$")
@@ -86,7 +89,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 or _CHAT_PUBLIC.match(path) or _OVERVIEW_PUBLIC.match(path)):
             return await call_next(request)
 
-        if request.method == "GET" and _PAGE_PUBLIC.match(path):
+        if request.method == "GET" and (_PAGE_PUBLIC.match(path) or _SITE_PUBLIC.match(path)):
             return await call_next(request)
 
         if ((request.method == "POST" and _PIPELINE_SEARCH_PUBLIC.match(path))
