@@ -9,7 +9,7 @@
 
 
 
-# Intelligent Search Platform (ISP)
+# Intelligent Search and Commerce Platform (ISP)
 
 A self-contained search backend that indexes content from REST APIs, websites (sitemap, followed links or a single page), Google Sheets and Shopify stores into [Typesense](https://typesense.org/), generates vector embeddings with a pluggable model ([Voyage AI](https://www.voyageai.com/) by default; OpenAI, RexBERT, or any OpenAI-compatible endpoint selectable in the UI), and exposes hybrid (lexical + semantic) search. Ships with a Svelte management UI, a JavaScript extension pipeline for field normalisation and merchandising, and public API endpoints for external consumers.
 
