@@ -34,12 +34,13 @@ export async function loadConsole(): Promise<void> {
   allPages.set(p);
 }
 
-export function newSite(): void { editingId.set(''); siteDraft.set(blankSite()); siteErrors.set([]); }
+export function newSite(): void { editingId.set(''); siteDraft.set(blankSite()); siteErrors.set([]); siteSaved.set(false); }
 
 export function editSite(rec: SiteRecord): void {
   editingId.set(rec.id);
   siteDraft.set(structuredClone(rec.config));
   siteErrors.set([]);
+  siteSaved.set(false);
 }
 
 export function patchSite(patch: Partial<SiteConfig>): void {

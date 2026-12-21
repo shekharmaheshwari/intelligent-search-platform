@@ -10,7 +10,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    allPages, copyLookFrom, editSite, editingId, loadConsole, newSite, pagesInSite, patchSite, removeSite, saveSite,
+    allPages, editSite, editingId, loadConsole, newSite, pagesInSite, patchSite, removeSite, saveSite,
     siteDraft, siteErrors, siteList, siteSaved, takeSharedFrom,
   } from '../../lib/controller/siteController.js';
   import { ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
@@ -19,18 +19,7 @@
   import { typeLabel } from '../../lib/layout/fields.js';
   import type { PageRecord } from '../../lib/types.js';
   import { createHomeStarter } from '../../lib/sites/homeStarter.js';
-  import { siteLookFrom } from '../../lib/sites/siteTheme.js';
-  import { PRESETS } from '../../themes/index.js';
-  import { listThemes, type ThemeRecord } from '../../lib/repository/themesRepository.js';
-  import type { ThemePackage } from '../../lib/themes/package.js';
-
-  let library: ThemeRecord[] = [];
-  onMount(() => { listThemes().then(l => (library = l)).catch(() => undefined); });
-  function applySiteTheme(key: string) {
-    const pkg: ThemePackage | undefined = key.startsWith('preset:') ? PRESETS[Number(key.slice(7))]
-      : library.find(t => t.id === key.slice(4))?.package;
-    if (pkg && $siteDraft) patchSite(siteLookFrom(pkg, $siteDraft));
-  }
+  import SiteLookPanel from './SiteLookPanel.svelte';
 
   let starterError = '';
   async function startHome() {
@@ -110,23 +99,7 @@
         <label>Address <span class="slug">/s/<input required pattern="[a-z0-9][a-z0-9\-]*" maxlength="63" value={d.slug}
                on:input={e => patchSite({ slug: value(e) })} /></span></label>
 
-        <fieldset>
-          <legend>Look</legend>
-          <label>Copy colours, fonts and theme CSS from
-            <select on:change={e => { const p = pageBy(value(e)); if (p) copyLookFrom(p); e.currentTarget.value = ''; }}>
-              <option value="">Choose a page…</option>
-              {#each $allPages as p}<option value={p.id}>{p.config.page_title} ({p.slug || p.id})</option>{/each}
-            </select>
-          </label>
-          <label>Apply a theme to every page
-            <select aria-label="Site theme" on:change={e => { applySiteTheme(value(e)); e.currentTarget.value = ''; }}>
-              <option value="">Choose a theme…</option>
-              <optgroup label="Built in">{#each PRESETS as t, i}<option value="preset:{i}">{t.name}</option>{/each}</optgroup>
-              {#if library.length}<optgroup label="Your themes">{#each library as t}<option value="lib:{t.id}">{t.name}</option>{/each}</optgroup>{/if}
-            </select>
-          </label>
-          <span class="swatches"><i style="background:{d.accent_color}"></i><i style="background:{d.theme.background}"></i><i style="background:{d.theme.text_color}"></i></span>
-        </fieldset>
+        <SiteLookPanel />
 
         <fieldset>
           <legend>Shared sections</legend>
@@ -207,8 +180,6 @@
   fieldset { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #f3f4f6; border-radius: 8px; }
   legend   { padding: 0 4px; font-size: 12px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
   .hint    { font-size: 12px; color: #9ca3af; }
-  .swatches { display: flex; gap: 4px; }
-  .swatches i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #e5e7eb; }
   .errors  { padding: 8px 8px 8px 24px; background: #fef2f2; color: #991b1b; border-radius: 6px; font-size: 12px; }
   .actions { display: flex; align-items: center; gap: 12px; }
   .secondary { margin-left: auto; padding: 8px 14px; border: 1px solid #c7d2fe; border-radius: 6px; background: #eef2ff; color: #3730a3; font: inherit; cursor: pointer; }
