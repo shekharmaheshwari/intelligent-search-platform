@@ -1,0 +1,76 @@
+---
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * A published site (docs/style.md §6): /s/<site> is its home page,
+ * /s/<site>/<page-slug> any of its pages. The page is drawn with the site's
+ * look and shared sections (lib/sites/compose.ts). The response carries an ETag
+ * from the backend's cache key, so an unchanged page revalidates with a 304.
+ */
+import SearchPage from '../../../components/renderer/SearchPage.svelte';
+import { themeFontsHref, safeImage, safeColor } from '../../../lib/helpers/themeHelper';
+import { BASE_CSS } from '../../../lib/styles/baseCss';
+import { composeSitePage } from '../../../lib/sites/compose';
+import type { SitePagePublic } from '../../../lib/sites/types';
+import { railsForPage } from '../../../lib/rails/serverRails';
+
+const { site, page } = Astro.params;
+const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+const path = page
+  ? `/v1/sites/${encodeURIComponent(site ?? '')}/pages/${encodeURIComponent(page)}/public`
+  : `/v1/sites/${encodeURIComponent(site ?? '')}/home/public`;
+
+let data: SitePagePublic | null = null;
+let error = '';
+try {
+  const res = await fetch(`${API}${path}`);
+  if (res.status === 404) Astro.response.status = 404;
+  if (!res.ok) throw new Error(res.status === 404 ? 'Page not found' : 'This page is unavailable right now.');
+  data = await res.json();
+} catch (e: any) {
+  error = e?.message === 'Page not found' ? e.message : 'This page is unavailable right now.';
+}
+
+const config = data ? composeSitePage(data) : null;
+// Rails are searched now (bounded, cached 60 s); their result is part of the ETag.
+const rails  = data && config ? await railsForPage(API, config, data.page.id, data) : {};
+const railKey = Object.keys(rails).length ? `-${hashRails(rails)}` : '';
+const etag = data ? `W/"${data.cache_key}${railKey}"` : '';
+
+function hashRails(r: object): string {
+  let h = 0;
+  for (const ch of JSON.stringify(r)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+  return (h >>> 0).toString(36);
+}
+if (etag) {
+  Astro.response.headers.set('ETag', etag);
+  Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  if (Astro.request.headers.get('if-none-match') === etag) {
+    return new Response(null, { status: 304, headers: { ETag: etag } });
+  }
+}
+const fontUrl = config ? themeFontsHref(config.theme) : null;
+const favicon = config ? safeImage(config.theme?.logo_image) : '';
+const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
+const title   = data ? `${data.page.config.page_title} · ${data.site.config.name}` : 'Page not found';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style is:inline set:html={BASE_CSS} />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  {fontUrl && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+  {fontUrl && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
+  {fontUrl && <link rel="stylesheet" href={fontUrl} />}
+  {favicon && <link rel="icon" href={favicon} />}
+  {config && <meta name="theme-color" content={safeColor(config.accent_color, '#6366f1')} />}
+</head>
+<body style={bodyBg ? `background:${bodyBg}` : undefined}>
+  {error || !config
+    ? <p style="padding:40px;color:#dc2626">{error}</p>
+    : <SearchPage config={config} searchPath={data?.search_path ?? ''} rails={rails} client:load />
+  }
+</body>
+</html>

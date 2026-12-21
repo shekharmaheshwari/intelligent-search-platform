@@ -45,6 +45,7 @@
       <span class="divider">/</span>
       <span class="section">All Pages</span>
     </div>
+    <a class="btn-new" href="/sites" style="margin-left:auto;margin-right:8px;background:#fff;color:#6366f1;border:1px solid #c7d2fe">Sites</a>
     <a class="btn-new" href="/builder">+ New Page</a>
   </header>
 
