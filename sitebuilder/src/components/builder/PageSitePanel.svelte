@@ -11,6 +11,7 @@
   import { loadSites, setPageKind, setPageSite, sites, toggleHiddenShared } from '../../lib/controller/pageSiteController.js';
   import { typeLabel } from '../../lib/layout/fields.js';
   import OptionButtons from './OptionButtons.svelte';
+  import PageLook from './PageLook.svelte';
 
   const KINDS: { value: 'search' | 'content'; label: string }[] = [
     { value: 'search', label: 'Search page' }, { value: 'content', label: 'Content page' },
@@ -22,6 +23,9 @@
   $: site = $sites.find(s => s.id === $config.site_id);
   $: hidden = new Set($config.hidden_shared ?? []);
 </script>
+
+<!-- Back from the Sites screen: show what was changed there. -->
+<svelte:window on:focus={loadSites} />
 
 <div class="divider"></div>
 <span class="section-label">Page & site</span>
@@ -39,15 +43,16 @@
   </select>
 </div>
 
+<PageLook {site} />
 {#if site}
-  <span class="hint">Uses {site.config.name}'s look. Shared sections:</span>
+  <span class="hint">Shared with every page in the site:</span>
   {#each site.config.shared as s (s.role)}
     <label class="check">
       <input type="checkbox" checked={!hidden.has(s.role)} on:change={e => toggleHiddenShared(s.role, !e.currentTarget.checked)} />
       {typeLabel(s.type)}
     </label>
   {/each}
-  <a class="link" href="/sites?site={site.id}">Edit site</a>
+  <a class="link" href="/sites?site={site.id}" target="_blank" rel="noopener">Edit site</a>
 {:else}
   <a class="link" href="/sites">Manage sites</a>
 {/if}

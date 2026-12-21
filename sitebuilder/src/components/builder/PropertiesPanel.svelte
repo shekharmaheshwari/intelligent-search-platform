@@ -20,6 +20,7 @@
   import ThemeDetailsPanel from './ThemeDetailsPanel.svelte';
   import SectionsPanel from './sections/SectionsPanel.svelte';
   import ThemesPanel from './ThemesPanel.svelte';
+  import { usesSections } from '../../lib/controller/builderViewController.js';
   import PageSitePanel from './PageSitePanel.svelte';
   import TemplatesPanel from './TemplatesPanel.svelte';
 
@@ -131,6 +132,8 @@
                on:input={e => patchConfig({ slug: e.currentTarget.value })} />
       </div>
 
+      {#if $usesSections}<PageSitePanel /><SectionsPanel />{/if}
+
       <div class="divider"></div>
       <span class="section-label">Colours</span>
 
@@ -183,10 +186,10 @@
 
       <span class="hint">Logo, hero, card and footer styles are in each section's settings — click it on the canvas.</span>
       <button class="reset-btn" on:click={() => patchTheme(defaultTheme())}>Reset all style settings</button>
-      <PageSitePanel />
+      {#if !$usesSections}<PageSitePanel />{/if}
       <TemplatesPanel />
       <ThemesPanel />
-      <SectionsPanel />
+      {#if !$usesSections}<SectionsPanel />{/if}
       <ThemeDetailsPanel />
       <CustomCssPanel />
     {/if}

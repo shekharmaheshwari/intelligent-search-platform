@@ -7,11 +7,15 @@
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
   import PreviewPane     from './PreviewPane.svelte';
+  import SampleNotice    from './SampleNotice.svelte';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines, builderView } from '../../lib/stores/builderStore.js';
   import {
     loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
     loadAllPages, publish as ctrlPublish, removePage as ctrlRemovePage,
   } from '../../lib/controller/pageController.js';
+  import { activeView, hasBlocks, openInBestView } from '../../lib/controller/builderViewController.js';
+  import { sites } from '../../lib/controller/pageSiteController.js';
+  import { pageUrl } from '../../lib/sites/pageUrl.js';
   import { choiceValue, parseChoice } from '../../lib/search/sourceChoice.js';
   import { fetchPage } from '../../lib/repository/pagesRepository.js';
   import type { PageRecord } from '../../lib/types.js';
@@ -24,7 +28,8 @@
   let pages:      PageRecord[] = [];
   let showPages   = false;
   let copiedUrl   = false;
-  let publishedUrl = '';
+  let published: PageRecord | null = null;
+  $: publishedUrl = published ? pageUrl(published, $sites) : '';
 
   onMount(async () => {
     // A 401 here flips `authRequired`, which shows the sign-in notice below.
@@ -57,7 +62,7 @@
     try {
       const record = await ctrlPublish();
       if (!$savedPageId) pages = [record, ...pages];
-      publishedUrl = record.url;
+      published = record;
     } catch { /* saveError already set by controller */ }
   }
 
@@ -72,7 +77,8 @@
     savedPageId.set(p.id);
     // Field list for the card dropdowns and the facet checklist (keeps the page's saved facets).
     loadSourceFields($config);
-    publishedUrl = p.url;
+    published = p;
+    openInBestView($config);
     showPages = false;
   }
 
@@ -81,7 +87,7 @@
     if (!confirm(`Delete "${p.config.page_title}"?`)) return;
     await ctrlRemovePage(p.id);
     pages = pages.filter(x => x.id !== p.id);
-    if ($savedPageId === p.id) publishedUrl = '';
+    if (published?.id === p.id) published = null;
   }
 </script>
 
@@ -125,10 +131,12 @@
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
-      <button class="btn-pages" aria-pressed={$builderView === 'preview'}
-              on:click={() => builderView.update(v => (v === 'preview' ? 'canvas' : 'preview'))}>
-        {$builderView === 'preview' ? 'Edit blocks' : 'Preview'}
-      </button>
+      {#if $hasBlocks}
+        <button class="btn-pages" aria-pressed={$builderView === 'preview'}
+                on:click={() => builderView.update(v => (v === 'preview' ? 'canvas' : 'preview'))}>
+          {$builderView === 'preview' ? 'Edit blocks' : 'Preview'}
+        </button>
+      {/if}
       <button class="btn-settings" on:click={() => selectedId.set(null)} title="Page settings">
         ⚙
       </button>
@@ -148,7 +156,7 @@
           <div class="page-row">
             <button class="page-row-main" on:click={() => loadPage(p)}>
               <span class="page-name">{p.config.page_title}</span>
-              <span class="page-url">{p.url}</span>
+              <span class="page-url">{pageUrl(p, $sites)}</span>
             </button>
             <button class="page-delete" title="Delete page" on:click={(e) => removePage(e, p)}>🗑</button>
           </div>
@@ -172,9 +180,11 @@
     <div class="error-bar">{$saveError}</div>
   {/if}
 
+  <SampleNotice />
+
   <!-- ── Main layout ────────────────────────────────────────────── -->
   <div class="builder-body">
-    {#if $builderView === 'preview'}<PreviewPane />{:else}<Canvas />{/if}
+    {#if $activeView === 'preview'}<PreviewPane />{:else}<Canvas />{/if}
     <PropertiesPanel />
   </div>
 

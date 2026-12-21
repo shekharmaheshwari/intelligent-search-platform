@@ -11,10 +11,12 @@
   import { LAYOUT_RULES, type Section, type SectionType } from '../../../lib/layout/schema.js';
   import { typeLabel } from '../../../lib/layout/fields.js';
   import SectionEditor from './SectionEditor.svelte';
+  import SampleTag from './SampleTag.svelte';
+  import { selectedSection } from '../../../lib/stores/sectionFocusStore.js';
 
   export let section: Section;
 
-  let open: string | null = null;
+  $: open = section.children?.flat().find(c => c.id === $selectedSection)?.id ?? null;
   let adding: number | null = null;
   const types = columnTypes();
 
@@ -22,7 +24,7 @@
   function add(column: number, type: SectionType) {
     const id = addChild(section.id, column, type);
     adding = null;
-    if (id) open = id;
+    if (id) selectedSection.set(id);
   }
 </script>
 
@@ -37,9 +39,9 @@
         <div class="add-menu">{#each types as t}<button on:click={() => add(c, t)}>{typeLabel(t)}</button>{/each}</div>
       {/if}
       {#each col as child (child.id)}
-        <div class="child" class:hidden={!child.visible} data-section-id={child.id}>
+        <div class="child" class:hidden={!child.visible} class:open={open === child.id} data-section-id={child.id}>
           <div class="child-head">
-            <button class="name" aria-expanded={open === child.id} on:click={() => (open = open === child.id ? null : child.id)}>{typeLabel(child.type)}</button>
+            <button class="name" aria-expanded={open === child.id} on:click={() => selectedSection.set(open === child.id ? section.id : child.id)}>{typeLabel(child.type)}<SampleTag section={child} /></button>
             <button class="icon" aria-label="Move {child.id} up" on:click={() => moveChild(section.id, child.id, -1)}>↑</button>
             <button class="icon" aria-label="Move {child.id} down" on:click={() => moveChild(section.id, child.id, 1)}>↓</button>
             <input type="checkbox" aria-label="Show {child.id}" checked={child.visible} on:change={e => setVisible(child.id, e.currentTarget.checked)} />
@@ -47,7 +49,7 @@
           {#if open === child.id}
             <div class="body">
               <SectionEditor section={child} />
-              <button class="danger" on:click={() => { removeChild(section.id, child.id); open = null; }}>Remove</button>
+              <button class="danger" on:click={() => { removeChild(section.id, child.id); selectedSection.set(section.id); }}>Remove</button>
             </div>
           {/if}
         </div>
@@ -70,6 +72,7 @@
   .add-menu { display: flex; flex-wrap: wrap; gap: 4px; }
   .add-menu button { padding: 3px 8px; border: 1px solid #c7d2fe; border-radius: 999px; background: #eef2ff; font-size: 11px; cursor: pointer; }
   .child    { border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; }
+  .child.open { border-color: #6366f1; }
   .child.hidden { opacity: 0.6; }
   .child-head { display: flex; align-items: center; gap: 2px; padding: 3px 6px; }
   .name     { flex: 1; text-align: left; border: none; background: none; font-size: 12px; font-weight: 600; cursor: pointer; }
