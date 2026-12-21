@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "name": "Midnight",
+  "description": "Dark surfaces with a soft indigo accent; filters on the right.",
+  "accent_color": "#818cf8",
+  "theme": {
+    "background": "#0f1115",
+    "surface": "#1a1d24",
+    "text_color": "#f3f4f6",
+    "font": "dm_sans",
+    "nav_style": "light",
+    "footer_style": "dark",
+    "card_style": "bordered",
+    "badge_style": "dark",
+    "hero_style": "plain"
+  },
+  "grid": {
+    "desktop": 4,
+    "tablet": 2,
+    "mobile": 1
+  },
+  "layouts": {
+    "search": {
+      "aside": "right",
+      "sections": [
+        {
+          "role": "header",
+          "type": "header",
+          "region": "top",
+          "style": {
+            "variant": "logo-left",
+            "settings": {
+              "search": "box"
+            }
+          }
+        },
+        {
+          "role": "hero",
+          "type": "hero",
+          "region": "lead",
+          "style": {
+            "variant": "centered",
+            "settings": {
+              "background": "plain",
+              "search": true
+            }
+          }
+        },
+        {
+          "role": "filters",
+          "type": "filters",
+          "region": "aside",
+          "style": {
+            "variant": "sidebar",
+            "settings": {}
+          }
+        },
+        {
+          "role": "results",
+          "type": "results",
+          "region": "main",
+          "style": {
+            "variant": "grid",
+            "settings": {}
+          }
+        },
+        {
+          "role": "footer",
+          "type": "footer",
+          "region": "bottom",
+          "style": {
+            "variant": "simple",
+            "settings": {}
+          }
+        }
+      ]
+    }
+  }
+}

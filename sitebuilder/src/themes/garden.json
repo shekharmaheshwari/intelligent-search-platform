@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "name": "Garden",
+  "description": "Cream and forest green, condensed headings, split hero, image-led grid.",
+  "accent_color": "#173d2a",
+  "theme": {
+    "background": "#f6f3ec",
+    "surface": "#fffdf8",
+    "text_color": "#1d2a20",
+    "font_heading": "oswald",
+    "font_body": "work_sans",
+    "nav_style": "light",
+    "announcement_style": "accent",
+    "card_style": "flat",
+    "card_radius": 4,
+    "button_shape": "square",
+    "image_fit": "cover",
+    "image_ratio": "portrait",
+    "badge_position": "top-right",
+    "chip_style": "outline",
+    "eyebrow_case": "upper",
+    "in_stock": "#2f6b3a",
+    "sold_out": "#9a3412"
+  },
+  "grid": {
+    "desktop": 5,
+    "tablet": 3,
+    "mobile": 2
+  },
+  "layouts": {
+    "search": {
+      "aside": "hidden",
+      "sections": [
+        {
+          "role": "announcement",
+          "type": "announcement",
+          "region": "top",
+          "style": {
+            "variant": "rotating",
+            "settings": {
+              "interval": 5,
+              "arrows": true
+            }
+          },
+          "content": {
+            "messages": [
+              "Free local pickup",
+              "New arrivals every Friday"
+            ]
+          }
+        },
+        {
+          "role": "header",
+          "type": "header",
+          "region": "top",
+          "style": {
+            "variant": "logo-center",
+            "settings": {
+              "search": "icon",
+              "sticky": true
+            }
+          },
+          "content": {
+            "links": [
+              {
+                "label": "Shop all",
+                "url": "/"
+              },
+              {
+                "label": "Plants",
+                "url": "/"
+              },
+              {
+                "label": "Pots",
+                "url": "/"
+              }
+            ]
+          }
+        },
+        {
+          "role": "hero",
+          "type": "hero",
+          "region": "lead",
+          "style": {
+            "variant": "media-right",
+            "settings": {
+              "background": "plain",
+              "title_size": "xl",
+              "count_chip": true,
+              "search": false
+            }
+          },
+          "content": {
+            "eyebrow": "Spring collection",
+            "title": "Grow something good",
+            "chips": [
+              {
+                "label": "Ferns",
+                "query": "fern"
+              },
+              {
+                "label": "Planters",
+                "query": "planter"
+              }
+            ]
+          }
+        },
+        {
+          "role": "filters",
+          "type": "filters",
+          "region": "main",
+          "style": {
+            "variant": "top-bar",
+            "settings": {
+              "show_count": true,
+              "sort_in_bar": true
+            }
+          }
+        },
+        {
+          "role": "results",
+          "type": "results",
+          "region": "main",
+          "style": {
+            "variant": "grid",
+            "settings": {}
+          }
+        },
+        {
+          "role": "footer",
+          "type": "footer",
+          "region": "bottom",
+          "style": {
+            "variant": "simple",
+            "settings": {}
+          }
+        }
+      ]
+    }
+  },
+  "custom_css": {
+    "lang": "css",
+    "source": ".isp-hero__title { text-transform: uppercase; letter-spacing: 0.01em; }\n.isp-card__title { font-weight: 500; }\n"
+  }
+}
