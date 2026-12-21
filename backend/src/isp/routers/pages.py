@@ -17,6 +17,7 @@ Auth: every route needs an admin JWT when ``AUTH_ENABLED=true`` — except
 Pages are addressed by id or slug. Deleting an index or a pipeline deletes its pages.
 """
 from __future__ import annotations
+import asyncio
 import json
 
 import asyncpg
@@ -24,7 +25,10 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from isp.config import settings
+from isp.models.custom_css import compiled_css
 from isp.models.page import CreatePageRequest, PageConfig, PageRecord
+from isp.models.site import SiteConfig
+from isp.services.infra.sites import SiteError, check_page_in_site
 from isp.services.infra.database import get_pool
 
 router = APIRouter(prefix="/pages", tags=["site-builder"])
@@ -48,7 +52,9 @@ def _to_record(row: asyncpg.Record) -> PageRecord:
 
 
 async def _require_source(conn: asyncpg.Connection, cfg: PageConfig) -> None:
-    """The page's index or pipeline must exist (PageConfig guarantees exactly one is set)."""
+    """The page's index or pipeline must exist (PageConfig guarantees exactly one is set on search pages)."""
+    if cfg.kind == "content":
+        return
     if cfg.pipeline_id:
         if not await conn.fetchval("SELECT 1 FROM search_pipelines WHERE id = $1", cfg.pipeline_id):
             raise HTTPException(404, f"Pipeline '{cfg.pipeline_id}' not found")
@@ -59,6 +65,27 @@ async def _require_source(conn: asyncpg.Connection, cfg: PageConfig) -> None:
 def _source_columns(cfg: PageConfig) -> tuple[str | None, str | None]:
     """(index_id, pipeline_id) column values; the unused one is NULL."""
     return (cfg.index_id or None, cfg.pipeline_id or None)
+
+
+async def _with_css(cfg: PageConfig) -> PageConfig:
+    """Compile the page's custom and theme CSS from source; client-sent compiled CSS is never kept."""
+    css   = await asyncio.to_thread(compiled_css, cfg.custom_css, "page")
+    theme = await asyncio.to_thread(compiled_css, cfg.theme_css, "theme")
+    return cfg.model_copy(update={"custom_css": css, "theme_css": theme})
+
+
+async def _require_site(conn: asyncpg.Connection, page_id: str, cfg: PageConfig) -> None:
+    """A page in a site must exist with it composed (shared sections, search destination). 422 with problems."""
+    if not cfg.site_id:
+        return
+    raw = await conn.fetchval("SELECT config FROM sites WHERE id = $1", cfg.site_id)
+    if raw is None:
+        raise HTTPException(404, f"Site '{cfg.site_id}' not found")
+    site = SiteConfig.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
+    try:
+        check_page_in_site(site, page_id, cfg)
+    except SiteError as e:
+        raise HTTPException(422, {"message": "The page doesn't fit its site", "problems": e.problems}) from None
 
 
 def _slug_conflict(cfg: PageConfig) -> HTTPException:
@@ -87,18 +114,19 @@ async def list_pages(
 
 @router.post("", summary="Create a page", status_code=201)
 async def create_page(body: CreatePageRequest) -> PageRecord:
-    cfg = body.config
+    cfg = await _with_css(body.config)
     pool = await get_pool()
     async with pool.acquire() as conn:
         await _require_source(conn, cfg)
+        await _require_site(conn, "", cfg)
         try:
             row = await conn.fetchrow(
                 f"""
-                INSERT INTO site_pages (index_id, pipeline_id, slug, config)
-                VALUES ($1, $2, $3, $4::jsonb)
+                INSERT INTO site_pages (index_id, pipeline_id, slug, config, site_id, kind)
+                VALUES ($1, $2, $3, $4::jsonb, $5, $6)
                 RETURNING {_COLUMNS}
                 """,
-                *_source_columns(cfg), cfg.slug or None, json.dumps(cfg.model_dump()),
+                *_source_columns(cfg), cfg.slug or None, json.dumps(cfg.model_dump()), cfg.site_id or None, cfg.kind,
             )
         except asyncpg.UniqueViolationError:
             raise _slug_conflict(cfg)
@@ -123,19 +151,23 @@ async def get_public_page(page_id: str) -> PageRecord:
 
 @router.put("/{page_id}", summary="Update a page")
 async def update_page(page_id: str, body: CreatePageRequest) -> PageRecord:
-    cfg = body.config
+    cfg = await _with_css(body.config)
     pool = await get_pool()
     async with pool.acquire() as conn:
         await _require_source(conn, cfg)
+        page_key = await conn.fetchval("SELECT id FROM site_pages WHERE id = $1 OR slug = $1", page_id) or page_id
+        await _require_site(conn, page_key, cfg)
         try:
             row = await conn.fetchrow(
                 f"""
                 UPDATE site_pages
-                SET index_id = $1, pipeline_id = $2, slug = $3, config = $4::jsonb, updated_at = NOW()
+                SET index_id = $1, pipeline_id = $2, slug = $3, config = $4::jsonb,
+                    site_id = $6, kind = $7, updated_at = NOW()
                 WHERE id = $5 OR slug = $5
                 RETURNING {_COLUMNS}
                 """,
                 *_source_columns(cfg), cfg.slug or None, json.dumps(cfg.model_dump()), page_id,
+                cfg.site_id or None, cfg.kind,
             )
         except asyncpg.UniqueViolationError:
             raise _slug_conflict(cfg)

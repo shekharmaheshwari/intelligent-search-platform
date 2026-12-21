@@ -23,6 +23,7 @@ from pydantic import ValidationError
 from isp.models.page import PageConfig
 from isp.routers import pages
 from isp.services.infra.pipeline.schema import PIPELINE_DDL, SITE_PAGES_PIPELINE_DDL
+from isp.services.infra.sites.schema import SITES_DDL
 
 _DSN = os.environ.get("DATABASE_URL", "postgresql://isp:isp-dev-password@localhost:5432/isp")
 
@@ -77,6 +78,9 @@ async def env(monkeypatch):
         await conn.execute(PIPELINE_DDL)
         await conn.execute(SITE_PAGES_PIPELINE_DDL)
         await conn.execute(SITE_PAGES_PIPELINE_DDL)          # idempotent on restart
+        await conn.execute(SITES_DDL)                        # site_id, kind; kind-aware source check
+        await conn.execute(SITE_PAGES_PIPELINE_DDL)          # …and the pipeline DDL doesn't undo it
+        await conn.execute(SITES_DDL)
         index_id, pipeline_id = uuid.uuid4().hex[:12], uuid.uuid4().hex[:12]
         await conn.execute("INSERT INTO indexes (id, name, description, created_at) VALUES ($1, 'pytest', '', $2)",
                            index_id, str(int(time.time())))

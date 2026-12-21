@@ -47,7 +47,9 @@ SITE_PAGES_PIPELINE_DDL = """
     CREATE INDEX IF NOT EXISTS site_pages_pipeline_id ON site_pages (pipeline_id);
     DO $$
     BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'site_pages_one_source') THEN
+        -- sites/schema.py replaces this with site_pages_source_by_kind (content pages have no source).
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                       WHERE conname IN ('site_pages_one_source', 'site_pages_source_by_kind')) THEN
             ALTER TABLE site_pages ADD CONSTRAINT site_pages_one_source
                 CHECK ((index_id IS NULL) <> (pipeline_id IS NULL));
         END IF;
