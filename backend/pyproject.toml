@@ -30,6 +30,7 @@ dependencies = [
     "google-api-python-client>=2.0.0",       # Google Sheets REST API client (sheets v4)
     "PyJWT>=2.8.0",                          # JWT sign/verify for OAuth2 admin sessions
     "cryptography>=42.0.0",                  # Fernet encryption of saved connector secrets (connector_secrets.py)
+    "tinycss2>=1.3.0",                       # Parse, check and scope Site Builder custom CSS (services/infra/custom_css)
     # Chat providers — imported lazily so a missing package only fails when that provider is used
     "anthropic>=0.40.0",                     # Anthropic Claude (paid)
     "openai>=1.50.0",                        # OpenAI + Groq + self-hosted (OpenAI-compat)
