@@ -27,6 +27,7 @@
   import { readQueryFromUrl } from '../../lib/helpers/urlSync.js';
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
   import { customCssTag } from '../../lib/styles/customCss.js';
+  import PageBanner from './PageBanner.svelte';
   import { validateImageFile, fileToSearchDataUrl, imageFromTransfer, ACCEPTED_IMAGE_TYPES } from '../../lib/helpers/imageUpload.js';
 
   export let config: PageConfig;
@@ -435,6 +436,9 @@
           {/if}
         </main>
       </div>
+
+    {:else if block.type === 'banner' && block.banner}
+      <PageBanner banner={block.banner} />
 
     {:else if block.type === 'footer'}
       <footer class="footer">

@@ -10,6 +10,9 @@
   import SearchBlock from './blocks/SearchBlock.svelte';
   import GridBlock   from './blocks/GridBlock.svelte';
   import FooterBlock from './blocks/FooterBlock.svelte';
+  import BannerBlock from './blocks/BannerBlock.svelte';
+  import { addBanner, bannerCount } from '../../lib/controller/bannerController.js';
+  import { MAX_BANNERS } from '../../lib/banner/banner.js';
   import { isImageSearchAvailable } from '../../lib/repository/ispRepository.js';
 
   // Whether the chosen index has image search turned on in ISP (re-checked when the index changes).
@@ -63,6 +66,8 @@
                        on:tab={e => editTab(e.detail)} />
           {:else if block.type === 'footer'}
             <FooterBlock footer_text={$config.footer_text} accent_color={$config.accent_color} theme={$config.theme} />
+          {:else if block.type === 'banner'}
+            <BannerBlock banner={block.banner} accent_color={$config.accent_color} theme={$config.theme} />
           {/if}
         </div>
 
@@ -80,6 +85,11 @@
         </button>
       </div>
     {/each}
+  </div>
+  <div class="add-row">
+    <button class="add-banner" on:click={() => addBanner()} disabled={bannerCount($config.blocks) >= MAX_BANNERS}
+            title="Adds it below the selected section; drag it to move it">+ Add banner</button>
+    {#if bannerCount($config.blocks) >= MAX_BANNERS}<span>A page can have {MAX_BANNERS} banners.</span>{/if}
   </div>
 </div>
 
@@ -110,4 +120,8 @@
     z-index: 10;
   }
   .block-toggle:hover { opacity: 1; background: #f3f4f6; }
+  .add-row    { max-width: 860px; margin: 12px auto 0; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #6b7280; }
+  .add-banner { padding: 8px 14px; border: 1px dashed #a5b4fc; border-radius: 8px; background: #eef2ff; color: #4338ca;
+                font-weight: 600; cursor: pointer; }
+  .add-banner:disabled { opacity: .5; cursor: default; }
 </style>

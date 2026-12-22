@@ -6,7 +6,7 @@ const MAX_BYTES  = 340_000;       // backend caps logo_image at 350k chars
 const MAX_HEIGHT = 160;           // ~2x the largest logo height, for sharp retina rendering
 const MAX_WIDTH  = 640;
 
-function readAsDataUrl(file: Blob): Promise<string> {
+export function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload  = () => resolve(String(r.result));
@@ -15,7 +15,7 @@ function readAsDataUrl(file: Blob): Promise<string> {
   });
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload  = () => resolve(img);
