@@ -16,6 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from isp.models.custom_css import CustomCss
+from isp.models.nav_links import MAX_NAV_LINKS, NavLink
 
 
 class CardConfig(BaseModel):
@@ -160,6 +161,8 @@ class PageConfig(BaseModel):
     slug:         str = ""
     accent_color: str = "#6366f1"
     logo_text:    str = ""
+    # Header links, left to right.
+    nav_links:    list[NavLink] = Field(default_factory=list, max_length=MAX_NAV_LINKS)
     facets:       list[str] = Field(default_factory=list)
     card:         CardConfig = Field(default_factory=CardConfig)
     grid:         GridConfig = Field(default_factory=GridConfig)
