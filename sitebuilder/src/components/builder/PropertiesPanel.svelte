@@ -16,6 +16,7 @@
   import OptionButtons from './OptionButtons.svelte';
   import { facetsFor, isPipelinePage, isSourceTab, tabChat } from '../../lib/search/pageSource.js';
   import ColorField from './ColorField.svelte';
+  import CustomCssPanel from './CustomCssPanel.svelte';
 
   type Opt<K extends keyof ThemeConfig> = { value: ThemeConfig[K]; label: string }[];
   const WIDTHS = Object.entries(PAGE_WIDTHS).map(([value, w]) => ({ value, label: w.label })) as Opt<'page_width'>;
@@ -177,6 +178,7 @@
 
       <span class="hint">Logo, hero, card and footer styles are in each section's settings — click it on the canvas.</span>
       <button class="reset-btn" on:click={() => patchTheme(defaultTheme())}>Reset all style settings</button>
+      <CustomCssPanel />
     {/if}
 
     <!-------------------------------- NAV -------------------------------->

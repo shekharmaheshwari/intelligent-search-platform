@@ -26,6 +26,7 @@
   import { recordView } from '../../lib/services/actionHistoryService.js';
   import { readQueryFromUrl } from '../../lib/helpers/urlSync.js';
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
+  import { customCssTag } from '../../lib/styles/customCss.js';
   import { validateImageFile, fileToSearchDataUrl, imageFromTransfer, ACCEPTED_IMAGE_TYPES } from '../../lib/helpers/imageUpload.js';
 
   export let config: PageConfig;
@@ -61,6 +62,9 @@
   $: visibleBlocks = cfg.blocks.filter(b => b.visible);
   $: accent = cfg.accent_color;
   $: pageStyle = themeStyle(cfg.theme, accent);
+  // Theme variables go in a <style> (not inline) so the page's custom CSS, after it, can override them.
+  $: themeCss  = `<style data-isp-theme>.isp-page { ${pageStyle.replace(/</g, '\\3c ')} }</style>`;
+  $: pageCss   = customCssTag(cfg.custom_css);
   $: theme     = cfg.theme;
   $: brand     = cfg.logo_text || cfg.page_title;
   $: logoSrc   = safeImage(theme.logo_image);
@@ -217,7 +221,8 @@
   }
 </script>
 
-<div class="page" style={pageStyle}>
+{@html themeCss}{@html pageCss}
+<div class="page isp-page">
 
   {#if theme.announcement.trim()}
     <div class="announce" role="note">{theme.announcement}</div>

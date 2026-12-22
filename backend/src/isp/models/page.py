@@ -15,6 +15,8 @@ import re
 from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
+from isp.models.custom_css import CustomCss
+
 
 class CardConfig(BaseModel):
     image_field:    str = "images"
@@ -155,6 +157,8 @@ class PageConfig(BaseModel):
         Block(id="footer", type="footer"),
     ])
     footer_text: str = ""
+    # Page custom CSS/SCSS; compiled on save by the pages router (only `compiled` is served).
+    custom_css:  CustomCss | None = None
 
 
     @model_validator(mode="after")
