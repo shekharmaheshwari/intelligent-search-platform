@@ -12,6 +12,7 @@
   import { typeLabel } from '../../lib/layout/fields.js';
   import OptionButtons from './OptionButtons.svelte';
   import PageLook from './PageLook.svelte';
+  import PageTemplateLink from './PageTemplateLink.svelte';
 
   const KINDS: { value: 'search' | 'content'; label: string }[] = [
     { value: 'search', label: 'Search page' }, { value: 'content', label: 'Content page' },
@@ -44,6 +45,7 @@
 </div>
 
 <PageLook {site} />
+<PageTemplateLink />
 {#if site}
   <span class="hint">Shared with every page in the site:</span>
   {#each site.config.shared as s (s.role)}
