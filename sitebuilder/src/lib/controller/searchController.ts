@@ -42,6 +42,28 @@ export function init(cfg: PageConfig, p: SearchProvider | null = providerFor(cfg
   facetFields = cfg.facets;
   mode.set(cfg.features.search_mode);
   sortFields.set({ price: priceField });
+  // Nothing picked on an earlier source carries over: the builder's preview calls
+  // init() again when the page's source or search settings change.
+  requestSeq++;                                   // an answer still on its way from the old source is dropped
+  if (sugTimer) { clearTimeout(sugTimer); sugTimer = null; }
+  pinned = [];
+  activeFilters.set({});
+  priceBands.set([]);
+  imageQuery.set(null);
+  sort.set('relevance');
+  query.set('');
+  page.set(1);
+  facets.set({});
+  rawItems.set([]);
+  total.set(0);
+  totalPages.set(0);
+  error.set(null);
+  loading.set(false);
+  suggestions.set([]);
+  showSugg.set(false);
+  activeSuggIdx.set(-1);
+  priceAvailable.set(false);
+  imageSearchAvailable.set(false);
   tabs.set([]);
   activeTab.set(null);
   baseFacets = {};

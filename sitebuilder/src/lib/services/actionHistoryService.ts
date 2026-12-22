@@ -1,6 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 import type { CustomerAction, AffinityDimension } from '../types.js';
+import { isPreviewMode } from '../preview/previewMode.js';
 
 const STORAGE_KEY = 'isp_action_history';
 const MAX_HISTORY = 50;
@@ -33,6 +34,7 @@ export function getHistory(): CustomerAction[] {
 }
 
 function record(action: CustomerAction): void {
+  if (isPreviewMode()) return;   // the page creator's own clicks in the builder's preview
   try {
     const history = getHistory();
     const updated = [{ ...action, timestamp: Date.now() }, ...history].slice(0, MAX_HISTORY);

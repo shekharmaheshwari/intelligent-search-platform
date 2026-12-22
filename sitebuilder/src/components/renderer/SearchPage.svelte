@@ -232,7 +232,7 @@
   {#each visibleBlocks as block (block.id)}
 
     {#if block.type === 'nav'}
-      <nav class="nav">
+      <nav class="nav" data-isp-block={block.id}>
         <span class="nav-logo">
           {#if logoSrc && theme.show_logo}<img class="logo-img" src={logoSrc} alt={theme.show_logo_text ? '' : brand} />{/if}
           {#if theme.show_logo_text}<span>{brand}</span>{/if}
@@ -271,7 +271,7 @@
       </nav>
 
     {:else if block.type === 'search'}
-      <div class="search-hero hero-{heroSrc ? 'image' : theme.hero_style === 'image' ? 'gradient' : theme.hero_style === 'custom' ? 'accent' : theme.hero_style}">
+      <div data-isp-block={block.id} class="search-hero hero-{heroSrc ? 'image' : theme.hero_style === 'image' ? 'gradient' : theme.hero_style === 'custom' ? 'accent' : theme.hero_style}">
         {#if heroSrc}<img class="hero-bg" src={heroSrc} alt="" aria-hidden="true" />{/if}
         {#if theme.hero_title.trim() || theme.hero_subtitle.trim()}
           <div class="hero-text">
@@ -331,7 +331,7 @@
     {:else if block.type === 'grid'}
       <!-- Pipeline tabs span the sidebar and the results, so they never move. -->
       {#if pipelineTabs}
-        <div class="tabs-row">
+        <div class="tabs-row" data-isp-block={block.id}>
           <div class="result-tabs" role="tablist" aria-label="Results by source">
             {#each $tabs as t (t.key)}
               <button role="tab" class="result-tab" class:tab-on={t.key === $activeTab}
@@ -345,7 +345,7 @@
           </div>
         </div>
       {/if}
-      <div class="body-layout" class:after-tabs={pipelineTabs}>
+      <div class="body-layout" class:after-tabs={pipelineTabs} data-isp-block={block.id}>
 
         {#if showSidebar}
           <aside class="sidebar desktop-only">
@@ -438,10 +438,10 @@
       </div>
 
     {:else if block.type === 'banner' && block.banner}
-      <PageBanner banner={block.banner} />
+      <PageBanner banner={block.banner} blockId={block.id} />
 
     {:else if block.type === 'footer'}
-      <footer class="footer">
+      <footer class="footer" data-isp-block={block.id}>
         <span>{cfg.footer_text || `© ${new Date().getFullYear()} ${cfg.page_title}`}</span>
       </footer>
     {/if}
