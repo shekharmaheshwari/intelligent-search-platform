@@ -187,6 +187,8 @@ class PageConfig(BaseModel):
     site_id:       str = Field("", max_length=64)
     # Roles of the site's shared sections (header, footer…) hidden on this page.
     hidden_shared: list[str] = Field(default_factory=list, max_length=10)
+    # The template the page was started from: "builtin:<id>" or "saved:<id>" (a copy; for linking back).
+    template_id:   str = Field("", max_length=80)
 
 
     @model_validator(mode="after")

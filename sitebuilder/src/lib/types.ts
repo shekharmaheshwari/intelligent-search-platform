@@ -214,6 +214,8 @@ export interface PageConfig {
   site_id?:     string;
   /** Roles of the site's shared sections hidden on this page. */
   hidden_shared?: string[];
+  /** The template the page was started from: "builtin:<id>" or "saved:<id>". */
+  template_id?:   string;
 }
 
 export interface PageRecord {
