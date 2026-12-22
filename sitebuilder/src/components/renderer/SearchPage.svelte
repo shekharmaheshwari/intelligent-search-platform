@@ -37,7 +37,9 @@
   // Pipeline pages read cards from each source's mapping and drop one-index features.
   $: feat = effectiveFeatures(cfg);
   $: card = effectiveCard(cfg);
-  $: overviewFor = overviewIndex($activeTab);
+  // Read again once results arrive: on first render the search source isn't set up yet,
+  // and on an index page the tab never changes to trigger another read.
+  $: overviewFor = ($items, overviewIndex($activeTab));
 
   let drawerOpen = false;
   let queryLocal = '';
