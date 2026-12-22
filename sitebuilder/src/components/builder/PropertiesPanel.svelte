@@ -17,6 +17,7 @@
   import { facetsFor, isPipelinePage, isSourceTab, tabChat } from '../../lib/search/pageSource.js';
   import ColorField from './ColorField.svelte';
   import CustomCssPanel from './CustomCssPanel.svelte';
+  import BannerSettings from './BannerSettings.svelte';
 
   type Opt<K extends keyof ThemeConfig> = { value: ThemeConfig[K]; label: string }[];
   const WIDTHS = Object.entries(PAGE_WIDTHS).map(([value, w]) => ({ value, label: w.label })) as Opt<'page_width'>;
@@ -107,11 +108,13 @@
     {:else if type === 'search'} Search Bar
     {:else if type === 'grid'}   Product Grid
     {:else if type === 'footer'} Footer
+    {:else if type === 'banner'} Banner
     {:else}                      Page Settings
     {/if}
   </div>
 
   <div class="props-body">
+    {#if type === 'banner' && block}<BannerSettings id={block.id} banner={block.banner} />{/if}
 
     <!-------------------------------- PAGE GLOBAL -------------------------------->
     {#if !type}

@@ -128,10 +128,28 @@ class ThemeConfig(BaseModel):
     hover_effect: bool = True
 
 
+# Links a banner button may use: web pages, paths on this site, anchors and email.
+SAFE_LINK = r"^(https?://\S+|/\S*|#[\w-]*|mailto:\S+)?$"
+MAX_BANNERS = 8
+
+
+class BannerContent(BaseModel):
+    """A banner placed anywhere among the page's blocks: an image with text and an optional button."""
+    layout:       Literal["image-right", "image-left", "background"] = "image-right"
+    style:        Literal["light", "accent", "dark"] = "light"
+    title:        str = Field("", max_length=120)
+    text:         str = Field("", max_length=600)
+    image:        str = Field("", max_length=350_000, pattern=IMAGE_SRC)
+    image_alt:    str = Field("", max_length=200)
+    button_label: str = Field("", max_length=40)
+    button_url:   str = Field("", max_length=2_000, pattern=SAFE_LINK)
+
+
 class Block(BaseModel):
-    id:      str
-    type:    str   # nav | search | grid | footer
+    id:      str = Field(..., max_length=64)
+    type:    str   # nav | search | grid | footer | banner
     visible: bool = True
+    banner:  BannerContent | None = None   # banner blocks only
 
 
 class PageConfig(BaseModel):
@@ -160,6 +178,14 @@ class PageConfig(BaseModel):
     # Page custom CSS/SCSS; compiled on save by the pages router (only `compiled` is served).
     custom_css:  CustomCss | None = None
 
+
+    @model_validator(mode="after")
+    def _banners(self) -> PageConfig:
+        if sum(b.type == "banner" for b in self.blocks) > MAX_BANNERS:
+            raise ValueError(f"A page can have at most {MAX_BANNERS} banners")
+        if len({b.id for b in self.blocks}) != len(self.blocks):
+            raise ValueError("Each block needs its own id")
+        return self
 
     @model_validator(mode="after")
     def _one_source(self) -> PageConfig:

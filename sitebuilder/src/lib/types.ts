@@ -1,6 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 import type { CustomCss } from './styles/customCss.js';
+import type { BannerContent } from './banner/banner.js';
 export interface CardConfig {
   image_field:    string;
   title_field:    string;
@@ -146,8 +147,10 @@ export function defaultTheme(): ThemeConfig {
 
 export interface Block {
   id:      string;
-  type:    'nav' | 'search' | 'grid' | 'footer';
+  type:    'nav' | 'search' | 'grid' | 'footer' | 'banner';
   visible: boolean;
+  /** Banner blocks only. */
+  banner?: BannerContent;
 }
 
 /** Settings for one tab of a pipeline page. */
