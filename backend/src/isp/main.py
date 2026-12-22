@@ -58,6 +58,7 @@ from isp.routers import indexes, search, content, catalog, extensions, settings 
 from isp.routers import auth as auth_router_module, api_keys as api_keys_router_module
 from isp.routers import agent_setup as agent_setup_router
 from isp.routers import pages as pages_router
+from isp.routers import site_css as site_css_router
 from isp.routers import pipelines as pipelines_router
 from isp.routers import reindex_schedule as reindex_schedule_router
 from isp.routers import shopify_connector as shopify_connector_router
@@ -265,6 +266,7 @@ app.include_router(api_keys_router_module.router, prefix="/v1")
 app.include_router(chat_router_module.router, prefix="/v1")
 app.include_router(overview_router_module.router, prefix="/v1")
 app.include_router(pages_router.router, prefix="/v1")
+app.include_router(site_css_router.router, prefix="/v1")
 app.include_router(pipelines_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)
 

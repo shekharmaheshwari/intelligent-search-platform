@@ -1,5 +1,6 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
+import type { CustomCss } from './styles/customCss.js';
 export interface CardConfig {
   image_field:    string;
   title_field:    string;
@@ -174,6 +175,8 @@ export interface PageConfig {
   theme:        ThemeConfig;
   blocks:       Block[];
   footer_text:  string;
+  /** Page custom CSS/SCSS; ISP compiles it on save and only `compiled` is rendered. */
+  custom_css?:  CustomCss | null;
   /** Pipeline pages: settings per tab, keyed by the source's index id. */
   tabs:         Record<string, TabConfig>;
 }

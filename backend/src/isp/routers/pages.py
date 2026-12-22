@@ -17,6 +17,7 @@ Auth: every route needs an admin JWT when ``AUTH_ENABLED=true`` — except
 Pages are addressed by id or slug. Deleting an index or a pipeline deletes its pages.
 """
 from __future__ import annotations
+import asyncio
 import json
 
 import asyncpg
@@ -24,6 +25,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from isp.config import settings
+from isp.models.custom_css import compiled_css
 from isp.models.page import CreatePageRequest, PageConfig, PageRecord
 from isp.services.infra.database import get_pool
 
@@ -61,6 +63,12 @@ def _source_columns(cfg: PageConfig) -> tuple[str | None, str | None]:
     return (cfg.index_id or None, cfg.pipeline_id or None)
 
 
+async def _with_css(cfg: PageConfig) -> PageConfig:
+    """Compile the page's custom CSS from source; client-sent compiled CSS is never kept."""
+    css = await asyncio.to_thread(compiled_css, cfg.custom_css, "page")
+    return cfg.model_copy(update={"custom_css": css})
+
+
 def _slug_conflict(cfg: PageConfig) -> HTTPException:
     return HTTPException(409, f"Slug '{cfg.slug}' is already used by another page")
 
@@ -82,12 +90,19 @@ async def list_pages(
             )
         else:
             rows = await conn.fetch(f"SELECT {_COLUMNS} FROM site_pages ORDER BY updated_at DESC")
-    return [_to_record(r) for r in rows]
+    # Skip pages this version can't show (e.g. content pages made by a newer Site Builder).
+    out = []
+    for r in rows:
+        try:
+            out.append(_to_record(r))
+        except ValueError:
+            continue
+    return out
 
 
 @router.post("", summary="Create a page", status_code=201)
 async def create_page(body: CreatePageRequest) -> PageRecord:
-    cfg = body.config
+    cfg = await _with_css(body.config)
     pool = await get_pool()
     async with pool.acquire() as conn:
         await _require_source(conn, cfg)
@@ -123,7 +138,7 @@ async def get_public_page(page_id: str) -> PageRecord:
 
 @router.put("/{page_id}", summary="Update a page")
 async def update_page(page_id: str, body: CreatePageRequest) -> PageRecord:
-    cfg = body.config
+    cfg = await _with_css(body.config)
     pool = await get_pool()
     async with pool.acquire() as conn:
         await _require_source(conn, cfg)
