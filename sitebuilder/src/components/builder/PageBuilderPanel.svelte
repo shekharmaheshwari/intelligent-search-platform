@@ -6,6 +6,9 @@
   import { onMount } from 'svelte';
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
+  import PreviewPane     from './PreviewPane.svelte';
+  import ViewToggle      from './ViewToggle.svelte';
+  import { builderView, showPreview } from '../../lib/stores/previewStore.js';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
   import {
     loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
@@ -46,10 +49,13 @@
     } else if (index && $ispIndexes.some(i => i.id === index)) {
       await ctrlSourceChange({ kind: 'index', id: index });
     }
+    if (choiceValue($config)) showPreview();
   });
 
   async function onSourceChange(e: Event) {
     await ctrlSourceChange(parseChoice((e.target as HTMLSelectElement).value));
+    // With something to search, work on the live preview straight away.
+    if (choiceValue($config)) showPreview(); else builderView.set('layout');
   }
 
   async function publish() {
@@ -73,6 +79,7 @@
     loadSourceFields($config);
     publishedUrl = p.url;
     showPages = false;
+    if (choiceValue($config)) showPreview();
   }
 
   async function removePage(e: MouseEvent, p: PageRecord) {
@@ -121,6 +128,7 @@
     </div>
 
     <div class="topbar-right">
+      <ViewToggle canPreview={!!choiceValue($config)} />
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
@@ -169,7 +177,7 @@
 
   <!-- ── Main layout ────────────────────────────────────────────── -->
   <div class="builder-body">
-    <Canvas />
+    {#if $builderView === 'preview' && choiceValue($config)}<PreviewPane />{:else}<Canvas />{/if}
     <PropertiesPanel />
   </div>
 

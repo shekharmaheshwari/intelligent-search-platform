@@ -10,6 +10,8 @@
   import { safeImage } from '../../lib/helpers/themeHelper.js';
 
   export let banner: BannerContent;
+  /** The block's id, so the builder's preview can tell which section was clicked. */
+  export let blockId = '';
 
   $: img  = safeImage(banner.image);
   $: href = safeLink(banner.button_url);
@@ -17,7 +19,7 @@
   $: external = /^https?:/.test(href);
 </script>
 
-<section class="isp-banner banner {layout} style-{banner.style}">
+<section class="isp-banner banner {layout} style-{banner.style}" data-isp-block={blockId || undefined}>
   {#if img}
     <img class="isp-banner__media media" src={img} alt={layout === 'background' ? '' : banner.image_alt} loading="lazy" />
   {/if}
