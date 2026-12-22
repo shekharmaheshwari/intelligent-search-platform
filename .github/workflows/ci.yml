@@ -169,7 +169,7 @@ jobs:
       # Behaviour and cascade checks against the mock ISP. Screenshot baselines
       # are recorded on macOS (font rendering differs), so visual.spec runs locally.
       - name: Run browser tests
-        run: npx playwright test e2e/functional.spec.ts e2e/override.spec.ts e2e/preview.spec.ts e2e/themes.spec.ts e2e/variants.spec.ts e2e/sites.spec.ts e2e/content.spec.ts e2e/templates.spec.ts e2e/sitesConsole.spec.ts e2e/builderSections.spec.ts --grep-invert "variant page|screenshot"
+        run: npx playwright test e2e/functional.spec.ts e2e/override.spec.ts e2e/preview.spec.ts e2e/themes.spec.ts e2e/variants.spec.ts e2e/sites.spec.ts e2e/content.spec.ts e2e/templates.spec.ts e2e/sitesConsole.spec.ts e2e/builderSections.spec.ts e2e/templatesEditor.spec.ts e2e/newPage.spec.ts --grep-invert "variant page|screenshot"
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v4
