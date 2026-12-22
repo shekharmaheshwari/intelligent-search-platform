@@ -18,6 +18,7 @@
   import ColorField from './ColorField.svelte';
   import CustomCssPanel from './CustomCssPanel.svelte';
   import BannerSettings from './BannerSettings.svelte';
+  import NavLinksSettings from './NavLinksSettings.svelte';
 
   type Opt<K extends keyof ThemeConfig> = { value: ThemeConfig[K]; label: string }[];
   const WIDTHS = Object.entries(PAGE_WIDTHS).map(([value, w]) => ({ value, label: w.label })) as Opt<'page_width'>;
@@ -219,6 +220,8 @@
         <input type="text" value={$config.logo_text} placeholder={$config.page_title}
                on:input={e => patchConfig({ logo_text: e.currentTarget.value })} />
       </div>
+
+      <NavLinksSettings />
 
       <div class="field-group">
         <span class="group-label">Logo image</span>

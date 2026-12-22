@@ -1,5 +1,6 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
+import type { NavLink } from './nav/navLinks.js';
 import type { CustomCss } from './styles/customCss.js';
 import type { BannerContent } from './banner/banner.js';
 export interface CardConfig {
@@ -178,6 +179,8 @@ export interface PageConfig {
   theme:        ThemeConfig;
   blocks:       Block[];
   footer_text:  string;
+  /** Header links, left to right. */
+  nav_links?:   NavLink[];
   /** Page custom CSS/SCSS; ISP compiles it on save and only `compiled` is rendered. */
   custom_css?:  CustomCss | null;
   /** Pipeline pages: settings per tab, keyed by the source's index id. */

@@ -28,6 +28,7 @@
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
   import { customCssTag } from '../../lib/styles/customCss.js';
   import PageBanner from './PageBanner.svelte';
+  import NavLinks from './NavLinks.svelte';
   import { validateImageFile, fileToSearchDataUrl, imageFromTransfer, ACCEPTED_IMAGE_TYPES } from '../../lib/helpers/imageUpload.js';
 
   export let config: PageConfig;
@@ -36,7 +37,9 @@
   // Pipeline pages read cards from each source's mapping and drop one-index features.
   $: feat = effectiveFeatures(cfg);
   $: card = effectiveCard(cfg);
-  $: overviewFor = overviewIndex($activeTab);
+  // Read again once results arrive: on first render the search source isn't set up yet,
+  // and on an index page the tab never changes to trigger another read.
+  $: overviewFor = ($items, overviewIndex($activeTab));
 
   let drawerOpen = false;
   let queryLocal = '';
@@ -237,6 +240,7 @@
           {#if logoSrc && theme.show_logo}<img class="logo-img" src={logoSrc} alt={theme.show_logo_text ? '' : brand} />{/if}
           {#if theme.show_logo_text}<span>{brand}</span>{/if}
         </span>
+        <NavLinks links={cfg.nav_links} />
         {#if theme.nav_search}
           <form class="nav-search" class:drag-over={dragOver} on:submit={onSearch} role="search"
                 on:dragover={onDragOver} on:dragleave={() => (dragOver = false)} on:drop={onDrop}>
