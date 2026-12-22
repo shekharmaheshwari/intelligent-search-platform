@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { patchContent, patchSettings, setVariant } from '../../../lib/controller/layoutController.js';
+  import { editingTemplate } from '../../../lib/controller/templateEditController.js';
   import { useSample } from '../../../lib/controller/sampleController.js';
   import { LAYOUT_RULES, type Section } from '../../../lib/layout/schema.js';
   import { SECTION_FIELDS, fieldsFor } from '../../../lib/layout/fields.js';
@@ -18,7 +19,7 @@
   $: fields = SECTION_FIELDS[section.type];
 </script>
 
-{#if section.placeholder}
+{#if section.placeholder && !$editingTemplate}
   <div class="sample">Shoppers won’t see this sample text until you edit it.
     <button on:click={() => useSample(section.id)}>Use this text</button></div>
 {/if}

@@ -20,6 +20,8 @@
   import ThemeDetailsPanel from './ThemeDetailsPanel.svelte';
   import SectionsPanel from './sections/SectionsPanel.svelte';
   import ThemesPanel from './ThemesPanel.svelte';
+  import TemplateSettings from './TemplateSettings.svelte';
+  import { editingTemplate } from '../../lib/controller/templateEditController.js';
   import { usesSections } from '../../lib/controller/builderViewController.js';
   import PageSitePanel from './PageSitePanel.svelte';
   import TemplatesPanel from './TemplatesPanel.svelte';
@@ -113,6 +115,7 @@
     {:else if type === 'search'} Search Bar
     {:else if type === 'grid'}   Product Grid
     {:else if type === 'footer'} Footer
+    {:else if $editingTemplate}  Template Settings
     {:else}                      Page Settings
     {/if}
   </div>
@@ -121,6 +124,10 @@
 
     <!-------------------------------- PAGE GLOBAL -------------------------------->
     {#if !type}
+      {#if $editingTemplate}
+        <TemplateSettings />
+        <SectionsPanel />
+      {:else}
       <div class="field-group">
         <label>Page title</label>
         <input type="text" value={$config.page_title}
@@ -133,6 +140,7 @@
       </div>
 
       {#if $usesSections}<PageSitePanel /><SectionsPanel />{/if}
+      {/if}
 
       <div class="divider"></div>
       <span class="section-label">Colours</span>
@@ -186,10 +194,12 @@
 
       <span class="hint">Logo, hero, card and footer styles are in each section's settings — click it on the canvas.</span>
       <button class="reset-btn" on:click={() => patchTheme(defaultTheme())}>Reset all style settings</button>
-      {#if !$usesSections}<PageSitePanel />{/if}
-      <TemplatesPanel />
+      {#if !$editingTemplate}
+        {#if !$usesSections}<PageSitePanel />{/if}
+        <TemplatesPanel />
+      {/if}
       <ThemesPanel />
-      {#if !$usesSections}<SectionsPanel />{/if}
+      {#if !$usesSections && !$editingTemplate}<SectionsPanel />{/if}
       <ThemeDetailsPanel />
       <CustomCssPanel />
     {/if}

@@ -10,6 +10,7 @@
   import { editCustomCss, cssStatus, cssProblems } from '../../lib/controller/customCssController.js';
   import { PUBLIC_CLASSES, PUBLIC_VARIABLES } from '../../lib/styles/stylingApi.js';
   import OptionButtons from './OptionButtons.svelte';
+  import { editingTemplate } from '../../lib/controller/templateEditController.js';
 
   const LANGS: { value: 'css' | 'scss'; label: string }[] = [{ value: 'css', label: 'CSS' }, { value: 'scss', label: 'SCSS' }];
   const PLACEHOLDER = `.isp-card__title {\n  font-weight: 700;\n}\n:root {\n  --accent: #2f6b3a;\n}`;
@@ -36,7 +37,7 @@
     </ul>
   {/if}
   <span class="hint">
-    Rules apply to this page only and win over theme styles. Images and fonts must be
+    {$editingTemplate ? 'Pages made from this template start with these rules.' : 'Rules apply to this page only'} and win over theme styles. Images and fonts must be
     uploaded to ISP; external URLs and @import aren't allowed.
   </span>
   <button class="ref-btn" on:click={() => (showRef = !showRef)}>

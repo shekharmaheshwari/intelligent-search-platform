@@ -9,6 +9,7 @@ import { config } from '../stores/builderStore.js';
 import { selectedSection, topLevelOf } from '../stores/sectionFocusStore.js';
 import { typeLabel } from '../layout/fields.js';
 import { withSample } from '../templates/sampleContent.js';
+import { editingTemplate } from './templateEditController.js';
 import type { Section, SectionType } from '../layout/schema.js';
 import type { PageConfig } from '../types.js';
 import { addSection, addableTypes, canRemove, moveSection, removeSection, update } from './layoutController.js';
@@ -52,7 +53,9 @@ function place(list: Section[], id: string, newId: string): Section[] {
   const added = list.find(s => s.id === newId);
   if (!added) return list;
   const rest = list.filter(s => s !== added);
-  rest.splice(rest.findIndex(s => s.id === id) + 1, 0, withSample(added));
+  const sample = withSample(added);
+  // In a template all text is the template's own (ISP marks it as sample on save).
+  rest.splice(rest.findIndex(s => s.id === id) + 1, 0, get(editingTemplate) ? { ...sample, placeholder: false } : sample);
   return rest;
 }
 
