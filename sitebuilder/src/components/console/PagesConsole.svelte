@@ -8,6 +8,10 @@
   import type { PageRecord } from '../../lib/types.js';
   import { loadSites, sites } from '../../lib/controller/pageSiteController.js';
   import { pageUrl } from '../../lib/sites/pageUrl.js';
+  import { loadTemplates, savedTemplates, templateOf } from '../../lib/controller/templateLibrary.js';
+  import NewPageDialog from '../templates/NewPageDialog.svelte';
+
+  let showNew = false;
 
   let pages: PageRecord[] = [];
   let loading = true;
@@ -15,6 +19,7 @@
   let deleting: string | null = null;
 
   onMount(async () => {
+    loadTemplates();
     try {
       [pages] = await Promise.all([fetchPages(), loadSites()]);
     } catch (e: any) {
@@ -47,9 +52,11 @@
       <span class="divider">/</span>
       <span class="section">All Pages</span>
     </div>
-    <a class="btn-new" href="/sites" style="margin-left:auto;margin-right:8px;background:#fff;color:#6366f1;border:1px solid #c7d2fe">Sites</a>
-    <a class="btn-new" href="/builder">+ New Page</a>
+    <a class="btn-new" href="/templates" style="margin-left:auto;margin-right:8px;background:#fff;color:#6366f1;border:1px solid #c7d2fe">Templates</a>
+    <a class="btn-new" href="/sites" style="margin-right:8px;background:#fff;color:#6366f1;border:1px solid #c7d2fe">Sites</a>
+    <button class="btn-new" on:click={() => (showNew = true)}>+ New Page</button>
   </header>
+  {#if showNew}<NewPageDialog on:close={() => (showNew = false)} />{/if}
 
   <main class="content">
     {#if loading}
@@ -60,7 +67,7 @@
       <div class="empty">
         <p class="empty-title">No pages yet</p>
         <p class="empty-sub">Create your first page in the builder.</p>
-        <a class="btn-new" href="/builder">+ New Page</a>
+        <button class="btn-new" on:click={() => (showNew = true)}>+ New Page</button>
       </div>
     {:else}
       <div class="page-grid">
@@ -82,6 +89,10 @@
                   <span class="meta-val">{p.config.slug}</span>
                 </div>
               {/if}
+              <div class="meta-row">
+                <span class="meta-label">Template</span>
+                <span class="meta-val tpl-val">{templateOf(p.config, $savedTemplates)?.name ?? 'None'}</span>
+              </div>
               <div class="meta-row">
                 <span class="meta-label">Facets</span>
                 <span class="meta-val">{p.config.facets.length} active</span>
@@ -152,7 +163,7 @@
   .card-body  { flex:1; padding:16px 18px; display:flex; flex-direction:column; gap:8px; }
   .meta-row   { display:flex; align-items:baseline; gap:8px; }
   .meta-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em;
-                color:#9ca3af; width:46px; flex-shrink:0; }
+                color:#9ca3af; width:64px; flex-shrink:0; }
   .meta-val   { font-size:12px; color:#374151; }
   .url-row    { align-items:center; margin-top:4px; }
   .url-link   { font-size:11px; color:#6366f1; text-decoration:none; overflow:hidden;

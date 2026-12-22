@@ -8,6 +8,9 @@
   import PropertiesPanel from './PropertiesPanel.svelte';
   import PreviewPane     from './PreviewPane.svelte';
   import SampleNotice    from './SampleNotice.svelte';
+  import { editingTemplate, openTemplate, saveTemplate, templateSaveState } from '../../lib/controller/templateEditController.js';
+  import { getTemplate } from '../../lib/repository/templatesRepository.js';
+  import { isNewPageStart, startNewPage } from '../../lib/controller/startPageController.js';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines, builderView } from '../../lib/stores/builderStore.js';
   import {
     loadIndexes, loadPipelines, loadSourceFields, onSourceChange as ctrlSourceChange,
@@ -42,11 +45,18 @@
 
     const params  = new URLSearchParams(window.location.search);
     const preload = params.get('page');
+    const template = params.get('template');   // editing a saved template
     const index   = params.get('index');       // opened from an index in ISP
     const pipeline = params.get('pipeline');   // …or from a pipeline
-    if (preload) {
+    if (template) {
+      const rec = await getTemplate(template).catch(() => null);
+      if (rec) openTemplate(rec);
+      else saveError.set('That template no longer exists.');
+    } else if (preload) {
       const record = pages.find(p => p.id === preload) ?? await fetchPage(preload).catch(() => null);
       if (record) loadPage(record);
+    } else if (isNewPageStart(params)) {
+      await startNewPage(params);              // "New page" with a template (and a site)
     } else if (pipeline && $ispPipelines.some(p => p.id === pipeline)) {
       await ctrlSourceChange({ kind: 'pipeline', id: pipeline });
     } else if (index && $ispIndexes.some(i => i.id === index)) {
@@ -73,6 +83,7 @@
   }
 
   function loadPage(p: PageRecord) {
+    editingTemplate.set(null);
     config.set(withDefaults(p.config));
     savedPageId.set(p.id);
     // Field list for the card dropdowns and the facet checklist (keeps the page's saved facets).
@@ -131,7 +142,7 @@
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
-      {#if $hasBlocks}
+      {#if $hasBlocks && !$editingTemplate}
         <button class="btn-pages" aria-pressed={$builderView === 'preview'}
                 on:click={() => builderView.update(v => (v === 'preview' ? 'canvas' : 'preview'))}>
           {$builderView === 'preview' ? 'Edit blocks' : 'Preview'}
@@ -140,9 +151,16 @@
       <button class="btn-settings" on:click={() => selectedId.set(null)} title="Page settings">
         ⚙
       </button>
+      {#if $editingTemplate}
+        {#if $templateSaveState.saved}<span class="saved-note" role="status">Saved</span>{/if}
+        <button class="btn-publish" on:click={saveTemplate} disabled={$templateSaveState.saving}>
+          {$templateSaveState.saving ? 'Saving…' : 'Save template'}
+        </button>
+      {:else}
       <button class="btn-publish" on:click={publish} disabled={!(choiceValue($config) || $config.kind === 'content') || $saving}>
         {$saving ? 'Saving…' : $savedPageId ? 'Update' : 'Publish'}
       </button>
+      {/if}
     </div>
   </header>
 
@@ -166,7 +184,7 @@
   {/if}
 
   <!-- ── Published URL bar ─────────────────────────────────────── -->
-  {#if publishedUrl}
+  {#if publishedUrl && !$editingTemplate}
     <div class="url-bar">
       <span class="url-label">Live at</span>
       <a class="url-link" href={publishedUrl} target="_blank">{publishedUrl}</a>
@@ -180,7 +198,7 @@
     <div class="error-bar">{$saveError}</div>
   {/if}
 
-  <SampleNotice />
+  {#if !$editingTemplate}<SampleNotice />{/if}
 
   <!-- ── Main layout ────────────────────────────────────────────── -->
   <div class="builder-body">
@@ -211,6 +229,7 @@
                   background: #fff; font-size: 12px; cursor: pointer; }
   .btn-settings { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px;
                   background: #fff; font-size: 14px; cursor: pointer; }
+  .saved-note   { align-self: center; color: #059669; font-size: 13px; }
   .btn-publish  { padding: 8px 18px; background: #6366f1; color: #fff; border: none;
                   border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .btn-publish:disabled { opacity: 0.4; cursor: not-allowed; }

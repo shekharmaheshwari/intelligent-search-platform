@@ -18,28 +18,31 @@
   import { previewCss, CssProblemsError } from '../../lib/repository/siteCssRepository.js';
   import { typeLabel } from '../../lib/layout/fields.js';
   import type { PageRecord } from '../../lib/types.js';
-  import { createHomeStarter } from '../../lib/sites/homeStarter.js';
+  import { starterShared } from '../../lib/sites/homeStarter.js';
+  import { loadTemplates, savedTemplates, templateOf } from '../../lib/controller/templateLibrary.js';
+  import { newPageUrl, templateChoices } from '../../lib/templates/templateChoices.js';
+  import TemplatePicker from '../templates/TemplatePicker.svelte';
+  import NewPageDialog from '../templates/NewPageDialog.svelte';
   import SiteLookPanel from './SiteLookPanel.svelte';
 
-  let starterError = '';
-  async function startHome() {
-    const name = prompt('Name of the new site', 'My store')?.trim();
-    if (!name) return;
-    starterError = '';
-    try {
-      const { site } = await createHomeStarter(name);
-      await loadConsole();
-      editSite(site);
-    } catch (e) {
-      starterError = (e as { problems?: string[] }).problems?.join('; ') ?? (e instanceof Error ? e.message : String(e));
-    }
+  /** New site: the template its first page starts from ('none' = add pages later). */
+  let firstRef = 'builtin:home';
+  let showNewPage = false;
+
+  /** Creating a site with a first page: give it a header and footer, then open that page in the builder. */
+  async function submit() {
+    const creating = !$editingId;
+    const withPage = creating && firstRef !== 'none';
+    if (withPage && d && !d.shared.length) patchSite({ shared: starterShared(d.name) });
+    const rec = await saveSite();
+    if (rec && withPage) window.location.href = newPageUrl({ ref: firstRef, siteId: rec.id, title: 'Home' });
   }
 
   let cssProblems: string[] = [];
   let cssTimer: ReturnType<typeof setTimeout> | undefined;
 
   onMount(async () => {
-    await Promise.all([loadConsole(), loadIndexes().catch(() => undefined), loadPipelines()]);
+    await Promise.all([loadConsole(), loadIndexes().catch(() => undefined), loadPipelines(), loadTemplates()]);
     const want = new URLSearchParams(window.location.search).get('site');
     const rec = $siteList.find(s => s.id === want);
     if (rec) editSite(rec);
@@ -73,11 +76,11 @@
 <div class="console">
   <header>
     <a class="back" href="/console">← Pages</a>
+    <a class="back" href="/templates">Templates</a>
     <h1>Sites</h1>
-    <button class="secondary" on:click={startHome} title="A site with a Home page from the Home template">Start from “Home”</button>
-    <button class="primary" on:click={newSite}>+ New site</button>
+    <button class="primary" on:click={() => { newSite(); firstRef = 'builtin:home'; }}>+ New site</button>
   </header>
-  {#if starterError}<p class="starter-error" role="alert">{starterError}</p>{/if}
+  {#if showNewPage}<NewPageDialog siteId={$editingId} on:close={() => (showNewPage = false)} />{/if}
 
   <div class="cols">
     <ul class="list">
@@ -94,7 +97,7 @@
     </ul>
 
     {#if d}
-      <form class="editor" on:submit|preventDefault={saveSite}>
+      <form class="editor" on:submit|preventDefault={submit}>
         <label>Name <input required maxlength="80" value={d.name} on:input={e => onName(value(e))} /></label>
         <label>Address <span class="slug">/s/<input required pattern="[a-z0-9][a-z0-9\-]*" maxlength="63" value={d.slug}
                on:input={e => patchSite({ slug: value(e) })} /></span></label>
@@ -114,9 +117,25 @@
 
         <fieldset>
           <legend>Pages</legend>
-          {#if members.length === 0}
-            <p class="hint">{$editingId ? 'Add pages from the builder: Page settings → Page & site.' : 'Save the site, then add pages from the builder.'}</p>
+          {#if !$editingId}
+            <span class="pick-label">First page — choose its template</span>
+            <TemplatePicker name="first-page" choices={templateChoices($savedTemplates)} bind:value={firstRef}
+                            none={{ ref: 'none', label: 'No page yet — add pages later' }} />
+            <p class="hint">{firstRef === 'none' ? 'Add pages later with “+ Add a page”.'
+              : 'Create site opens the Home page in the builder, with a header and footer for the site.'}</p>
+          {:else if members.length === 0}
+            <p class="hint">No pages yet.</p>
+            <button type="button" class="secondary add-page" on:click={() => (showNewPage = true)}>+ Add a page</button>
           {:else}
+            <ul class="members">
+              {#each members as p (p.id)}
+                <li>
+                  <a href={`/builder?page=${p.id}`}>{p.config.page_title || p.slug}</a>
+                  <span>Template: {templateOf(p.config, $savedTemplates)?.name ?? 'none'}</span>
+                </li>
+              {/each}
+            </ul>
+            <button type="button" class="secondary add-page" on:click={() => (showNewPage = true)}>+ Add a page</button>
             <label>Home page
               <select value={d.home_page_id} on:change={e => patchSite({ home_page_id: value(e) })}>
                 <option value="">First page</option>
@@ -183,7 +202,12 @@
   .errors  { padding: 8px 8px 8px 24px; background: #fef2f2; color: #991b1b; border-radius: 6px; font-size: 12px; }
   .actions { display: flex; align-items: center; gap: 12px; }
   .secondary { margin-left: auto; padding: 8px 14px; border: 1px solid #c7d2fe; border-radius: 6px; background: #eef2ff; color: #3730a3; font: inherit; cursor: pointer; }
-  .starter-error { margin: 0 0 12px; color: #991b1b; font-size: 13px; }
+  .pick-label { font-size: 13px; font-weight: 600; color: #374151; }
+  .members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .members li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; background: #f9fafb; border-radius: 6px; font-size: 13px; }
+  .members a { color: #4f46e5; text-decoration: none; font-weight: 600; }
+  .members span { color: #6b7280; font-size: 12px; }
+  .add-page { align-self: flex-start; margin-left: 0; }
   .primary { padding: 8px 16px; border: none; border-radius: 6px; background: #6366f1; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
   .ok      { color: #059669; font-size: 13px; }
 </style>
