@@ -14,6 +14,7 @@ import asyncpg
 from isp.config import settings
 from isp.services.infra.pipeline.schema import PIPELINE_DDL, SITE_PAGES_PIPELINE_DDL
 from isp.services.infra.site_themes.schema import SITE_THEMES_DDL
+from isp.services.infra.site_templates.schema import SITE_TEMPLATES_DDL
 from isp.services.infra.sites.schema import SITES_DDL
 
 _pool: asyncpg.Pool | None = None
@@ -314,6 +315,8 @@ async def init_db() -> None:
         await conn.execute(SITE_PAGES_PIPELINE_DDL)
         # Site Builder theme library (routers/site_themes.py).
         await conn.execute(SITE_THEMES_DDL)
+        # Saved page templates (routers/site_templates.py).
+        await conn.execute(SITE_TEMPLATES_DDL)
         # Sites (routers/sites.py); also gives site_pages its site_id and kind.
         await conn.execute(SITES_DDL)
         # Seed intent labels for the four known ISP indexes (idempotent).

@@ -60,6 +60,7 @@ from isp.routers import agent_setup as agent_setup_router
 from isp.routers import pages as pages_router
 from isp.routers import site_css as site_css_router
 from isp.routers import site_themes as site_themes_router
+from isp.routers import site_templates as site_templates_router
 from isp.routers import sites as sites_router
 from isp.routers import pipelines as pipelines_router
 from isp.routers import reindex_schedule as reindex_schedule_router
@@ -270,6 +271,7 @@ app.include_router(overview_router_module.router, prefix="/v1")
 app.include_router(pages_router.router, prefix="/v1")
 app.include_router(site_css_router.router, prefix="/v1")
 app.include_router(site_themes_router.router, prefix="/v1")
+app.include_router(site_templates_router.router, prefix="/v1")
 app.include_router(sites_router.router, prefix="/v1")
 app.include_router(pipelines_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)
