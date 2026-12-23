@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" width="720" height="200" role="img" aria-label="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce.">
+  <title>ISP, Intelligent Search Platform</title>
+  <g fill="none" stroke="#13243B" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M72 62 V52 a28 28 0 0 1 56 0 V62"/>
+    <path d="M50 62 H150 Q158 62 159 70 L170 166 Q171 178 159 178 H41 Q29 178 30 166 L41 70 Q42 62 50 62 Z"/>
+  </g>
+  <g fill="#14A38B">
+    <path d="M40 166 Q118 158 150 102 L138 94 L184 72 L172 122 L161 112 Q122 172 40 166 Z"/>
+    <path d="M62 140 L94 112 L122 86" stroke="#14A38B" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <circle cx="62" cy="140" r="13"/><circle cx="94" cy="112" r="11"/><circle cx="122" cy="86" r="11"/>
+  </g>
+  <g font-family="Montserrat, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="212" y="112" font-size="112" font-weight="900" fill="#13243B">ISP</text>
+    <text x="214" y="150" font-size="36" font-weight="800" fill="#13243B">Intelligent Search Platform</text>
+    <text x="214" y="186" font-size="28" font-weight="700" fill="#14A38B">Smarter Search. Easier Commerce.</text>
+  </g>
+</svg>
