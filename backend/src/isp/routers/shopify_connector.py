@@ -16,6 +16,7 @@ from isp.models import IndexMeta, IngestStatus, ShopifyConnectorConfig
 from isp.services.domain import index_service
 from isp.services.infra import connector_secrets
 from isp.services.infra.shopify import store_host
+from isp.services.infra.shopify import sync as shopify_sync
 
 router = APIRouter(prefix="/indexes", tags=["indexes"])
 
@@ -59,12 +60,16 @@ async def save_shopify_connector(idx_id: str, cfg: ShopifyConnectorConfig):
 
 
 @router.post("/{idx_id}/ingest/shopify", response_model=IngestStatus, summary="Import products from a Shopify store")
-async def ingest_shopify(idx_id: str, cfg: ShopifyConnectorConfig, bg: BackgroundTasks):
+async def ingest_shopify(idx_id: str, cfg: ShopifyConnectorConfig, bg: BackgroundTasks, full: bool = False):
     """
     Read the store's products, embed them and **append** them to the index.
 
     Without an access token the public ``/products.json`` is read; with one,
     the Admin API. Returns ``state=queued`` at once; poll ``/status``.
+
+    ``full=true`` reads every product instead of only those changed since the
+    last run, so products deleted in the store are removed too. Search keeps
+    working while it runs (unlike ``/rebuild``).
     """
     from isp.routers.indexes import _resolve_index, _run_ingest
     meta = await _resolve_index(idx_id)
@@ -76,6 +81,8 @@ async def ingest_shopify(idx_id: str, cfg: ShopifyConnectorConfig, bg: Backgroun
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Ingest already in progress for this index")
     meta.connectors = [new_cfg]
     await index_service.update_index(meta)
+    if full:
+        await shopify_sync.clear(meta.id)
     bg.add_task(_run_ingest, meta.id, new_cfg)
     s = IngestStatus(index_id=idx_id, state="queued")
     await index_service.set_status(s)
