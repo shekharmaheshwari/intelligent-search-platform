@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/isp-logo-full.svg" alt="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce." width="420"></p>
+
 <h3 align="center">Launch your AI-powered store search in 3 minutes with ISP</h3>
 <p align="center">
   <img width="1200" height="674" alt="isp-build-demo" src="https://github.com/user-attachments/assets/bd700aa7-b72a-46ae-b8b8-c1474bf1657d" />
