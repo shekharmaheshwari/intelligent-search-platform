@@ -28,6 +28,7 @@
   import ChatPersonaTab           from './ChatPersonaTab.svelte';
   import LearningTab              from './LearningTab.svelte';
   import ReindexScheduleCard      from './ReindexScheduleCard.svelte';
+  import LiveStockCard            from './LiveStockCard.svelte';
 
   export let indexId: string;
   export let tab: 'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning' = 'overview';
@@ -113,6 +114,7 @@
           {/if}
           {#if connectorType}
             <ReindexScheduleCard {indexId} isExternal={meta?.isExternal ?? false} />
+            <LiveStockCard {indexId} {connectorType} />
           {/if}
         </div>
 
