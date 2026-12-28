@@ -55,6 +55,8 @@ _PAGE_PUBLIC     = re.compile(r"^/v1/pages/[^/]+/public$")
 # Pipelines: shopper search (POST) and the tab list a storefront renders (GET)
 _PIPELINE_SEARCH_PUBLIC = re.compile(r"^/v1/pipelines/[^/]+/search/public$")
 _PIPELINE_PUBLIC        = re.compile(r"^/v1/pipelines/[^/]+/public$")
+# Shopping carts — shoppers have no ISP login; the random cart id is the key
+_CART_PUBLIC = re.compile(r"^/v1/carts(/[^/]+(/items)?)?$")
 
 
 def _extract_token(request: Request) -> str | None:
@@ -91,6 +93,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         if ((request.method == "POST" and _PIPELINE_SEARCH_PUBLIC.match(path))
                 or (request.method == "GET" and _PIPELINE_PUBLIC.match(path))):
+            return await call_next(request)
+
+        if _CART_PUBLIC.match(path):
             return await call_next(request)
 
         # Admin routes — JWT
