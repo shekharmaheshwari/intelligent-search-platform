@@ -29,9 +29,12 @@
   import { customCssTag } from '../../lib/styles/customCss.js';
   import PageBanner from './PageBanner.svelte';
   import NavLinks from './NavLinks.svelte';
+  import CartIcon from './CartIcon.svelte';
   import { validateImageFile, fileToSearchDataUrl, imageFromTransfer, ACCEPTED_IMAGE_TYPES } from '../../lib/helpers/imageUpload.js';
 
   export let config: PageConfig;
+  /** The published page's id; the cart needs it to price items. Empty in the builder preview. */
+  export let pageId = '';
 
   $: cfg = withDefaults(config);
   // Pipeline pages read cards from each source's mapping and drop one-index features.
@@ -272,6 +275,7 @@
             {/if}
           </form>
         {/if}
+        {#if feat.add_to_cart}<CartIcon />{/if}
       </nav>
 
     {:else if block.type === 'search'}
@@ -418,6 +422,8 @@
                   {card}
                   {accent}
                   quickView={feat.quick_view}
+                  cartPageId={feat.add_to_cart ? pageId : ''}
+                  cartIndexId={item.__source ?? cfg.index_id}
                   rank={($page - 1) * perPage + i}
                   on:cardclick={onCardClick}
                 />
@@ -505,6 +511,9 @@
                 color:var(--nav-fg); border-bottom:1px solid var(--nav-border); }
   .nav-logo   { display:flex; align-items:center; gap:10px; min-width:0; font-size:18px; font-weight:800; letter-spacing:-0.02em;
                 color:var(--nav-logo); white-space:nowrap; }
+  /* Cart icon sits at the right end of the header, after the search box when there is one. */
+  .nav > :global(.cart) { margin-left:auto; }
+  .nav-search + :global(.cart) { margin-left:4px; }
   .nav-search { position:relative; display:flex; flex:1; max-width:380px; margin-left:auto; background:color-mix(in srgb, var(--nav-fg) 8%, var(--nav-bg));
                 border:1px solid transparent; border-radius:var(--btn-radius); transition:border-color 0.15s, background 0.15s; }
   .nav-search:focus-within { background:color-mix(in srgb, var(--nav-fg) 4%, var(--nav-bg)); border-color:color-mix(in srgb, var(--nav-fg) 35%, var(--nav-bg)); }

@@ -44,6 +44,8 @@ export interface FeaturesConfig {
   /** Price-band facet filtered server-side on card.price_field. */
   price_filter:     boolean;
   quick_view:       boolean;
+  /** "Add to cart" on cards and a cart icon in the header (prices come from ISP). */
+  add_to_cart:      boolean;
 }
 
 export type PageWidth = 'narrow' | 'standard' | 'wide' | 'full';
@@ -272,6 +274,7 @@ export function defaultFeatures(): FeaturesConfig {
     sort:             true,
     price_filter:     true,
     quick_view:       true,
+    add_to_cart:      false,
   };
 }
 

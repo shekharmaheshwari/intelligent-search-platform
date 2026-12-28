@@ -374,6 +374,11 @@
                  on:change={e => patchFeatures({ quick_view: e.currentTarget.checked })} />
           Quick view on card click
         </label>
+        <label class="check-row">
+          <input type="checkbox" checked={$config.features.add_to_cart}
+                 on:change={e => patchFeatures({ add_to_cart: e.currentTarget.checked })} />
+          Add to cart button and cart icon
+        </label>
       </div>
 
       <div class="divider"></div>

@@ -65,6 +65,9 @@ async function req<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** The same authenticated request helper, for feature modules that keep their own calls (e.g. liveStockApi.ts). */
+export const apiRequest = req;
+
 export const api = {
   /** Fetch the full list of ISP sources from the backend. */
   listIndexes: () => req<IndexMeta[]>('/indexes'),
