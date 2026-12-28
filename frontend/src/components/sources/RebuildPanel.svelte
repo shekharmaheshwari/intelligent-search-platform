@@ -19,13 +19,15 @@
   import { indexService } from '../../lib/services/indexes/IndexService';
   import type { IndexMeta, IngestStatus, RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig } from '../../lib/types';
   import RestAuthFields from './RestAuthFields.svelte';
+  import RestRequestFields from './RestRequestFields.svelte';
+  import CurlPasteField from './CurlPasteField.svelte';
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
   import WebsiteConnectorForm from './WebsiteConnectorForm.svelte';
   import { initWebsiteForm, validateWebsiteForm, buildWebsiteConfig } from './WebsiteConnectorForm.helpers';
   import ShopifyConnectorForm from './ShopifyConnectorForm.svelte';
   import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
   import { progressText, fetchUnit } from './ingestProgress.helpers';
-  import { getExistingRest, getExistingSitemap, getExistingGsheet, parseCurl as parseCurlHelper, buildCurl } from './RebuildPanel.helpers';
+  import { getExistingRest, getExistingSitemap, getExistingGsheet, buildCurl } from './RebuildPanel.helpers';
 
   export let index: IndexMeta;
 
@@ -62,31 +64,6 @@
   // ── Website fields (WebsiteConnectorForm owns the form state) ─────────────────
   const preSitemap = getExistingSitemap(index);
   let website = initWebsiteForm(preSitemap as Record<string, unknown>);
-
-  // ── Curl paste parser ─────────────────────────────────────────────────────
-  const curlPlaceholder = `curl -X POST 'https://api.example.com/items' -H 'Authorization: Bearer TOKEN' -d '{"key": "value"}'`;
-  let curlInput = '';
-  let parseError = '';
-
-  function parseCurl(raw: string) {
-    const result = parseCurlHelper(raw);
-    if (result.error) { parseError = result.error; return; }
-    parseError = '';
-    method     = result.method;
-    url        = result.url;
-    headersRaw = result.headersRaw;
-    body       = result.body;
-    curlInput  = '';
-  }
-
-  /** Intercept paste events in the curl textarea — if the pasted text is a curl command, parse it immediately and suppress the default paste. */
-  function onCurlPaste(e: ClipboardEvent) {
-    const text = e.clipboardData?.getData('text') ?? '';
-    if (text.trim().startsWith('curl')) {
-      e.preventDefault();
-      parseCurl(text);
-    }
-  }
 
   // Progress state — lives alongside the form
   type RunState = 'idle' | 'running' | 'done' | 'error';
@@ -286,53 +263,11 @@
       </div>
 
     {:else if connectorType !== 'sitemap'}
-      <!-- Paste curl shortcut — REST only -->
-      <div class="paste-curl-wrap">
-        <div class="paste-curl-label">
-          <span class="paste-icon">⎘</span>
-          Paste a curl command to auto-fill all fields
-        </div>
-        <textarea
-          class="paste-curl-input"
-          bind:value={curlInput}
-          on:paste={onCurlPaste}
-          on:input={() => { if (curlInput.trim()) parseCurl(curlInput); }}
-          placeholder={curlPlaceholder}
-          rows="2"
-          spellcheck="false"
-          disabled={runState === 'running'}
-        ></textarea>
-        {#if parseError}<p class="parse-err">{parseError}</p>{/if}
-      </div>
-
-      <div class="divider"><span>or fill manually</span></div>
+      <CurlPasteField bind:url bind:method bind:headersRaw bind:body disabled={runState === 'running'} />
 
       <!-- REST form — disabled while running -->
       <fieldset class="form" disabled={runState === 'running'}>
-        <div class="field-row">
-          <label class="field" style="flex:0 0 90px">
-            Method
-            <select bind:value={method}>
-              <option>GET</option><option>POST</option><option>PUT</option>
-            </select>
-          </label>
-          <label class="field" style="flex:1">
-            Endpoint URL <span class="req">*</span>
-            <input bind:value={url} placeholder="https://api.example.com/data" />
-          </label>
-        </div>
-
-        <label class="field">
-          Headers <span class="hint-inline">(JSON)</span>
-          <textarea bind:value={headersRaw} rows="3" spellcheck="false"
-            placeholder={'{\n  "Authorization": "Bearer TOKEN"\n}'} />
-        </label>
-
-        <label class="field">
-          Request body <span class="hint-inline">(JSON — sent for POST/PUT)</span>
-          <textarea bind:value={body} rows="3" spellcheck="false"
-            placeholder={'{\n  "familyCategory": "CELLPHONES",\n  "pageNumber": "1"\n}'} />
-        </label>
+        <RestRequestFields bind:url bind:method bind:headersRaw bind:body />
 
         <RestAuthFields bind:auth bind:error={authFieldsError} disabled={runState === 'running'} />
 
@@ -452,41 +387,6 @@
     gap: 14px;
   }
 
-  .paste-curl-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .paste-curl-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent);
-  }
-  .paste-icon { font-size: 14px; }
-  .paste-curl-input {
-    width: 100%;
-    background: var(--bg);
-    border: 1.5px dashed var(--accent-border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    color: var(--text-2);
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    font-size: 11px;
-    resize: none;
-    line-height: 1.5;
-    transition: border-color 0.15s;
-    box-sizing: border-box;
-  }
-  .paste-curl-input:focus {
-    outline: none;
-    border-color: var(--accent);
-    border-style: solid;
-  }
-  .paste-curl-input::placeholder { color: var(--text-7); }
-  .parse-err { margin: 0; font-size: 11px; color: var(--danger-text); }
 
   .json-file-info {
     background: var(--surface); border: 1px solid var(--border);
@@ -499,22 +399,6 @@
   }
   .json-file-hint { font-size: 12px; color: var(--text-5); margin: 0; }
 
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--text-7);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .divider::before, .divider::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
-  .divider span { flex-shrink: 0; }
 
   .hint { margin: 0; font-size: 12px; color: var(--text-4); line-height: 1.5; }
   .hint-inline { font-size: 10px; color: var(--text-5); font-weight: 400; }

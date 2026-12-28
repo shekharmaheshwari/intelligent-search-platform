@@ -21,7 +21,7 @@
    *
    * Dispatches ``done`` (with the new index id) on completion and ``cancel`` on dismiss.
    */
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import { indexService } from '../../lib/services/indexes/IndexService';
   import { extensionService } from '../../lib/services/extensions/ExtensionService';
   import { settingsService } from '../../lib/services/settings/SettingsService';
@@ -33,6 +33,7 @@
   import type { RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
   import RestAuthFields from './RestAuthFields.svelte';
+  import CurlPasteField from './CurlPasteField.svelte';
   import { withAuthDefaults, validateAuth } from './RestAuthFields.helpers';
 
   const dispatch = createEventDispatcher<{ done: string; cancel: void }>();
@@ -156,7 +157,7 @@
       const exts = await extensionService.listExtensions();
       extensionsList = exts.map(e => ({
         id: e.id, name: e.name, description: e.description,
-        code: e.code, created_at: e.createdAt, updated_at: e.updatedAt,
+        code: e.code, type: e.type, created_at: e.createdAt, updated_at: e.updatedAt,
       }));
     } catch (e) {
       extensionsErr = String(e);
@@ -214,30 +215,42 @@
 
   // ── Step transitions ─────────────────────────────────────────────────────────
 
-  /**
-   * Validate the name field, create the index record via the API, then advance to step 2.
-   */
-  async function stepOne() {
+  /** Validate the name and type, then advance to step 2. Nothing is saved yet. */
+  function stepOne() {
     if (!name.trim()) { errMsg = 'Name is required'; return; }
     if (isExternal && !externalCollection.trim()) { errMsg = 'Collection name is required for catalog write-back'; return; }
-    busy = true; errMsg = '';
-    try {
-      const meta = await indexService.createIndex(name.trim(), description.trim(), {
-        is_external: isExternal,
-        external_collection: externalCollection.trim(),
-        external_filter: externalFilter.trim(),
-        external_query_by: externalQueryBy.trim() || 'display',
-        external_title_field: externalTitleField.trim() || 'display',
-        external_url_field: externalUrlField.trim(),
-      });
-      indexId = meta.id;
-      step = 2;
-    } catch (e) {
-      errMsg = String(e);
-    } finally {
-      busy = false;
+    errMsg = '';
+    step = 2;
+  }
+
+  /** Create the index record once, when the wizard is finished. A retry after a failed ingest reuses it. */
+  async function ensureIndex() {
+    if (indexId) return;
+    const meta = await indexService.createIndex(name.trim(), description.trim(), {
+      is_external: isExternal,
+      external_collection: externalCollection.trim(),
+      external_filter: externalFilter.trim(),
+      external_query_by: externalQueryBy.trim() || 'display',
+      external_title_field: externalTitleField.trim() || 'display',
+      external_url_field: externalUrlField.trim(),
+    });
+    indexId = meta.id;
+  }
+
+  // Closing the wizard after the index was created but before ingest started removes the
+  // record (never catalogue documents). If setup is still running, stepFive cleans up when it settles.
+  let ingestStarted = false;
+  let closed = false;
+  function discardUnfinished() {
+    if (indexId && !ingestStarted) {
+      indexService.discardIndex(indexId).catch(() => {});
+      indexId = '';
     }
   }
+  onDestroy(() => {
+    closed = true;
+    if (!busy) discardUnfinished();
+  });
 
   /**
    * Validate the connector config, then advance to the appropriate next step.
@@ -306,6 +319,8 @@
   async function stepFive() {
     busy = true; errMsg = '';
     try {
+      await ensureIndex();
+
       // 1. Store the selected model on this index (not the global default)
       if (embedIsDirty && selectedEmbedModel) {
         await indexService.setIndexEmbedModel(indexId, selectedEmbedModel);
@@ -370,6 +385,7 @@
       } else if (connectorType === 'shopify') {
         await indexService.ingestShopify(indexId, buildShopifyConfig(shopify));
       }
+      ingestStarted = true;
 
       step = 6;
       pollUntilDone();
@@ -377,6 +393,7 @@
       errMsg = String(e);
     } finally {
       busy = false;
+      if (closed) discardUnfinished();
     }
   }
 
@@ -410,7 +427,7 @@
 <div class="wizard">
   <div class="wizard-head">
     <h2>Create Index</h2>
-    <button class="close" on:click={() => dispatch('cancel')}>✕</button>
+    <button class="close" on:click={() => dispatch('cancel')} disabled={busy}>✕</button>
   </div>
 
   <div class="steps">
@@ -474,9 +491,7 @@
       {#if errMsg}<p class="err">{errMsg}</p>{/if}
       <div class="actions">
         <button class="btn-secondary" on:click={() => dispatch('cancel')}>Cancel</button>
-        <button class="btn-primary" on:click={stepOne} disabled={busy}>
-          {busy ? 'Creating…' : 'Next →'}
-        </button>
+        <button class="btn-primary" on:click={stepOne}>Next →</button>
       </div>
     </div>
 
@@ -491,12 +506,13 @@
       </div>
 
       {#if connectorType === 'rest'}
+        <CurlPasteField bind:url={restUrl} bind:method={restMethod} bind:headersRaw={restHeaders} bind:body={restBody} />
         <label>Endpoint URL
           <input bind:value={restUrl} placeholder="https://api.example.com/data" />
         </label>
         <label>HTTP Method
           <select bind:value={restMethod}>
-            <option>GET</option><option>POST</option>
+            <option>GET</option><option>POST</option><option>PUT</option>
           </select>
         </label>
         <label>Headers <span class="hint">(JSON object, optional)</span>
@@ -772,7 +788,7 @@
 
       {#if errMsg}<p class="err">{errMsg}</p>{/if}
       <div class="actions">
-        <button class="btn-secondary" on:click={() => step = 4}>← Back</button>
+        <button class="btn-secondary" on:click={() => step = 4} disabled={busy}>← Back</button>
         <button class="btn-primary" on:click={stepFive} disabled={busy}>
           {busy ? 'Starting…' : 'Start Ingestion →'}
         </button>
