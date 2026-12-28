@@ -104,6 +104,10 @@ export const api = {
   deleteIndex: (id: string) =>
     req<void>(`/indexes/${id}`, { method: 'DELETE' }),
 
+  /** Remove an index whose setup was never finished. Never deletes shared catalogue documents. */
+  discardIndex: (id: string) =>
+    req<void>(`/indexes/${id}?discard=true`, { method: 'DELETE' }),
+
   /** Poll the current ingest/rebuild job state for an index. */
   getStatus: (id: string) => req<IngestStatus>(`/indexes/${id}/status`),
 
@@ -238,6 +242,13 @@ export const api = {
     }),
 
   /** Persist sitemap connector config without triggering a crawl. */
+  /** Persist the REST connector config (replaces the saved one) without triggering an ingest. */
+  saveRestConnector: (id: string, cfg: RestConnectorConfig) =>
+    req<IndexMeta>(`/indexes/${id}/connectors/rest`, {
+      method: 'POST',
+      body: JSON.stringify(cfg),
+    }),
+
   saveSitemapConnector: (id: string, cfg: SitemapConnectorConfig) =>
     req<IndexMeta>(`/indexes/${id}/connectors/sitemap`, {
       method: 'POST',

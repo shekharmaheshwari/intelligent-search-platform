@@ -11,7 +11,11 @@ import type { IndexMeta, RestConnectorConfig, SitemapConnectorConfig, GSheetConn
  */
 export function getExistingRest(index: IndexMeta): Partial<RestConnectorConfig> {
   const c = index.connectors.find(c => c.type === 'rest');
-  if (!c) return {};
+  return c ? restFieldsFrom(c) : {};
+}
+
+/** The request and auth settings of one saved REST connector. */
+export function restFieldsFrom(c: Record<string, unknown>): Partial<RestConnectorConfig> {
   return {
     url:           String(c.url ?? ''),
     method:        String(c.method ?? 'GET'),
@@ -82,7 +86,8 @@ export function parseCurl(raw: string): {
   const mMatch = s.match(/-X\s+([A-Z]+)/);
   const method = mMatch ? mMatch[1] : 'GET';
 
-  const urlMatch = s.match(/curl(?:\s+-[^\s]+)*\s+['"]?(https?:\/\/[^\s'"\\]+)['"]?/);
+  // First http(s) token not inside a header value (headers are quoted after -H).
+  const urlMatch = s.replace(/(?:--header|-H)\s+(?:'[^']*'|"[^"]*")/g, ' ').match(/(?:^|\s)['"]?(https?:\/\/[^\s'"\\]+)/);
   if (!urlMatch) return { method, url: '', headersRaw: '{}', body: '', error: 'Could not find URL' };
   const url = urlMatch[1];
 

@@ -101,7 +101,7 @@
       {:else if tab === 'connector'}
         <div class="connector-tab">
           {#if connectorType === 'rest'}
-            <RestConnectorTab {connector} />
+            <RestConnectorTab {indexId} {connector} on:saved={(e) => { if (meta) meta = { ...meta, connectors: e.detail }; }} />
           {:else if connectorType === 'sitemap'}
             <SitemapConnectorTab {indexId} {connector} />
           {:else if connectorType === 'gsheet'}
