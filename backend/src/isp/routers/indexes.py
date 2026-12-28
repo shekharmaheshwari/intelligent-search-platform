@@ -35,6 +35,7 @@ from isp.services.domain.settings_service import DIM_BY_MODEL, get_custom_config
 from isp.services.infra import embedding_service, typesense_client as ts
 from isp.services.infra import rest_connector, sitemap_connector, json_file_connector
 from isp.services.infra import document_connectors, connector_secrets
+from isp.services.infra.connector_merge import merge_saved
 from isp.routers import batch_ingest, shopify_ingest
 from isp.services.infra.extension_runner import apply_extensions
 from isp.services.infra.agent.setup_executor import _flatten_objects, _repair_doc
@@ -410,16 +411,26 @@ async def get_index(idx_id: str):
 
 
 @router.delete("/{idx_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an index")
-async def delete_index(idx_id: str):
+async def delete_index(idx_id: str, discard: bool = False):
     """
     Permanently delete an index and all its documents from Typesense.
     For catalog write-back sources (e.g. Phones, Smartwatches) this removes only
     the documents belonging to that source via the stored filter; the shared
     `catalog` collection itself is not dropped.
+
+    ``discard=true`` is for an index whose setup was never finished: it removes
+    the index record and the index's own private collection, but never deletes
+    documents from a shared external collection, and does not mark the source
+    as deleted for auto-discovery.
     """
     meta = await _resolve_index(idx_id)
     if not meta:
         raise HTTPException(404, "Index not found")
+    if discard:
+        await index_service.delete_index(meta.id, record_split=False)
+        if not meta.external_collection:
+            ts.drop_collection(meta.id)
+        return
     await index_service.delete_index(idx_id)
     if meta.external_collection:
         ts.delete_from_collection(meta.external_collection, meta.external_filter)
@@ -1355,13 +1366,23 @@ async def add_rest_connector(idx_id: str, cfg: RestConnectorConfig):
     Persist a REST connector configuration for the index without triggering an ingest.
     Use this to pre-configure the source; call `/ingest/rest` or `/rebuild` to actually fetch data.
     """
-    # Resolve slug before passing to add_connector, which expects a hex id.
     resolved = await _resolve_index(idx_id)
     if not resolved:
         raise HTTPException(404, "Index not found")
-    meta = await index_service.add_connector(resolved.id, {"type": "rest", **cfg.model_dump()})
+    meta = await index_service.get_index(resolved.id)
     if not meta:
         raise HTTPException(404, "Index not found")
+    # Replace the saved REST connector in place (it may be connectors[0], which the UI shows),
+    # keeping the Mapping tab's settings and, when none is sent, the saved auth.
+    at = next((i for i, c in enumerate(meta.connectors) if c.get("type") == "rest"), None)
+    existing = meta.connectors[at] if at is not None else None
+    sent = {"type": "rest", **cfg.model_dump(exclude={"field_map", "value_map", "static_fields"})}
+    new_cfg = await connector_secrets.prepare(merge_saved(existing, sent), existing)
+    if at is None:
+        meta.connectors.insert(0, new_cfg)
+    else:
+        meta.connectors[at] = new_cfg
+    await index_service.update_index(meta)
     return meta
 
 
@@ -1737,14 +1758,7 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         # Sitemap crawl parallelism (pages_per_worker, max_workers) is restored the
         # same way: the rebuild form never sends it, so model defaults would win.
         _existing = meta.connectors[0] if meta.connectors else {}
-        _merged = dict(_existing)
-        _merged.update(cfg_dict)
-        for _f in ("static_fields", "field_map", "value_map", "pages_per_worker", "max_workers"):
-            if _f in _existing:
-                _merged[_f] = _existing[_f]
-        # auth=None means "not sent" — keep the saved credentials.
-        if _merged.get("auth") is None and _existing.get("auth") is not None:
-            _merged["auth"] = _existing["auth"]
+        _merged = merge_saved(_existing, cfg_dict)   # auth=None keeps the saved credentials
         # Connector secrets (e.g. a Shopify token): null keeps the saved one; new values are encrypted.
         cfg_dict = await connector_secrets.prepare(_merged, _existing)
 
