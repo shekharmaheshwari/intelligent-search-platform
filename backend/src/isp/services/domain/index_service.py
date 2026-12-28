@@ -196,13 +196,14 @@ async def create_index(name: str, description: str, embed_model: str = "",
     return meta
 
 
-async def delete_index(idx_id: str) -> bool:
+async def delete_index(idx_id: str, record_split: bool = True) -> bool:
     """
     Delete an index and its ingest status from PostgreSQL.
 
     For external sources also adds a ``deleted_splits`` record keyed by
     ``{collection}:{filter}`` so the auto-discovery job never re-creates
-    this source.  Returns False if the index did not exist.
+    this source, unless ``record_split`` is False.  Returns False if the
+    index did not exist.
     """
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -210,7 +211,7 @@ async def delete_index(idx_id: str) -> bool:
         if not row:
             return False
         meta = _row_to_meta(dict(row))
-        if meta.external_collection:
+        if meta.external_collection and record_split:
             split_key = f"{meta.external_collection}:{meta.external_filter}"
             await conn.execute(
                 "INSERT INTO deleted_splits (split_key) VALUES ($1) ON CONFLICT DO NOTHING",
