@@ -34,6 +34,58 @@ describe('cart store', () => {
     expect(calls[1].body).toEqual({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p1' });
   });
 
+  it('two quick first adds share one new cart', async () => {
+    let n = 0;
+    const { calls } = stubFetch({
+      '/v1/carts': () => { n += 1; return { id: CID, currency: '', items: [], item_count: 0, subtotal_cents: 0 }; },
+      [`/v1/carts/${CID}/items`]: () => filled(),
+    });
+    await Promise.all([
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p1' }),
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p2' }),
+    ]);
+    expect(n).toBe(1);
+    expect(calls.filter(c => c.path === `/v1/carts/${CID}/items`)).toHaveLength(2);
+    expect(localStorage.getItem(CART_KEY)).toBe(CID);
+  });
+
+  it('applies overlapping changes in order, so an older cart never replaces a newer one', async () => {
+    localStorage.setItem(CART_KEY, CID);
+    cart.set({ id: CID, currency: 'USD', items: [], item_count: 0, subtotal_cents: 0 });
+    const one = filled(1);
+    const two = { ...filled(1), items: [...filled(1).items, { ...line, doc_id: 'p2' }], item_count: 2 };
+    let inFlight = 0, maxInFlight = 0, n = 0;
+    stubFetch({
+      [`/v1/carts/${CID}/items`]: async () => {
+        inFlight += 1; maxInFlight = Math.max(maxInFlight, inFlight);
+        const first = ++n === 1;
+        await new Promise(r => setTimeout(r, first ? 30 : 0));   // the first answer is slow
+        inFlight -= 1;
+        return new Response(JSON.stringify(first ? one : two), { status: 200 });
+      },
+    });
+    await Promise.all([
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p1' }),
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p2' }),
+    ]);
+    expect(maxInFlight).toBe(1);                     // the second request waited for the first
+    expect(get(cart)?.item_count).toBe(2);           // the newest cart is what shows
+  });
+
+  it('keeps going after a failed change', async () => {
+    localStorage.setItem(CART_KEY, CID);
+    cart.set({ id: CID, currency: 'USD', items: [], item_count: 0, subtotal_cents: 0 });
+    let n = 0;
+    stubFetch({ [`/v1/carts/${CID}/items`]: () => (++n === 1
+      ? new Response('{"detail":"This item is out of stock"}', { status: 409 }) : filled()) });
+    const results = await Promise.allSettled([
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'gone' }),
+      addToCart({ page_id: 'pg1', index_id: 'idx1', doc_id: 'p1' }),
+    ]);
+    expect(results.map(r => r.status)).toEqual(['rejected', 'fulfilled']);
+    expect(get(cart)?.item_count).toBe(1);
+  });
+
   it('starts a new cart when the saved one is gone', async () => {
     localStorage.setItem(CART_KEY, 'old-cart');
     const NEW = '11111111-2222-4333-8444-555555555555';
@@ -122,6 +174,23 @@ describe('Cart icon', () => {
     await fireEvent.click(screen.getByLabelText('Increase'));
     await flush();
     expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { index_id: 'idx1', doc_id: 'p1', quantity: 3 } });
+    expect(screen.getByLabelText('Cart, 3 items')).toBeTruthy();
+  });
+
+  it('counts every rapid + click', async () => {
+    localStorage.setItem(CART_KEY, CID);
+    const { calls } = stubFetch({
+      [`/v1/carts/${CID}`]: () => filled(1),
+      [`/v1/carts/${CID}/items`]: async (_u, body) => { await new Promise(r => setTimeout(r, 10)); return filled(body.quantity); },
+    });
+    render(CartIcon);
+    await flush(); await flush();
+    await fireEvent.click(screen.getByLabelText('Cart, 1 item'));
+    const plus = screen.getByLabelText('Increase');
+    await fireEvent.click(plus);
+    await fireEvent.click(plus);                       // before the first answer arrives
+    await new Promise(r => setTimeout(r, 60));
+    expect(calls.filter(c => c.method === 'PATCH').map(c => c.body.quantity)).toEqual([2, 3]);
     expect(screen.getByLabelText('Cart, 3 items')).toBeTruthy();
   });
 

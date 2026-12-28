@@ -20,15 +20,29 @@ function saveId(cartId: string | null) {
   try { cartId ? localStorage.setItem(CART_KEY, cartId) : localStorage.removeItem(CART_KEY); } catch { /* private mode */ }
 }
 
+// Cart requests run one at a time, in the order they were made. Each response is
+// the server's whole cart, so applying them out of order could show an older
+// cart (e.g. one product) after a newer one (two products). Queuing also means
+// two quick first adds create one cart.
+let queue: Promise<unknown> = Promise.resolve();
+
+function serial<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);           // a failed change must not block the next one
+  return run;
+}
+
 /** Load the saved cart, if any (the cart icon calls this on mount). */
-export async function loadCart(): Promise<void> {
-  const cartId = savedId();
-  if (!cartId) return;
-  try {
-    cart.set(await cartApi.get(cartId));
-  } catch (e) {
-    if (e instanceof CartApiError && e.status === 404) { saveId(null); cart.set(null); }
-  }
+export function loadCart(): Promise<void> {
+  return serial(async () => {
+    const cartId = savedId();
+    if (!cartId) return;
+    try {
+      cart.set(await cartApi.get(cartId));
+    } catch (e) {
+      if (e instanceof CartApiError && e.status === 404) { saveId(null); cart.set(null); }
+    }
+  });
 }
 
 async function cartId(): Promise<string> {
@@ -40,24 +54,44 @@ async function cartId(): Promise<string> {
   return created.id;
 }
 
-export async function addToCart(item: { page_id: string; index_id: string; doc_id: string; quantity?: number }) {
-  try {
-    cart.set(await cartApi.add(await cartId(), item));
-  } catch (e) {
-    if (!(e instanceof CartApiError && e.status === 404 && e.message === 'Cart not found')) throw e;
-    saveId(null); cart.set(null);                      // the saved cart is gone: start a new one
-    cart.set(await cartApi.add(await cartId(), item));
-  }
+export function addToCart(item: { page_id: string; index_id: string; doc_id: string; quantity?: number }): Promise<void> {
+  return serial(async () => {
+    try {
+      cart.set(await cartApi.add(await cartId(), item));
+    } catch (e) {
+      if (!(e instanceof CartApiError && e.status === 404 && e.message === 'Cart not found')) throw e;
+      saveId(null); cart.set(null);                    // the saved cart is gone: start a new one
+      cart.set(await cartApi.add(await cartId(), item));
+    }
+  });
 }
 
-export async function setQuantity(index_id: string, doc_id: string, quantity: number) {
-  const c = get(cart);
-  if (c) cart.set(await cartApi.setQuantity(c.id, index_id, doc_id, quantity));
+export function setQuantity(index_id: string, doc_id: string, quantity: number): Promise<void> {
+  return serial(async () => {
+    const c = get(cart);
+    if (c) cart.set(await cartApi.setQuantity(c.id, index_id, doc_id, quantity));
+  });
 }
 
-export async function removeFromCart(index_id: string, doc_id: string) {
-  const c = get(cart);
-  if (c) cart.set(await cartApi.remove(c.id, index_id, doc_id));
+/**
+ * Change a line by ``delta`` (+1 / −1). The target is worked out when the queued
+ * request runs, from the latest cart, so rapid clicks all count.
+ */
+export function changeQuantity(index_id: string, doc_id: string, delta: number): Promise<void> {
+  return serial(async () => {
+    const c = get(cart);
+    const line = c?.items.find(i => i.index_id === index_id && i.doc_id === doc_id);
+    if (!c || !line) return;
+    const target = Math.max(0, Math.min(99, line.quantity + delta));
+    if (target !== line.quantity) cart.set(await cartApi.setQuantity(c.id, index_id, doc_id, target));
+  });
+}
+
+export function removeFromCart(index_id: string, doc_id: string): Promise<void> {
+  return serial(async () => {
+    const c = get(cart);
+    if (c) cart.set(await cartApi.remove(c.id, index_id, doc_id));
+  });
 }
 
 export function formatMoney(cents: number, currency: string): string {

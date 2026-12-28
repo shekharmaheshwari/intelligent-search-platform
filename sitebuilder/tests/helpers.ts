@@ -14,7 +14,7 @@ export function stubFetch(routes: Record<string, Route>) {
     calls.push({ path: url.pathname + url.search, method: init.method ?? 'GET', body });
     for (const [pattern, route] of Object.entries(routes)) {
       if (new RegExp(`^${pattern}$`).test(url.pathname)) {
-        const out = route(url, body, init);
+        const out = await route(url, body, init);
         if (out instanceof Response) return out;
         return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }

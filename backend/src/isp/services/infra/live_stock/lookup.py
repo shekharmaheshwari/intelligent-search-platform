@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import OrderedDict
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -27,12 +28,34 @@ class LiveStockUnavailable(RuntimeError):
     """The live lookup failed; the message is safe to show to the store owner."""
 
 
-_cache: dict[tuple[str, str], tuple[float, LiveStockResult]] = {}
+# Recently checked items, oldest first. Bounded: expired entries are dropped and
+# the oldest are evicted once MAX_CACHED is reached.
+MAX_CACHED = 5000
+_cache: "OrderedDict[tuple[str, str], tuple[float, LiveStockResult]]" = OrderedDict()
 
 
 def clear_cache(index_id: str | None = None) -> None:
     for key in [k for k in _cache if index_id is None or k[0] == index_id]:
         _cache.pop(key, None)
+
+
+def _cache_get(key: tuple[str, str]) -> LiveStockResult | None:
+    hit = _cache.get(key)
+    if hit is None:
+        return None
+    if hit[0] <= time.monotonic():
+        del _cache[key]
+        return None
+    return hit[1]
+
+
+def _cache_put(key: tuple[str, str], ttl_s: float, value: LiveStockResult) -> None:
+    now = time.monotonic()
+    _cache.pop(key, None)
+    _cache[key] = (now + ttl_s, value)
+    # Entries go in roughly expiry order, so expired ones sit at the front.
+    while _cache and (len(_cache) > MAX_CACHED or next(iter(_cache.values()))[0] <= now):
+        _cache.popitem(last=False)
 
 
 def new_client(timeout_s: float) -> httpx.AsyncClient:
@@ -160,9 +183,8 @@ async def lookup(index_id: str, doc_id: str, doc: dict, cfg: LiveStockConfig,
     if cfg.source == "none":
         return None
     key = (index_id, doc_id)
-    hit = _cache.get(key)
-    if use_cache and hit and hit[0] > time.monotonic():
-        return hit[1]
+    if use_cache and (hit := _cache_get(key)) is not None:
+        return hit
     started = time.monotonic()
     if cfg.source == "shopify":
         out = await _shopify(cfg, doc, connectors)
@@ -170,5 +192,5 @@ async def lookup(index_id: str, doc_id: str, doc: dict, cfg: LiveStockConfig,
         out = await _rest(cfg, doc_id, to_cents)
     out.elapsed_ms = int((time.monotonic() - started) * 1000)
     if cfg.cache_s:
-        _cache[key] = (time.monotonic() + cfg.cache_s, out)
+        _cache_put(key, cfg.cache_s, out)
     return out

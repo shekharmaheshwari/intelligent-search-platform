@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import uuid
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
@@ -55,6 +56,8 @@ class Priced:
     title: str
     image: str
     url: str
+    # Units the store says are left (live stock), or None when unknown.
+    available_qty: int | None = None
 
 
 def valid_cart_id(cart_id: str) -> bool:
@@ -132,6 +135,7 @@ def price_document(doc: dict, fields: CardFields, live: LiveStockResult | None =
         title=_first_text(_lookup(doc, fields.title) or doc.get("title")),
         image=_first_text(_lookup(doc, fields.image) or doc.get("image")),
         url=_first_text(_lookup(doc, fields.url)) if fields.url else _first_text(doc.get("url")),
+        available_qty=live.quantity if live else None,
     )
 
 
@@ -224,22 +228,47 @@ async def get_cart(cart_id: str) -> Cart:
                 subtotal_cents=sum(line.line_total_cents for line in lines))
 
 
+@asynccontextmanager
+async def _locked(cart_id: str):
+    """A transaction holding the cart's row lock; yields (connection, currency).
+
+    Every change re-reads the cart inside this lock, so two requests for the
+    same cart run one after the other instead of overwriting each other.
+    """
+    if not valid_cart_id(cart_id):
+        raise CartError(404, "Cart not found")
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            currency = await conn.fetchval("SELECT currency FROM carts WHERE id = $1 FOR UPDATE", cart_id)
+            if currency is None:
+                raise CartError(404, "Cart not found")
+            yield conn, currency
+
+
+def _check_currency(cart_currency: str, priced: Priced, only_line: bool) -> None:
+    # A cart whose only line is the one being changed may take that line's new currency.
+    if cart_currency and priced.currency and cart_currency != priced.currency and not only_line:
+        raise CartError(409, f"This cart is in {cart_currency}; this item is priced in {priced.currency}")
+
+
 async def add_item(cart_id: str, page_id: str, index_id: str, doc_id: str, quantity: int) -> Cart:
     """Add ``quantity`` of an item (adding to an existing line), re-pricing it from the index."""
-    cart = await get_cart(cart_id)
-    existing = next((i for i in cart.items if i.index_id == index_id and i.doc_id == doc_id), None)
-    if existing is None and len(cart.items) >= MAX_LINES:
-        raise CartError(409, f"A cart holds at most {MAX_LINES} different items")
-    new_qty = min((existing.quantity if existing else 0) + quantity, MAX_QUANTITY)
-    try:
-        priced = await price_item(page_id, index_id, doc_id, new_qty)
-    except CartError as e:
-        if existing and e.detail.startswith("Only "):
-            e.detail += f", and you already have {existing.quantity} in your cart"
-        raise
-    if cart.currency and priced.currency and cart.currency != priced.currency:
-        raise CartError(409, f"This cart is in {cart.currency}; this item is priced in {priced.currency}")
-    await _write_line(cart_id, page_id, index_id, doc_id, new_qty, priced)
+    await get_cart(cart_id)                                   # 404 before any pricing work
+    priced = await price_item(page_id, index_id, doc_id, quantity)
+    async with _locked(cart_id) as (conn, currency):
+        have = await conn.fetchval(
+            "SELECT quantity FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
+            cart_id, index_id, doc_id) or 0
+        lines = await conn.fetchval("SELECT count(*) FROM cart_items WHERE cart_id = $1", cart_id)
+        if not have and lines >= MAX_LINES:
+            raise CartError(409, f"A cart holds at most {MAX_LINES} different items")
+        new_qty = min(have + quantity, MAX_QUANTITY)
+        if priced.available_qty is not None and new_qty > priced.available_qty:
+            msg = f"Only {priced.available_qty} available"
+            raise CartError(409, msg + (f", and you already have {have} in your cart" if have else ""))
+        _check_currency(currency, priced, only_line=bool(have) and lines == 1)
+        await _write_line(conn, cart_id, page_id, index_id, doc_id, new_qty, priced)
     return await get_cart(cart_id)
 
 
@@ -252,35 +281,42 @@ async def set_quantity(cart_id: str, index_id: str, doc_id: str, quantity: int) 
     if quantity == 0:
         return await remove_item(cart_id, index_id, doc_id)
     priced = await price_item(line.page_id, index_id, doc_id, quantity)
-    await _write_line(cart_id, line.page_id, index_id, doc_id, quantity, priced)
+    async with _locked(cart_id) as (conn, currency):
+        still_there = await conn.fetchval(
+            "SELECT 1 FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
+            cart_id, index_id, doc_id)
+        if not still_there:
+            raise CartError(404, "That item isn't in the cart")
+        lines = await conn.fetchval("SELECT count(*) FROM cart_items WHERE cart_id = $1", cart_id)
+        _check_currency(currency, priced, only_line=lines == 1)
+        await _write_line(conn, cart_id, line.page_id, index_id, doc_id, quantity, priced)
     return await get_cart(cart_id)
 
 
 async def remove_item(cart_id: str, index_id: str, doc_id: str) -> Cart:
-    await get_cart(cart_id)
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            await conn.execute("DELETE FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
-                               cart_id, index_id, doc_id)
-            # An empty cart takes the currency of whatever is added next.
-            await conn.execute(
-                "UPDATE carts SET updated_at = now(), currency = CASE WHEN EXISTS "
-                "(SELECT 1 FROM cart_items WHERE cart_id = $1) THEN currency ELSE '' END WHERE id = $1", cart_id)
+    async with _locked(cart_id) as (conn, _currency):
+        await conn.execute("DELETE FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
+                           cart_id, index_id, doc_id)
+        # An empty cart takes the currency of whatever is added next.
+        await conn.execute(
+            "UPDATE carts SET updated_at = now(), currency = CASE WHEN EXISTS "
+            "(SELECT 1 FROM cart_items WHERE cart_id = $1) THEN currency ELSE '' END WHERE id = $1", cart_id)
     return await get_cart(cart_id)
 
 
-async def _write_line(cart_id: str, page_id: str, index_id: str, doc_id: str, quantity: int, p: Priced) -> None:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            await conn.execute(
-                """INSERT INTO cart_items (cart_id, page_id, index_id, doc_id, quantity, unit_price_cents, title, image, url)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                   ON CONFLICT (cart_id, index_id, doc_id) DO UPDATE SET
-                     quantity = EXCLUDED.quantity, unit_price_cents = EXCLUDED.unit_price_cents,
-                     title = EXCLUDED.title, image = EXCLUDED.image, url = EXCLUDED.url""",
-                cart_id, page_id, index_id, doc_id, quantity, p.unit_price_cents, p.title, p.image, p.url)
-            await conn.execute(
-                "UPDATE carts SET updated_at = now(), currency = CASE WHEN currency = '' THEN $2 ELSE currency END "
-                "WHERE id = $1", cart_id, p.currency)
+async def _write_line(conn, cart_id: str, page_id: str, index_id: str, doc_id: str, quantity: int,
+                      p: Priced) -> None:
+    """Upsert a line and set the cart's currency. Runs inside ``_locked``."""
+    await conn.execute(
+        """INSERT INTO cart_items (cart_id, page_id, index_id, doc_id, quantity, unit_price_cents, title, image, url)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (cart_id, index_id, doc_id) DO UPDATE SET
+             quantity = EXCLUDED.quantity, unit_price_cents = EXCLUDED.unit_price_cents,
+             title = EXCLUDED.title, image = EXCLUDED.image, url = EXCLUDED.url""",
+        cart_id, page_id, index_id, doc_id, quantity, p.unit_price_cents, p.title, p.image, p.url)
+    lines = await conn.fetchval("SELECT count(*) FROM cart_items WHERE cart_id = $1", cart_id)
+    # The cart takes the line's currency when empty before, or when this is its only line.
+    await conn.execute(
+        "UPDATE carts SET updated_at = now(), "
+        "currency = CASE WHEN currency = '' OR $3 = 1 THEN $2 ELSE currency END WHERE id = $1",
+        cart_id, p.currency, lines)

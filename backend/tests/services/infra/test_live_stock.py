@@ -136,3 +136,16 @@ async def test_secrets_are_encrypted_kept_when_null_and_never_returned(monkeypat
     await store.save("idx", clear)
     assert (await store.get_config("idx")).auth.key_value == ""
     connector_secrets.reset_key_cache()
+
+
+def test_cache_is_bounded_and_drops_expired(monkeypatch):
+    monkeypatch.setattr(live, "MAX_CACHED", 3)
+    clock = [100.0]
+    monkeypatch.setattr(live.time, "monotonic", lambda: clock[0])
+    for i in range(5):
+        live._cache_put(("idx", str(i)), 10, LiveStockResult(quantity=i))
+    assert list(live._cache) == [("idx", "2"), ("idx", "3"), ("idx", "4")]   # oldest evicted
+    clock[0] = 200.0                                                         # all expired
+    live._cache_put(("idx", "new"), 10, LiveStockResult(quantity=9))
+    assert list(live._cache) == [("idx", "new")]
+    assert live._cache_get(("idx", "new")).quantity == 9

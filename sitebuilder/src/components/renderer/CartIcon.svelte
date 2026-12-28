@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { cart, cartOpen, loadCart, setQuantity, removeFromCart, formatMoney } from '../../lib/cart/cartStore.js';
+  import { cart, cartOpen, loadCart, changeQuantity, removeFromCart, formatMoney } from '../../lib/cart/cartStore.js';
 
   let error = '';
   let root: HTMLElement;
@@ -55,10 +55,10 @@
                 {:else}<span class="line-title">{line.title}</span>{/if}
                 <div class="line-row">
                   <div class="qty" role="group" aria-label="Quantity of {line.title}">
-                    <button type="button" aria-label="Decrease" on:click={() => run(() => setQuantity(line.index_id, line.doc_id, line.quantity - 1))}>−</button>
+                    <button type="button" aria-label="Decrease" on:click={() => run(() => changeQuantity(line.index_id, line.doc_id, -1))}>−</button>
                     <span>{line.quantity}</span>
                     <button type="button" aria-label="Increase" disabled={line.quantity >= 99}
-                            on:click={() => run(() => setQuantity(line.index_id, line.doc_id, line.quantity + 1))}>+</button>
+                            on:click={() => run(() => changeQuantity(line.index_id, line.doc_id, 1))}>+</button>
                   </div>
                   <span class="line-total">{formatMoney(line.line_total_cents, currency)}</span>
                 </div>
