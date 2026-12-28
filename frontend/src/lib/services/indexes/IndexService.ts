@@ -64,6 +64,11 @@ export class IndexService {
     await this.repo.deleteIndex(id);
   }
 
+  /** Remove an index whose setup was never finished: the record only, never shared catalogue documents. */
+  async discardIndex(id: string): Promise<void> {
+    await this.repo.discardIndex(id);
+  }
+
   /** Poll the current ingest/rebuild job state. Returns the raw ``IngestStatus`` DTO (no mapping needed). */
   getStatus(id: string): Promise<IngestStatus> {
     return this.repo.getStatus(id);
@@ -170,6 +175,11 @@ export class IndexService {
   }
 
   /** Persist sitemap connector config without triggering a crawl. */
+  /** Persist the REST connector config without triggering an ingest. */
+  saveRestConnector(id: string, cfg: RestConnectorConfig): Promise<IndexMeta> {
+    return this.repo.saveRestConnector(id, cfg);
+  }
+
   saveSitemapConnector(id: string, cfg: SitemapConnectorConfig): Promise<IndexMeta> {
     return this.repo.saveSitemapConnector(id, cfg);
   }

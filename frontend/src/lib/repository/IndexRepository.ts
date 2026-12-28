@@ -61,6 +61,10 @@ export class IndexRepository {
     return api.deleteIndex(id);
   }
 
+  discardIndex(id: string): Promise<void> {
+    return api.discardIndex(id);
+  }
+
   /** Poll the current ingest/rebuild job state for an index. */
   getStatus(id: string): Promise<IngestStatus> {
     return api.getStatus(id);
@@ -165,6 +169,10 @@ export class IndexRepository {
   }
 
   /** Persist sitemap connector config without triggering a crawl. */
+  saveRestConnector(id: string, cfg: RestConnectorConfig): Promise<IndexMeta> {
+    return api.saveRestConnector(id, cfg);
+  }
+
   saveSitemapConnector(id: string, cfg: SitemapConnectorConfig): Promise<IndexMeta> {
     return api.saveSitemapConnector(id, cfg);
   }
