@@ -71,6 +71,16 @@ class SourceQuery:
     per_page: int = 10
     mode: str = "hybrid"
     filters: dict[str, list[str]] = field(default_factory=dict)
+    # The shopper's recent actions (CustomerAction dicts), for personalised ranking.
+    action_history: tuple[dict, ...] = ()
+    # Set for image search: the query's image embedding. Sources search their
+    # product images with it instead of running the text search.
+    image_vector: tuple[float, ...] | None = None
+
+    @property
+    def personal(self) -> bool:
+        """Results depend on this shopper or this photo, so they are not cached."""
+        return bool(self.action_history) or self.image_vector is not None
 
 
 @dataclass(frozen=True)

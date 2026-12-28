@@ -10,7 +10,8 @@
  */
 import { fetchSuggestions } from '../repository/ispRepository.js';
 import {
-  fetchPipelinePublic, searchPipeline, type PipelineHit, type PipelinePublic, type PipelineSearchResponse,
+  fetchPipelinePublic, fetchSourcesAffinityDimensions, isPipelineImageSearchAvailable, searchPipeline,
+  searchPipelineByImage, type PipelineHit, type PipelinePublic, type PipelineSearchResponse,
 } from '../repository/pipelineRepository.js';
 import type { CardConfig, FacetValue, Suggestion } from '../types.js';
 import type { ImageQuery, ProviderQuery, ProviderResult, SearchProvider } from './SearchProvider.js';
@@ -84,6 +85,17 @@ export function mergeSuggestions(lists: Suggestion[][], limit = SUGGESTION_LIMIT
   return out;
 }
 
+function toResult(raw: PipelineSearchResponse): ProviderResult {
+  return {
+    docs: raw.hits.map(toDocument),
+    found: raw.found,
+    facetCounts: toFacetRecord(raw.facet_counts),
+    tabs: raw.tabs,
+    activeTab: raw.active_tab,
+    maxPage: raw.max_page ?? null,
+  };
+}
+
 export class PipelineSearchProvider implements SearchProvider {
   readonly kind = 'pipeline' as const;
   private info: Promise<PipelinePublic> | null = null;
@@ -100,22 +112,19 @@ export class PipelineSearchProvider implements SearchProvider {
       q: q.q || '*',
       mode: q.q ? q.mode : 'lexical',     // nothing to embed for a browse
       tab: q.tab, page: q.page, per_page: q.perPage, filters: q.filters,
+      action_history: q.actionHistory?.length ? q.actionHistory : undefined,
     });
-    return {
-      docs: raw.hits.map(toDocument),
-      found: raw.found,
-      facetCounts: toFacetRecord(raw.facet_counts),
-      tabs: raw.tabs,
-      activeTab: raw.active_tab,
-      maxPage: raw.max_page ?? null,
-    };
+    return toResult(raw);
   }
 
-  async searchByImage(_q: ImageQuery): Promise<ProviderResult> {
-    throw new Error('Photo search is not available on pipeline pages');
+  async searchByImage(q: ImageQuery): Promise<ProviderResult> {
+    return toResult(await searchPipelineByImage(this.pipelineId, {
+      image: q.image, q: q.q, tab: q.tab ?? null, page: q.page, per_page: q.perPage, filters: q.filters,
+    }));
   }
 
-  async imageSearchAvailable() { return false; }
+  imageSearchAvailable() { return isPipelineImageSearchAvailable(this.pipelineId); }
+
   /**
    * Cards carry the sources' mapped prices (__price), so price sorting works.
    * The server-side price filter is a separate setting, off for pipelines (see effectiveFeatures).
@@ -137,7 +146,11 @@ export class PipelineSearchProvider implements SearchProvider {
     return mergeSuggestions(lists);
   }
 
-  async affinityDimensions() { return null; }
+  /** Each source's own dimensions; a view uses those of the item's source. */
+  async affinityDimensions() {
+    const sources = (await this.publicInfo()).tabs.filter(t => t.key !== ALL_TAB).map(t => t.key);
+    return fetchSourcesAffinityDimensions(sources);
+  }
 
   /** Raw documents from a source tab's index get that source's card mapping. */
   async cardMapper(tab: string | null): Promise<(doc: Record<string, any>) => Record<string, any>> {

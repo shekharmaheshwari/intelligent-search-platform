@@ -83,11 +83,8 @@ describe('PipelineSearchProvider', () => {
     expect(s.map(x => x.text)).toEqual(['Aurora', 'Nova', 'Pad']);
   });
 
-  it('has no photo search, no personalisation keys, and an overview only on source tabs', async () => {
+  it('gives an overview only on source tabs', async () => {
     const p = new PipelineSearchProvider('p1');
-    expect(await p.imageSearchAvailable()).toBe(false);
-    expect(await p.affinityDimensions()).toBeNull();
-    await expect(p.searchByImage({ image: '', q: '', page: 1, perPage: 1, filters: {} })).rejects.toThrow();
     expect(p.overviewIndex('acc')).toBe('acc');
     expect(p.overviewIndex('all')).toBe('');
     expect(p.overviewIndex(null)).toBe('');
@@ -131,7 +128,7 @@ describe('page source', () => {
   it('pipeline pages use mapped card fields and drop one-index features', () => {
     expect(effectiveCard(pipelinePage)).toMatchObject(PIPELINE_CARD);
     expect(effectiveCard(pipelinePage).show_price).toBe(base.card.show_price);
-    expect(effectiveFeatures(pipelinePage)).toMatchObject({ image_search: false, price_filter: false, ai_overview: true });
+    expect(effectiveFeatures(pipelinePage)).toMatchObject({ image_search: base.features.image_search, price_filter: false, ai_overview: true });
     const indexPage = { ...base, index_id: 'i1', chat: { ...base.chat, enabled: true } };
     expect(effectiveCard(indexPage)).toBe(indexPage.card);
     expect(effectiveFeatures(indexPage)).toBe(indexPage.features);

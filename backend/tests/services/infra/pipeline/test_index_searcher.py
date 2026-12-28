@@ -32,7 +32,7 @@ class Fakes:
 
     def facet_fields(self, index_id):
         self.schema_calls.append(index_id)
-        return ["brand", "source_type", "in_stock"]
+        return ["brand", "source_type", "parent_id", "in_stock"]
 
     def searcher(self):
         return IndexSearcher(self.get_index, self.run_search, self.facet_fields, clock=lambda: self.now)
@@ -90,3 +90,26 @@ def test_metadata_and_fields_are_cached_briefly():
     f.now = META_TTL_S + 1
     asyncio.run(s.search("phones", SourceQuery(q="z")))
     assert f.lookups == ["phones", "phones"]
+
+
+def test_action_history_is_passed_to_the_index_search():
+    f = Fakes()
+    q = SourceQuery(q="", action_history=({"type": "cart", "item_id": "d1", "category": "phones"},))
+    asyncio.run(f.searcher().search("phones", q))
+    (_, req, _), = f.searches
+    assert [(a.type, a.item_id, a.category) for a in req.action_history] == [("cart", "d1", "phones")]
+
+
+def test_image_vector_runs_the_image_search_instead():
+    f = Fakes()
+    seen = []
+
+    async def search_images(meta, index_id, query):
+        seen.append((meta.id, index_id, query.image_vector))
+        from isp.services.domain.pipeline.models import SourceResult
+        return SourceResult(index_id=index_id, found=1)
+
+    s = IndexSearcher(f.get_index, f.run_search, f.facet_fields, clock=lambda: f.now,
+                      search_images=search_images)
+    r = asyncio.run(s.search("phones", SourceQuery(q="", image_vector=(0.5,))))
+    assert seen == [("phones", "phones", (0.5,))] and r.found == 1 and f.searches == []

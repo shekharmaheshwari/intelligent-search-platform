@@ -60,6 +60,8 @@ from isp.routers import agent_setup as agent_setup_router
 from isp.routers import pages as pages_router
 from isp.routers import site_css as site_css_router
 from isp.routers import pipelines as pipelines_router
+from isp.routers import pipeline_image_search as pipeline_image_router
+from isp.routers import affinity_public as affinity_public_router
 from isp.routers import cart as cart_router
 from isp.routers import live_stock as live_stock_router
 from isp.routers import reindex_schedule as reindex_schedule_router
@@ -270,6 +272,8 @@ app.include_router(overview_router_module.router, prefix="/v1")
 app.include_router(pages_router.router, prefix="/v1")
 app.include_router(site_css_router.router, prefix="/v1")
 app.include_router(pipelines_router.router, prefix="/v1")
+app.include_router(pipeline_image_router.router, prefix="/v1")
+app.include_router(affinity_public_router.router, prefix="/v1")
 app.include_router(cart_router.router, prefix="/v1")
 app.include_router(live_stock_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)

@@ -44,8 +44,21 @@ from __future__ import annotations
 # above against that model. Re-check against any new document domain too
 # before trusting an existing entry there — none of this is derived from
 # first principles, only from what's been measured so far.
+#
+# ts/all-MiniLM-L12-v2 (Typesense built-in, 384-d) runs hotter. Measured on
+# six catalogs (phones, kitchen, clothing, plants, mixed products, recipes):
+#   real match   ~0.26-0.65   (e.g. "kitchen knife"→Knife 0.26, "plant for
+#                              low light"→Alocasia 0.61, Hypoestes 0.65)
+#   garbage      ~0.66-0.96   (e.g. "jacket"→phones 0.85, "blender"→Fine
+#                              Mesh Strainer 0.68, "terracotta pot"→Chicken
+#                              Biryani 0.66, nonsense "xqzv blorp" ≥0.72)
+# The bands touch around 0.63-0.66; 0.65 gives up the odd weak true match
+# to drop almost all filler. Without a floor every index returns its nearest
+# neighbours for any query, and a pipeline's All tab shows phones first for
+# "jacket", because the All-tab merge ranks each source's top hit alike.
 SEM_MAX_DISTANCE_BY_MODEL: dict[str, float] = {
     "voyage-3": 0.6,
+    "ts/all-MiniLM-L12-v2": 0.65,
 }
 
 

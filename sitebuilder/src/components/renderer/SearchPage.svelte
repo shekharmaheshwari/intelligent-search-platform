@@ -14,7 +14,7 @@
   import SuggestionList from './SuggestionList.svelte';
   import {
     init, load, loadFacets, loadAffinityDimensions, loadImageSearchAvailability, loadPriceAvailability, clearFilters, goToPage,
-    debouncedSuggest, cancelSuggest, navigateSugg, matchSuggestion, closeSugg, recordClick,
+    debouncedSuggest, cancelSuggest, navigateSugg, matchSuggestion, closeSugg, recordClick, sourceOf,
     setMode, setSort, setImage, setTab, overviewIndex,
   } from '../../lib/controller/searchController.js';
   import {
@@ -205,7 +205,7 @@
   function onCardClick(e: CustomEvent<{ item: Record<string, any>; rank: number }>) {
     const { item, rank } = e.detail;
     recordClick(item, rank);
-    recordView(item, card);
+    recordView(item, card, sourceOf(item));
     if (feat.quick_view) quickViewItem.set(item);
   }
 

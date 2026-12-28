@@ -251,6 +251,9 @@ export interface AffinityDimension {
   thresholds?:   { budget_max?: number; mid_max?: number; low_max?: number };
 }
 
+/** Each source index's personalisation dimensions, keyed by index id. */
+export type AffinityDimensionsBySource = Record<string, AffinityDimension[]>;
+
 /** One typeahead entry from ISP GET /v1/suggest. */
 export interface Suggestion {
   text:              string;

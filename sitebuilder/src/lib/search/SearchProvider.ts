@@ -5,7 +5,7 @@
  * interface, so a page can be built on one index or on a pipeline (several
  * indexes, a tab each) without the controller knowing which.
  */
-import type { AffinityDimension, CustomerAction, FacetValue, SearchMode, Suggestion } from '../types.js';
+import type { AffinityDimensionsBySource, CustomerAction, FacetValue, SearchMode, Suggestion } from '../types.js';
 
 export interface SearchTab {
   key:   string;
@@ -29,6 +29,8 @@ export interface ProviderQuery {
 
 export interface ImageQuery {
   image: string; q: string; page: number; perPage: number; filters: Record<string, string[]>;
+  /** Pipeline pages: the tab to search ('all' or a source); ignored by a single index. */
+  tab?: string | null;
 }
 
 export interface ProviderResult {
@@ -58,8 +60,8 @@ export interface SearchProvider {
    */
   baseFacets(tab: string | null): Promise<Record<string, FacetValue[]>>;
   suggestions(q: string, sessionId: string): Promise<Suggestion[]>;
-  /** Personalisation keys, or null to use the legacy ones. */
-  affinityDimensions(): Promise<AffinityDimension[] | null>;
+  /** Each source index's personalisation keys (by index id), or null to use the legacy ones. */
+  affinityDimensions(): Promise<AffinityDimensionsBySource | null>;
   /** Index that holds `doc` (analytics are recorded per index). */
   sourceOf(doc: Record<string, any>): string;
   /**

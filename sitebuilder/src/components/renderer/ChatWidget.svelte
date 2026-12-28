@@ -204,7 +204,7 @@
 
   function onProductClick(e: MouseEvent, p: any, rank: number, q: string | undefined) {
     if (p.id) recordClick(indexId, q ?? '', p.id, rank);
-    recordView(p, card);
+    recordView(p, card, indexId);
     if (quickView && !(e.metaKey || e.ctrlKey || e.shiftKey)) {
       e.preventDefault();
       quickViewItem.set(p);

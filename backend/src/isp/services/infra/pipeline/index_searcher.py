@@ -15,9 +15,11 @@ import time
 from collections.abc import Awaitable, Callable
 
 from isp.models import IndexMeta, SearchRequest
+from isp.models.search import CustomerAction
 from isp.services.domain import index_service, search_service
 from isp.services.domain.pipeline.models import SourceQuery, SourceResult
 from isp.services.infra import typesense_client as ts
+from isp.services.infra.pipeline.image_source import search_images as _search_images
 
 META_TTL_S = 10.0
 FIELDS_TTL_S = 60.0
@@ -60,10 +62,12 @@ class IndexSearcher:
         run_search: Callable[..., Awaitable[dict]] = search_service.run_search,
         facet_fields: Callable[[str], list[str]] = ts.get_facet_fields,
         clock: Callable[[], float] = time.monotonic,
+        search_images: Callable[..., Awaitable[SourceResult]] = _search_images,
     ):
         self._get_index = get_index
         self._run_search = run_search
         self._facet_fields = facet_fields
+        self._search_images = search_images
         self._meta = _TTLCache(META_TTL_S, clock)
         self._fields = _TTLCache(FIELDS_TTL_S, clock)
 
@@ -78,11 +82,14 @@ class IndexSearcher:
 
     async def search(self, index_id: str, query: SourceQuery) -> SourceResult:
         meta = await self._index(index_id)
+        if query.image_vector is not None:
+            return await self._search_images(meta, index_id, query)
         # model_construct skips SearchRequest's per_page ≤ 50 guard, which is for
         # shopper requests. The pipeline caps its own fetch (MAX_SOURCE_FETCH).
         req = SearchRequest.model_construct(
             q=query.q, page=query.page, per_page=query.per_page, mode=query.mode,
-            filters=dict(query.filters), action_history=[], pinned_hits=[],
+            filters=dict(query.filters), pinned_hits=[],
+            action_history=[CustomerAction(**a) for a in query.action_history],
         )
         raw = await self._run_search(meta, req, exclude_vec=True)
         return SourceResult(

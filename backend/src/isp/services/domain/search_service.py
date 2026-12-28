@@ -38,8 +38,10 @@ from isp.services.domain.settings_service import (
 from isp.services.infra import embedding_service
 from isp.services.infra import typesense_client as ts
 
-# System fields that are facetable in the schema but carry no filtering value for the UI.
-FACET_EXCLUDE = {"source_type"}
+# System fields that are facetable in the schema but carry no filtering value for
+# the UI: source_type, and the chunking fields (parent_id is a facet only so
+# Typesense can group a page's chunks).
+FACET_EXCLUDE = frozenset({"source_type", *chunking.FIELD_NAMES})
 
 # Typesense's hard cap per page.
 _FILTER_BATCH = 250

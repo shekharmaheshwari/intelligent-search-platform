@@ -14,7 +14,11 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, Field
 
+from isp.models.search import CustomerAction
 from isp.services.domain.pipeline import models as dm
+
+# Most recent shopper actions a pipeline search uses for personalisation.
+MAX_ACTION_HISTORY = 50
 
 
 class PipelineSourceIn(BaseModel):
@@ -105,10 +109,16 @@ class PipelineSearchRequest(BaseModel):
     per_page: int = Field(10, ge=1, le=50)
     mode: str = "hybrid"
     filters: dict[str, list[str]] = Field(default_factory=dict)
+    action_history: list[CustomerAction] = Field(
+        default_factory=list, max_length=MAX_ACTION_HISTORY,
+        description="The shopper's recent actions; each source personalises with its own "
+                    "affinity dimensions. Personalised results are not cached.")
 
     def to_domain(self) -> dm.SourceQuery:
         return dm.SourceQuery(q=self.q, page=self.page, per_page=self.per_page,
-                              mode=self.mode, filters=self.filters)
+                              mode=self.mode, filters=self.filters,
+                              action_history=tuple(a.model_dump(exclude_none=True)
+                                                   for a in self.action_history))
 
 
 class TabOut(BaseModel):

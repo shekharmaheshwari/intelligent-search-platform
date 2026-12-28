@@ -12,12 +12,14 @@ Accepts both hex ids and human-readable slugs via ``_resolve_index`` from the
 indexes router — no URL changes required.
 """
 from __future__ import annotations
-import base64, binascii, re, time
+import base64, binascii, time
 from fastapi import APIRouter, HTTPException, Request
 from isp.models import SearchRequest, ImageSearchRequest
 from isp.services.domain import search_service
 from isp.services.infra import embedding_service, image_embedding
 from isp.services.infra import typesense_client as ts
+from isp.services.infra.image_search_support import image_filter as _image_filter
+from isp.services.infra.image_search_support import image_search_ready
 from isp.routers.indexes import _resolve_index
 
 router = APIRouter(prefix="/indexes", tags=["search"])
@@ -91,7 +93,6 @@ async def search_public(idx_id: str, req: SearchRequest):
 # Public image search costs one embedding call per uncached query, so it is
 # rate limited per client IP (fails open if Redis is unavailable).
 _IMAGE_RATE_LIMIT = 30          # requests per minute per IP
-_FIELD_RE = re.compile(r"^[A-Za-z0-9_.]+$")
 
 
 def _decode_image(raw: str) -> bytes | None:
@@ -107,27 +108,6 @@ def _decode_image(raw: str) -> bytes | None:
         return base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
         raise HTTPException(400, "image is not valid base64")
-
-
-def _image_filter(index_id: str, filters: dict[str, list[str]]) -> str | None:
-    """Typesense filter_by from ``field → values``; field names and values are sanitised."""
-    if not filters:
-        return None
-    types = {f["name"]: f["type"] for f in ts.get_all_fields(index_id)}
-    parts = []
-    for field, values in filters.items():
-        values = [str(v) for v in (values or []) if str(v).strip()]
-        if not values or not _FIELD_RE.match(field) or field not in types:
-            continue
-        if types[field].startswith("string"):
-            vals = ",".join("`" + v.replace("`", "") + "`" for v in values)
-        else:
-            nums = [v for v in values if re.fullmatch(r"-?\d+(\.\d+)?|true|false", v)]
-            if not nums:
-                continue
-            vals = ",".join(nums)
-        parts.append(f"{field}:=[{vals}]")
-    return " && ".join(parts) or None
 
 
 async def _rate_limited(request: Request) -> bool:
@@ -218,12 +198,5 @@ async def image_search_available(idx_id: str):
     meta = await _resolve_index(idx_id)
     if not meta:
         raise HTTPException(404, "Index not found")
-    cfg = meta.image_search or {}
-    model = image_embedding.get_image_model()
-    last_run = cfg.get("last_run") or {}
-    enabled = bool(
-        cfg.get("enabled") and not (meta.is_external or meta.external_collection)
-        and model and image_embedding.model_available(model)
-        and last_run.get("state") == "done" and last_run.get("model") == model
-    )
+    enabled = image_search_ready(meta)
     return {"enabled": enabled}
