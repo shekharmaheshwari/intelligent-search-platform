@@ -6,6 +6,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { CardConfig } from '../../lib/types.js';
   import { getImageUrl } from '../../lib/helpers/imageHelper.js';
+  import AddToCartButton from './AddToCartButton.svelte';
   import { parseMeta, field, colorOptions, inStock as isInStock, colorToCss } from '../../lib/helpers/itemHelper.js';
 
   export let item:   Record<string, any>;
@@ -14,6 +15,9 @@
   export let rank:   number = 0;
   /** Open the quick-view modal on click instead of following the product link. */
   export let quickView = false;
+  /** Set (with ``cartIndexId``) to show "Add to cart": the published page's id. */
+  export let cartPageId = '';
+  export let cartIndexId = '';
 
   const dispatch = createEventDispatcher<{ cardclick: { item: Record<string, any>; rank: number } }>();
 
@@ -77,6 +81,10 @@
           </span>
         {/if}
       </div>
+      {#if cartPageId && cartIndexId}
+        <AddToCartButton pageId={cartPageId} indexId={cartIndexId} docId={String(item.id ?? '')}
+                         disabled={!inStock || price === null || price === ''} />
+      {/if}
     </div>
   </article>
 </a>

@@ -10,6 +10,7 @@ const { id } = Astro.params;
 const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
 
 let config = null;
+let pageId = '';
 let error  = '';
 
 try {
@@ -19,6 +20,7 @@ try {
   if (!res.ok) throw new Error(res.status === 404 ? 'Page not found' : 'This page is unavailable right now.');
   const record = await res.json();
   config = record.config;
+  pageId = record.id;
 } catch (e: any) {
   error = e?.message === 'Page not found' ? e.message : 'This page is unavailable right now.';
 }
@@ -45,7 +47,7 @@ const bodyBg  = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
 <body style={bodyBg ? `background:${bodyBg}` : undefined}>
   {error
     ? <p style="padding:40px;color:#dc2626">{error}</p>
-    : <SearchPage config={config} client:load />
+    : <SearchPage config={config} pageId={pageId} client:load />
   }
 </body>
 </html>

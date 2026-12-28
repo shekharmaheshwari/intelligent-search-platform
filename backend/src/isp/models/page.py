@@ -70,6 +70,7 @@ class FeaturesConfig(BaseModel):
     sort:             bool = True    # relevance / price / popularity dropdown
     price_filter:     bool = True    # price-band facet on card.price_field
     quick_view:       bool = True    # card click opens a quick-view modal
+    add_to_cart:      bool = False   # Add to cart on cards + cart icon in the header (routers/cart.py)
 
 
 HEX = r"^#[0-9a-fA-F]{3,8}$"
