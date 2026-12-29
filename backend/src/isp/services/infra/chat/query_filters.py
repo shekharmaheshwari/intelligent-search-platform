@@ -38,26 +38,29 @@ _NUM = r'(\d+(?:\.\d+)?)' + _NOT_PRICE
 # "Which perfume is under 80 dollars?" searched for "Which perfume is dollars?":
 # the stray word skewed the query embedding and pushed a matching $79.99
 # product out of the chat context.
-_CURRENCY = r'(?:\s*(?:dollars?|bucks|usd|euros?|eur|pounds?|gbp|rupees?|rs|inr)\b)?'
+_CURRENCY_SYMBOL = r'[$€£₹¥₩₽₺₪₫฿]?'
+_CURRENCY = r'(?:\s*(?:dollars?|bucks|usd|euros?|eur|pounds?|gbp|rupees?|rs|inr|yen|jpy|won|krw|cad|aud|chf)\b)?'
 _PRICE_BETWEEN = re.compile(
-    r'between[\s.,]*\$?(\d+(?:\.\d+)?)' + _CURRENCY + r'\s*(?:and|to|-)[\s.,]*\$?' + _NUM + _CURRENCY,
+    r'between[\s.,]*' + _CURRENCY_SYMBOL + r'(\d+(?:\.\d+)?)' + _CURRENCY + r'\s*(?:and|to|-)[\s.,]*' + _CURRENCY_SYMBOL + _NUM + _CURRENCY,
     re.IGNORECASE)
 _PRICE_LT = re.compile(
-    r'(?:less than|under|cheaper than|below)[\s.,]*\$?' + _NUM + _CURRENCY, re.IGNORECASE)
+    r'(?:less than|under|cheaper than|below)[\s.,]*' + _CURRENCY_SYMBOL + _NUM + _CURRENCY, re.IGNORECASE)
 _PRICE_GT = re.compile(
-    r'(?:more than|over|above|at least)[\s.,]*\$?' + _NUM + _CURRENCY, re.IGNORECASE)
+    r'(?:more than|over|above|at least)[\s.,]*' + _CURRENCY_SYMBOL + _NUM + _CURRENCY, re.IGNORECASE)
 
 
-def extract_price_filter(query: str) -> str | None:
+def extract_price_filter(query: str, field: str | None = "price") -> str | None:
+    if not field:
+        return None
     m = _PRICE_BETWEEN.search(query)
     if m:
-        return f"price:>={m.group(1)} && price:<={m.group(2)}"
+        return f"{field}:>={m.group(1)} && {field}:<={m.group(2)}"
     m = _PRICE_LT.search(query)
     if m:
-        return f"price:<{m.group(1)}"
+        return f"{field}:<{m.group(1)}"
     m = _PRICE_GT.search(query)
     if m:
-        return f"price:>{m.group(1)}"
+        return f"{field}:>{m.group(1)}"
     return None
 
 
@@ -479,10 +482,12 @@ def clear_eligibility_values(index_id: str) -> None:
 
 # ── History-derived filters ──────────────────────────────────────────────────
 
-def _price_filter_from_history(messages: list[dict]) -> str | None:
+def _price_filter_from_history(messages: list[dict], field: str | None = "price") -> str | None:
+    if not field:
+        return None
     for msg in reversed(messages):
         if msg.get("role") == "user":
-            f = extract_price_filter(msg.get("content", ""))
+            f = extract_price_filter(msg.get("content", ""), field=field)
             if f:
                 return f
     return None
@@ -499,16 +504,22 @@ def _ids_from_history(messages: list[dict]) -> str | None:
 
 def resolve_retrieval_filter(
     query: str, messages: list[dict], is_follow_up: bool,
+    *, price_field: str | None = "price",
 ) -> str | None:
-    price_filter = extract_price_filter(query)
+    price_filter = extract_price_filter(query, field=price_field)
     if price_filter is None and is_follow_up:
-        price_filter = _price_filter_from_history(messages)
+        price_filter = _price_filter_from_history(messages, field=price_field)
     id_filter = _ids_from_history(messages) if is_follow_up else None
     if id_filter and price_filter:
         return f"{id_filter} && {price_filter}"
     return id_filter or price_filter
 
 
-def price_filter_for_smart(query: str, messages: list[dict]) -> str | None:
+def price_filter_for_smart(
+    query: str, messages: list[dict], *, price_field: str | None = "price",
+) -> str | None:
     """Price filter for smart mode — hard constraint preserved even without ID filter."""
-    return extract_price_filter(query) or _price_filter_from_history(messages)
+    return (
+        extract_price_filter(query, field=price_field)
+        or _price_filter_from_history(messages, field=price_field)
+    )
