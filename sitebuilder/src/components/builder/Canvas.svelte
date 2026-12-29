@@ -14,16 +14,21 @@
   import { addBanner, bannerCount } from '../../lib/controller/bannerController.js';
   import { MAX_BANNERS } from '../../lib/banner/banner.js';
   import { isImageSearchAvailable } from '../../lib/repository/ispRepository.js';
+  import { isPipelineImageSearchAvailable } from '../../lib/repository/pipelineRepository.js';
 
-  // Whether the chosen index has image search turned on in ISP (re-checked when the index changes).
+  // Whether the chosen index (or any source of the chosen pipeline) has image
+  // search turned on in ISP; re-checked when the choice changes.
   let imageReadyFor = '';
   let imageReady = false;
-  $: if ($config.index_id !== imageReadyFor) checkImageSearch($config.index_id);
-  async function checkImageSearch(id: string) {
-    imageReadyFor = id;
+  $: imageSource = $config.pipeline_id ? `p:${$config.pipeline_id}` : $config.index_id ? `i:${$config.index_id}` : '';
+  $: if (imageSource !== imageReadyFor) checkImageSearch(imageSource);
+  async function checkImageSearch(key: string) {
+    imageReadyFor = key;
     imageReady = false;
-    const ok = id ? await isImageSearchAvailable(id) : false;
-    if (imageReadyFor === id) imageReady = ok;
+    const id = key.slice(2);
+    const ok = !key ? false
+      : key.startsWith('p:') ? await isPipelineImageSearchAvailable(id) : await isImageSearchAvailable(id);
+    if (imageReadyFor === key) imageReady = ok;
   }
   /** Camera in the search-bar previews: hidden when Photo search is off, faded when the index lacks it. */
   let camera: 'none' | 'on' | 'unavailable';

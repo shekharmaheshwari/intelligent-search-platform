@@ -26,6 +26,7 @@ from isp.services.domain.pipeline.facets import shared_facets
 from isp.services.domain.pipeline.fanout import fan_out
 from isp.services.domain.pipeline.mapping import card_for
 from isp.services.domain.pipeline.merge import get_strategy
+from isp.services.domain.pipeline.merge.distance import by_distance
 from isp.services.domain.pipeline.models import (
     ALL_TAB,
     Pipeline,
@@ -126,9 +127,10 @@ class PipelineService:
             raise PageTooDeep(f"The All tab serves up to page {all_tab_max_page(p, query.per_page)} "
                               "at this page size")
 
-        key = self._cache_key(p, active, query)
-        if self._cache:
-            cached = await self._cache.get(key)
+        cache = None if query.personal else self._cache
+        key = self._cache_key(p, active, query) if cache else ""
+        if cache:
+            cached = await cache.get(key)
             if isinstance(cached, PipelineSearchResult):
                 return cached
 
@@ -146,8 +148,8 @@ class PipelineService:
                                 max_concurrency=p.settings.max_concurrency,
                                 timeout_s=p.settings.source_timeout_s)
         result = self._shape(p, sources, results, active, query)
-        if self._cache:
-            await self._cache.set(key, result, self._ttl)
+        if cache:
+            await cache.set(key, result, self._ttl)
         return result
 
     # ── Steps ────────────────────────────────────────────────────────────────
@@ -193,7 +195,9 @@ class PipelineService:
             tabs.insert(0, Tab(key=ALL_TAB, label="All", found=total))
 
         if active == ALL_TAB:
-            merged = get_strategy(p.settings.merge_strategy)(results, query.page * query.per_page)
+            # Image hits share one embedding space, so their distances compare across sources.
+            merge = by_distance if query.image_vector is not None else get_strategy(p.settings.merge_strategy)
+            merged = merge(results, query.page * query.per_page)
             hits = merged[(query.page - 1) * query.per_page:]
             found, facets = total, shared_facets(results)
             max_page = all_tab_max_page(p, query.per_page)

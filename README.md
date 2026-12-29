@@ -1,4 +1,9 @@
-<p align="center"><img src="docs/assets/isp-logo-full.svg" alt="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce." width="420"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/isp-logo-full-dark.svg">
+    <img src="docs/assets/isp-logo-full.svg" alt="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce." width="420">
+  </picture>
+</p>
 
 <h3 align="center">Launch your AI-powered store search in 3 minutes with ISP</h3>
 <p align="center">
@@ -6,7 +11,11 @@
 </p>
 
 
-<a href="https://www.youtube.com/@IntelligentSearchPlatform" onclick="window.open(this.href, '_blank', 'noopener,noreferrer'); return false;" aria-label="YouTube channel">ISP Youtube Channel</a>
+<p align="center">
+  <a href="https://shekharmaheshwari.github.io/isp-website/"><b>Website</b></a> ·
+  <a href="https://www.youtube.com/@IntelligentSearchPlatform" aria-label="YouTube channel">YouTube channel</a> ·
+  <a href="https://shekharmaheshwari.github.io/intelligent-search-platform/">Docs</a>
+</p>
 
 
 

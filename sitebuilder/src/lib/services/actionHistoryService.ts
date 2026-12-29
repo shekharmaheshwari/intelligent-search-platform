@@ -1,6 +1,6 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
-import type { CustomerAction, AffinityDimension } from '../types.js';
+import type { CustomerAction, AffinityDimension, AffinityDimensionsBySource } from '../types.js';
 import { isPreviewMode } from '../preview/previewMode.js';
 
 const STORAGE_KEY = 'isp_action_history';
@@ -8,15 +8,25 @@ const MAX_HISTORY = 50;
 const TTL_MS      = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * The page's index affinity dimensions (from ISP index config). ISP builds its
- * browse personalisation by reading `action[dim.action_key ?? dim.field]`, so
- * view events must be keyed by these exact field names to have any effect.
+ * Each source index's affinity dimensions (from ISP index config), by index id.
+ * ISP builds its browse personalisation by reading `action[dim.action_key ?? dim.field]`,
+ * so view events must be keyed by these exact field names to have any effect.
+ * A view uses the dimensions of the item's own source, so two sources with the
+ * same key but different settings (e.g. price_tier thresholds) each stay right.
  * `null` until loaded (or if loading failed) — then only the legacy keys are sent.
  */
-let affinityDims: AffinityDimension[] | null = null;
+let affinityDims: AffinityDimensionsBySource | null = null;
 
-export function setAffinityDimensions(dims: AffinityDimension[] | null): void {
+export function setAffinityDimensions(dims: AffinityDimensionsBySource | null): void {
   affinityDims = dims;
+}
+
+/** The dimensions for an item from `source`; with no source, those of a single-source page. */
+function dimsFor(source: string | undefined): AffinityDimension[] {
+  if (!affinityDims) return [];
+  if (source) return affinityDims[source] ?? [];
+  const lists = Object.values(affinityDims);
+  return lists.length === 1 ? lists[0] : [];
 }
 
 export function getHistory(): CustomerAction[] {
@@ -96,6 +106,7 @@ function dimValue(dim: AffinityDimension, item: Record<string, any>, meta: Recor
 export function recordView(
   item: Record<string, any>,
   card: { price_field: string; badge_field: string; subtitle_field: string },
+  source?: string,
 ): void {
   let meta: Record<string, any> = {};
   try {
@@ -122,7 +133,7 @@ export function recordView(
 
   // Index-specific keys — these are what ISP actually reads. They override a legacy
   // key of the same name (e.g. price_tier with this index's own thresholds).
-  for (const dim of affinityDims ?? []) {
+  for (const dim of dimsFor(source)) {
     if (dim.enabled === false || !dim.field) continue;
     const v = dimValue(dim, item, meta);
     if (v) (action as Record<string, unknown>)[dim.action_key || dim.field] = v;

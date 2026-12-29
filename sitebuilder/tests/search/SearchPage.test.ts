@@ -29,9 +29,10 @@ describe('published page built on a pipeline', () => {
     expect(screen.getByText('Aurora X')).toBeTruthy();       // title from the pipeline's card mapping
     // duplicate document ids from different sources both render
     expect(screen.getByText('Pad')).toBeTruthy();
-    // one-index features are off: no chat button, no photo search
+    // no chat button on All; photo search is only offered when the pipeline says it's ready
     expect(screen.queryByLabelText(/chat/i)).toBeNull();
-    expect(calls.some(c => c.path.includes('/search/image'))).toBe(false);
+    expect(calls.some(c => c.path.includes('/search/image') && c.method === 'POST')).toBe(false);
+    expect(screen.queryByLabelText(/photo/i)).toBeNull();
     // price sorts stay (cards carry mapped prices); the price-band filter is off for pipelines
     await vi.waitFor(() => expect([...document.querySelectorAll('option')].map(o => o.textContent)).toContain('Price: Low to High'));
     expect(screen.queryByText('$500 and up')).toBeNull();

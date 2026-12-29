@@ -78,3 +78,10 @@ def test_filter_semantic_hits_noop_for_uncalibrated_model():
     assert sr.filter_semantic_hits([far], "some-other-model") == [far]
     assert sr.filter_semantic_hits([far]) == [far]
     assert sr.filter_semantic_hits([far], None) == [far]
+
+
+def test_minilm_floor_drops_cross_domain_filler():
+    # Measured: "jacket" → Fashion jackets ~0.43, nearest phones ~0.85.
+    hits = [_hit(vector_distance=0.43), _hit(vector_distance=0.65), _hit(vector_distance=0.85)]
+    kept = sr.filter_semantic_hits(hits, "ts/all-MiniLM-L12-v2")
+    assert [h["vector_distance"] for h in kept] == [0.43, 0.65]

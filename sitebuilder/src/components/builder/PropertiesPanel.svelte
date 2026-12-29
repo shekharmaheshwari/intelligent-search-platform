@@ -331,16 +331,14 @@
       <div class="divider"></div>
 
       <div class="field-group">
-        {#if pipelinePage}
-          <span class="hint">Photo search isn't available on pipeline pages — it searches a single index.</span>
-        {:else}
-          <label class="check-row">
-            <input type="checkbox" checked={$config.features.image_search}
-                   on:change={e => patchFeatures({ image_search: e.currentTarget.checked })} />
-            Photo search
-          </label>
-          <span class="hint">The camera button only appears if image search is enabled for this index in ISP.</span>
-        {/if}
+        <label class="check-row">
+          <input type="checkbox" checked={$config.features.image_search}
+                 on:change={e => patchFeatures({ image_search: e.currentTarget.checked })} />
+          Photo search
+        </label>
+        <span class="hint">{pipelinePage
+          ? 'The camera button appears when image search is enabled for at least one source index in ISP; sources without it are left out of photo results.'
+          : 'The camera button only appears if image search is enabled for this index in ISP.'}</span>
       </div>
     {/if}
 

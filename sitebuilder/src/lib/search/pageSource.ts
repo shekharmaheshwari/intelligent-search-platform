@@ -28,11 +28,11 @@ export function effectiveCard(cfg: PageConfig): CardConfig {
 }
 
 /**
- * Features that need one index are off on pipeline pages: photo search, and
- * price bands (filtered on one price field, which sources name differently).
+ * Price bands are off on pipeline pages: they filter on one price field, which
+ * sources name differently. (Photo search works; it searches each source's images.)
  */
 export function effectiveFeatures(cfg: PageConfig): FeaturesConfig {
-  return isPipelinePage(cfg) ? { ...cfg.features, image_search: false, price_filter: false } : cfg.features;
+  return isPipelinePage(cfg) ? { ...cfg.features, price_filter: false } : cfg.features;
 }
 
 /**

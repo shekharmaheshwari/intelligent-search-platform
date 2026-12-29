@@ -89,8 +89,18 @@ export async function fetchIndexFields(indexId: string): Promise<FieldConfig[]> 
     .map((f: any) => ({ name: f.name, type: f.type, searchable: f.searchable ?? false, facet: f.facet ?? false }));
 }
 
-/** The index's personalisation dimensions (empty when none are configured). */
+/**
+ * The index's personalisation dimensions (empty when none are configured), from
+ * the public endpoint so anonymous shoppers get them. ISP builds without it
+ * (404) fall back to the index config, which needs a login.
+ */
 export async function fetchAffinityDimensions(indexId: string): Promise<AffinityDimension[]> {
+  try {
+    const data = await _get<any>(`${BASE}/v1/indexes/${indexId}/affinity-dimensions/public`);
+    return Array.isArray(data.dimensions) ? data.dimensions : [];
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404)) throw e;
+  }
   const data = await _get<any>(`${BASE}/v1/indexes/${indexId}`);
   return Array.isArray(data.affinity_dimensions) ? data.affinity_dimensions : [];
 }

@@ -15,6 +15,7 @@ Route protection rules (evaluated in order):
      GET /v1/pages/{id}/public                       → open (published Site Builder page config)
      POST /v1/pipelines/{id}/search/public           → open (pipeline search)
      GET  /v1/pipelines/{id}/public                  → open (pipeline tabs for a storefront)
+     /v1/pipelines/{id}/search/image/public          → open (pipeline image search; rate limited per IP)
      Future: enforce X-Api-Key here when API key management UI is built.
   5. /v1/*                                           → JWT required (Bearer header)
   6. Everything else                                 → open
@@ -47,6 +48,8 @@ _PUBLIC_API_PREFIXES = (
 _SEARCH_PUBLIC  = re.compile(r"^/v1/indexes/[^/]+/search(/image)?/public$")
 _FACETS_PUBLIC  = re.compile(r"^/v1/indexes/[^/]+/facets$")
 _FIELDS_PUBLIC  = re.compile(r"^/v1/indexes/[^/]+/fields/public$")
+# Keys and tier thresholds a storefront records product views under (read-only)
+_AFFINITY_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/affinity-dimensions/public$")
 _CHAT_PUBLIC    = re.compile(r"^/v1/indexes/[^/]+/chat$")   # PLP-facing, called by end users
 # PLP-facing AI overview; returns 409 (no LLM call) unless enabled in Settings → Chat Model
 _OVERVIEW_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/search/overview$")
@@ -55,6 +58,7 @@ _PAGE_PUBLIC     = re.compile(r"^/v1/pages/[^/]+/public$")
 # Pipelines: shopper search (POST) and the tab list a storefront renders (GET)
 _PIPELINE_SEARCH_PUBLIC = re.compile(r"^/v1/pipelines/[^/]+/search/public$")
 _PIPELINE_PUBLIC        = re.compile(r"^/v1/pipelines/[^/]+/public$")
+_PIPELINE_IMAGE_PUBLIC  = re.compile(r"^/v1/pipelines/[^/]+/search/image/public$")
 # Shopping carts — shoppers have no ISP login; the random cart id is the key
 _CART_PUBLIC = re.compile(r"^/v1/carts(/[^/]+(/items)?)?$")
 
@@ -88,11 +92,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 or _CHAT_PUBLIC.match(path) or _OVERVIEW_PUBLIC.match(path)):
             return await call_next(request)
 
-        if request.method == "GET" and _PAGE_PUBLIC.match(path):
+        if request.method == "GET" and (_PAGE_PUBLIC.match(path) or _AFFINITY_PUBLIC.match(path)):
             return await call_next(request)
 
         if ((request.method == "POST" and _PIPELINE_SEARCH_PUBLIC.match(path))
-                or (request.method == "GET" and _PIPELINE_PUBLIC.match(path))):
+                or (request.method == "GET" and _PIPELINE_PUBLIC.match(path))
+                or (request.method in ("GET", "POST") and _PIPELINE_IMAGE_PUBLIC.match(path))):
             return await call_next(request)
 
         if _CART_PUBLIC.match(path):

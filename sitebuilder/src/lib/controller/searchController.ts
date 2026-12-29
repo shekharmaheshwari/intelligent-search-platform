@@ -206,7 +206,7 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
     const tab = get(activeTab);
     baseFacetsFor(tab);                           // fetched alongside the search, once per tab
     const raw: ProviderResult = image
-      ? await p.searchByImage({ image: image.dataUrl, q: trimmed, page: pg, perPage, filters })
+      ? await p.searchByImage({ image: image.dataUrl, q: trimmed, page: pg, perPage, filters, tab })
       : await p.search({
           q: trimmed, mode: get(mode), filters, page: pg, perPage, tab,
           actionHistory: getHistory(), pinnedHits: pinned,
@@ -289,6 +289,11 @@ export function goToPage(pg: number) {
 export function recordClick(item: Record<string, any>, rank: number) {
   const src = provider?.sourceOf(item);
   if (src) _recordClick(src, get(query), item.id ?? '', rank);
+}
+
+/** Index id `item` came from ('' before the page's source is known). */
+export function sourceOf(item: Record<string, any>): string {
+  return provider?.sourceOf(item) ?? '';
 }
 
 /** Index the AI overview runs on for the current tab ('' = no overview). */
