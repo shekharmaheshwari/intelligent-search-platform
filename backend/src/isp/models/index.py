@@ -12,7 +12,9 @@ altering the schema.
 """
 from __future__ import annotations
 from typing import Literal, Optional, Union
-from pydantic import BaseModel, Field, field_serializer, model_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
+
+from isp.models.s3_endpoint import check_endpoint_url
 
 
 class RestAuthConfig(BaseModel):
@@ -263,7 +265,8 @@ class S3ConnectorConfig(BaseModel):
     bucket: str = Field(min_length=1)
     prefix: str = Field(default="", description="Only objects whose key starts with this prefix are read. Empty = whole bucket.")
     region: str = Field(default="", description="Bucket region. Empty = AWS_REGION env var, then boto3's default resolution.")
-    endpoint_url: str = Field(default="", description="Custom S3 endpoint for S3-compatible stores (MinIO, LocalStack). Empty = AWS.")
+    endpoint_url: str = Field(default="", description="Custom S3 endpoint for S3-compatible stores (MinIO, LocalStack). Empty = AWS. "
+                              "https://, or http:// for localhost / S3_TRUSTED_ENDPOINTS hosts (see models/s3_endpoint.py).")
     include_patterns: list[str] = Field(default_factory=list, description="Object key must contain at least one of these substrings. Empty list = no filter.")
     exclude_patterns: list[str] = Field(default_factory=list, description="Object key must not contain any of these substrings. Empty list = no filter.")
     max_objects: int = Field(default=1000, ge=1, le=100_000, description="Ceiling on the number of objects read in one ingest. Ignored when read_all is true.")
@@ -280,6 +283,11 @@ class S3ConnectorConfig(BaseModel):
     access_key_id: str = Field(default="", repr=False)
     secret_access_key: str = Field(default="", repr=False)
     session_token: str = Field(default="", repr=False, description="Only for temporary (STS/SSO) credentials.")
+
+    @field_validator("endpoint_url")
+    @classmethod
+    def _endpoint(cls, v: str) -> str:
+        return check_endpoint_url(v)
 
     @model_validator(mode="after")
     def _credentials_complete(self) -> "S3ConnectorConfig":

@@ -341,7 +341,7 @@
           <tr><td><code>access_key_id</code></td><td>No</td><td>Per-run credential. Must be sent together with <code>secret_access_key</code>. Not saved.</td></tr>
           <tr><td><code>secret_access_key</code></td><td>No</td><td>Per-run credential. Not saved and never returned by the API.</td></tr>
           <tr><td><code>session_token</code></td><td>No</td><td>Per-run credential, only for temporary (STS / SSO) keys. Not saved.</td></tr>
-          <tr><td><code>endpoint_url</code></td><td>No</td><td>Custom endpoint for S3-compatible stores such as MinIO or LocalStack. Empty uses AWS.</td></tr>
+          <tr><td><code>endpoint_url</code></td><td>No</td><td>Custom endpoint for S3-compatible stores such as MinIO or LocalStack. Empty uses AWS. Must be <code>https://</code>; plain <code>http://</code> works only for localhost or a host listed in <code>S3_TRUSTED_ENDPOINTS</code>. ISP's own AWS identity (IAM role or env keys) is used only with AWS, localhost and those hosts. Any other endpoint needs an access key and secret key entered for the run.</td></tr>
         </tbody>
       </table>
       <p>

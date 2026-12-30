@@ -55,6 +55,7 @@ import time
 from typing import Any, Awaitable, Callable, Iterator
 
 from isp.models import S3ConnectorConfig
+from isp.models.s3_endpoint import may_use_default_identity
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,15 @@ def _client(cfg: S3ConnectorConfig, credentials: dict[str, str] | None = None) -
         "endpoint_url": cfg.endpoint_url or None,
     }
     creds = credentials or {}
-    if creds.get("access_key_id") and creds.get("secret_access_key"):
+    per_run = bool(creds.get("access_key_id") and creds.get("secret_access_key"))
+    # Never send ISP's own AWS identity (IAM role, env keys) to an untrusted
+    # custom endpoint: with temporary credentials boto3 sends the session token.
+    if not per_run and not may_use_default_identity(cfg.endpoint_url):
+        raise RuntimeError(
+            "This custom S3 endpoint needs an access key and secret key for the run. "
+            "ISP only uses its own AWS identity with AWS, localhost, or hosts listed in "
+            "S3_TRUSTED_ENDPOINTS.")
+    if per_run:
         kwargs["aws_access_key_id"] = creds["access_key_id"]
         kwargs["aws_secret_access_key"] = creds["secret_access_key"]
         if creds.get("session_token"):
