@@ -12,9 +12,9 @@
 
 
 <p align="center">
-  <a href="https://shekharmaheshwari.github.io/isp-website/"><b>Website</b></a> ·
+  <a href="https://www.intelligentsearchplatform.com/"><b>Website</b></a> ·
   <a href="https://www.youtube.com/@IntelligentSearchPlatform" aria-label="YouTube channel">YouTube channel</a> ·
-  <a href="https://shekharmaheshwari.github.io/intelligent-search-platform/">Docs</a>
+  <a href="https://intelligentplatforms.github.io/intelligent-search-platform/">Docs</a>
 </p>
 
 
@@ -566,7 +566,7 @@ ISP sends an anonymous ping when the API starts and once a day after that, so th
 | `country` | `US` |
 | `received_at` | ping timestamp |
 
-**Image pulls:** when `ISP_IMAGE_REGISTRY` points at the project's Scarf gateway, prebuilt images are pulled through Scarf, which forwards to GitHub Container Registry. Like any registry, it sees the pulling IP address; it reports the organisation that owns the network, not the IP. Building from source (`docker compose build`) or setting `ISP_IMAGE_REGISTRY=ghcr.io/shekharmaheshwari` avoids it.
+**Image pulls:** when `ISP_IMAGE_REGISTRY` points at the project's Scarf gateway, prebuilt images are pulled through Scarf, which forwards to GitHub Container Registry. Like any registry, it sees the pulling IP address; it reports the organisation that owns the network, not the IP. Building from source (`docker compose build`) or setting `ISP_IMAGE_REGISTRY=ghcr.io/intelligentplatforms` avoids it.
 
 **Never sent or stored:** documents, queries, index names, URLs, hostnames, API keys, emails, or the IP address itself.
 
