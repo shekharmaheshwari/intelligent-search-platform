@@ -3,7 +3,8 @@
   SPDX-License-Identifier: Apache-2.0
 
   One setting in the look window: a number (slider and box), a colour, or a
-  choice. Clearing it goes back to the theme's default.
+  choice. Clearing it goes back to the theme's default, or on tablet/mobile
+  (change) to the bigger device's value, which it shows meanwhile (shown).
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
@@ -12,6 +13,11 @@
 
   export let key: keyof typeof NUMS | keyof typeof COLORS | keyof typeof CHOICES;
   export let look: PdpLook;
+  /** What the device shows when this field isn't set on it. */
+  export let shown: PdpLook = {};
+  /** A tablet/mobile change: 0 and Left/Top are values, and Clear goes back to `inherits`. */
+  export let change = false;
+  export let inherits = 'theme';
 
   const dispatch = createEventDispatcher<{ change: Partial<PdpLook> }>();
   const set = (v: unknown) => dispatch('change', { [key]: v } as Partial<PdpLook>);
@@ -20,7 +26,9 @@
   $: num = key in NUMS ? NUMS[key as keyof typeof NUMS] : null;
   $: color = key in COLORS ? COLORS[key as keyof typeof COLORS] : null;
   $: choice = key in CHOICES ? CHOICES[key as keyof typeof CHOICES] : null;
-  $: value = (look as Record<string, unknown>)[key];
+  $: own = (look as Record<string, unknown>)[key];
+  $: value = own ?? (shown as Record<string, unknown>)[key];
+  $: unset = own === undefined;
 </script>
 
 <div class="field">
@@ -31,21 +39,25 @@
              aria-label="{num.label} slider" on:input={e => set(Number(e.currentTarget.value))} />
       <input {id} type="number" min="0" max={num.max} step={num.step} value={Number(value ?? 0)}
              on:change={e => set(Number(e.currentTarget.value))} />
+      {#if change && !unset}<button type="button" on:click={() => set(undefined)}>Clear</button>{/if}
     </div>
+    {#if change && unset}<span class="same">Same as {inherits}</span>{/if}
+    {#if change && key === 'item_width'}<span class="same">0 = automatic width</span>{/if}
   {:else if color}
     <label for={id}>{color.label}</label>
     <div class="row">
       <input {id} type="color" value={typeof value === 'string' ? value : '#ffffff'} on:input={e => set(e.currentTarget.value)} />
-      <span class="hex">{value ?? 'Theme default'}</span>
-      {#if value}<button type="button" on:click={() => set(undefined)}>Clear</button>{/if}
+      <span class="hex">{value ?? 'Theme default'}{#if change && unset && value} · same as {inherits}{/if}</span>
+      {#if !unset}<button type="button" on:click={() => set(undefined)}>Clear</button>{/if}
     </div>
   {:else if choice}
     <span class="label" id={id}>{choice.label}</span>
     <div class="seg" role="group" aria-labelledby={id}>
       {#each choice.options as o}
         {@const on = (value ?? 'start') === o.value}
-        <button type="button" class:on aria-pressed={on} on:click={() => set(o.value === 'start' ? undefined : o.value)}>{o.label}</button>
+        <button type="button" class:on aria-pressed={on} on:click={() => set(o.value === 'start' && !change ? undefined : o.value)}>{o.label}</button>
       {/each}
+      {#if change && !unset}<button type="button" class="clear" on:click={() => set(undefined)}>Clear</button>{/if}
     </div>
   {/if}
 </div>
@@ -64,4 +76,5 @@
   .seg button { border: 0; border-radius: 0; }
   .seg button + button { border-left: 1px solid #e5e7eb; }
   .seg button.on { background: #6366f1; color: #fff; }
+  .same { font-size: 11px; color: #9ca3af; }
 </style>

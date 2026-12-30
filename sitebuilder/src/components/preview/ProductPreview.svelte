@@ -26,7 +26,7 @@
 
   $: load(indexId, docId);
   $: design = designFor(config, indexId);
-  $: styleTags = pageStyleTags(config);
+  $: styleTags = pageStyleTags(config, design.custom_css);
   // Same rule as the store: no button when the page's Add to cart feature is off.
   $: cart = effectiveFeatures(config).add_to_cart;
 

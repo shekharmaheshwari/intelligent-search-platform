@@ -13,6 +13,7 @@
   import { addBanner, bannerCount } from '../../lib/controller/bannerController.js';
   import { MAX_BANNERS } from '../../lib/banner/banner.js';
   import { productTarget } from '../../lib/pdp/pdpStore.js';
+  import { BREAKPOINT } from '../../lib/pdp/pdpResponsive.js';
 
   const DEVICES = Object.keys(DEVICE_LABEL) as Device[];
   const ICON: Record<Device, string> = { desktop: '🖥', tablet: '▭', mobile: '▯' };
@@ -23,7 +24,9 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   // The device's width, scaled down when the preview area is narrower than it.
-  $: width = DEVICE_WIDTH[$device] ?? Math.max(320, areaW - 32);
+  // A product page on desktop is drawn wider than its tablet breakpoint, so
+  // its tablet and mobile looks don't show there.
+  $: width = DEVICE_WIDTH[$device] ?? Math.max($productTarget ? BREAKPOINT.tablet + 16 : 320, areaW - 32);
   $: scale = areaW ? Math.min(1, (areaW - 32) / width) : 1;
   $: height = areaH ? (areaH - 32) / scale : 800;
 

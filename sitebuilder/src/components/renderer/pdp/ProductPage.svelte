@@ -13,6 +13,7 @@
   import PdpResizeHandle from './PdpResizeHandle.svelte';
   import { cleanRows, placed, setWidth } from '../../../lib/pdp/pdpGrid.js';
   import { lookCss } from '../../../lib/pdp/pdpLook.js';
+  import { cellLookId, responsiveCss, rowLookId } from '../../../lib/pdp/pdpResponsive.js';
   import { asText, isTrue } from '../../../lib/pdp/pdpValues.js';
   import type { LookRef, PdpDesign, PdpEdit, PdpRow } from '../../../lib/pdp/pdpTypes.js';
   import type { Crumb } from '../../../lib/pdp/pdpLinks.js';
@@ -39,6 +40,8 @@
   $: saved = cleanRows(design.rows, new Set(fields.keys()));
   $: clearLive(design.rows);
   $: rows = live ? setWidth(saved, live.row, live.cell, live.width) : saved;
+  // Tablet and mobile looks, as media queries (desktop looks are the inline styles).
+  $: responsive = responsiveCss({ rows, looks: design.looks });
   $: heading = design.fields.find(f => f.style === 'heading' && placed(rows).includes(f.name));
   $: title = asText(heading ? product[heading.name] : product.title ?? product.name ?? '');
   $: stock = design.fields.find(f => f.style === 'stock' && f.name in product);
@@ -62,13 +65,14 @@
   }
 </script>
 
+{#if responsive}{@html `<style data-pdp-responsive>${responsive}</style>`}{/if}
 <article class="pdp" class:editing={editable}>
   {#each rows as r, ri}
-    <div class="pdp-row" style="grid-template-columns:{cols(r)};{lookCss(r, 'row')}" bind:this={rowEls[ri]}>
+    <div class="pdp-row" style="grid-template-columns:{cols(r)};{lookCss(r, 'row')}" data-pdp-look={rowLookId(ri)} bind:this={rowEls[ri]}>
       {#if editable}<button type="button" class="pdp-gear row-gear" aria-label="Settings for row {ri + 1}" title="Row {ri + 1} settings"
                             on:click={() => settings({ kind: 'row', row: ri })}>⚙</button>{/if}
       {#each r.cells as c, ci}
-        <div class="pdp-slot" style={lookCss(c, 'cell') || undefined}>
+        <div class="pdp-slot" style={lookCss(c, 'cell') || undefined} data-pdp-look={cellLookId(ri, ci)}>
           {#if editable}<button type="button" class="pdp-gear cell-gear" aria-label="Settings for row {ri + 1}, cell {ci + 1}" title="Cell settings"
                                 on:click={() => settings({ kind: 'cell', row: ri, cell: ci })}>⚙</button>{/if}
           <PdpCell cell={c} {fields} {product} {labels} {title} {editable} {cart} stickyCart={design.sticky_cart}

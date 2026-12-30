@@ -13,6 +13,7 @@
   import PdpTrail from './PdpTrail.svelte';
   import PdpItemTools from './PdpItemTools.svelte';
   import { lookCss } from '../../../lib/pdp/pdpLook.js';
+  import { itemLookId } from '../../../lib/pdp/pdpResponsive.js';
   import type { Crumb } from '../../../lib/pdp/pdpLinks.js';
   import { labelOf } from '../../../lib/pdp/pdpDesign.js';
   import { cellBlocks } from '../../../lib/pdp/pdpBlocks.js';
@@ -56,7 +57,7 @@
      use:dropTarget={{ kind: 'field', on: editable, onDrop: dropped }}>
   {#each blocks as b, i (b.kind === 'cart' ? CART_ITEM : b.kind === 'back' ? BACK_ITEM : b.kind === 'crumbs' ? CRUMBS_ITEM : b.kind === 'field' || b.kind === 'missing' ? b.id : `${b.kind}:${b.ids[0]}`)}
     {#if b.kind === 'gallery'}
-      <div class="pdp-item" style={look(b.ids[0])} use:dragItem={{ kind: 'field', id: b.ids[0], on: editable }}>
+      <div class="pdp-item" style={look(b.ids[0])} data-pdp-look={itemLookId(b.ids[0])} use:dragItem={{ kind: 'field', id: b.ids[0], on: editable }}>
         <PdpGallery urls={b.urls} {title} />
         {#if editable}<PdpItemTools name="image gallery" on:remove={() => dispatch('remove', b.ids)} on:settings={() => dispatch('settings', b.ids[0])} />{/if}
       </div>
@@ -65,7 +66,7 @@
         <caption>Specifications</caption>
         <tbody>
           {#each b.ids as id (id)}
-            <tr data-field={id} style={look(id)} use:dragItem={{ kind: 'field', id, on: editable }}>
+            <tr data-field={id} style={look(id)} data-pdp-look={itemLookId(id)} use:dragItem={{ kind: 'field', id, on: editable }}>
               <th scope="row">{label(id)}</th><td>{asText(product[id])}</td>
               {#if editable}<td class="pdp-x-cell"><PdpItemTools inline name={label(id)} on:remove={() => dispatch('remove', [id])} on:settings={() => dispatch('settings', id)} /></td>{/if}
             </tr>
@@ -73,23 +74,23 @@
         </tbody>
       </table>
     {:else if b.kind === 'cart'}
-      <div class="pdp-item pdp-cart" style={look(CART_ITEM)} class:sticky={stickyCart} use:dragItem={{ kind: 'field', id: CART_ITEM, on: editable }}>
+      <div class="pdp-item pdp-cart" style={look(CART_ITEM)} data-pdp-look={itemLookId(CART_ITEM)} class:sticky={stickyCart} use:dragItem={{ kind: 'field', id: CART_ITEM, on: editable }}>
         <AddToCartButton {pageId} {indexId} {docId} disabled={soldOut} preview={!pageId} />
         {#if editable}<PdpItemTools name="Add to cart" on:remove={() => dispatch('remove', [CART_ITEM])} on:settings={() => dispatch('settings', CART_ITEM)} />{/if}
       </div>
     {:else if b.kind === 'back' || b.kind === 'crumbs'}
       {@const id = b.kind === 'back' ? BACK_ITEM : CRUMBS_ITEM}
-      <div class="pdp-item pdp-nav-item" style={look(id)} use:dragItem={{ kind: 'field', id, on: editable }}>
+      <div class="pdp-item pdp-nav-item" style={look(id)} data-pdp-look={itemLookId(id)} use:dragItem={{ kind: 'field', id, on: editable }}>
         <PdpTrail kind={b.kind} {backHref} {crumbs} {title} />
         {#if editable}<PdpItemTools name={b.kind === 'back' ? 'Back link' : 'Breadcrumb'} on:remove={() => dispatch('remove', [id])} on:settings={() => dispatch('settings', id)} />{/if}
       </div>
     {:else if b.kind === 'missing'}
-      <div class="pdp-item missing" style={look(b.id)} use:dragItem={{ kind: 'field', id: b.id, on: editable }}>{b.id === CART_ITEM ? 'Add to cart · off for this page, so shoppers don’t see it' : `${label(b.id)} · no value for this product`}
+      <div class="pdp-item missing" style={look(b.id)} data-pdp-look={itemLookId(b.id)} use:dragItem={{ kind: 'field', id: b.id, on: editable }}>{b.id === CART_ITEM ? 'Add to cart · off for this page, so shoppers don’t see it' : `${label(b.id)} · no value for this product`}
         {#if editable}<PdpItemTools name={label(b.id)} on:remove={() => dispatch('remove', [b.id])} on:settings={() => dispatch('settings', b.id)} />{/if}</div>
     {:else}
       {@const f = fields.get(b.id)}
       {#if f}
-        <div class="pdp-item" style={look(b.id)} use:dragItem={{ kind: 'field', id: b.id, on: editable }}>
+        <div class="pdp-item" style={look(b.id)} data-pdp-look={itemLookId(b.id)} use:dragItem={{ kind: 'field', id: b.id, on: editable }}>
           <PdpFieldView name={f.name} style={f.style} label={labelOf(f, labels)} value={product[f.name]} />
           {#if editable}<PdpItemTools name={label(b.id)} on:remove={() => dispatch('remove', [b.id])} on:settings={() => dispatch('settings', b.id)} />{/if}
         </div>

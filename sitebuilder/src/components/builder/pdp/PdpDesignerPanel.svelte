@@ -11,6 +11,7 @@
   import PdpGridSettings from './PdpGridSettings.svelte';
   import PdpComponentPalette from './PdpComponentPalette.svelte';
   import PdpLookModal from './PdpLookModal.svelte';
+  import CustomCssPanel from '../CustomCssPanel.svelte';
   import { config, pipelineTabs } from '../../../lib/stores/builderStore.js';
   import { pdpDesign, pdpIndexId, pdpSource, pdpTab, previewDocId } from '../../../lib/pdp/pdpStore.js';
   import { loadPdpSource, patchDesign } from '../../../lib/pdp/pdpController.js';
@@ -74,6 +75,7 @@
         <span class="hint">Only fields ISP's PDP tab returns are listed. <a href={ispTabUrl} target="_blank" rel="noopener">Change them ↗</a></span>
       </PdpComponentPalette>
       <PdpLayoutSettings {design} />
+      <CustomCssPanel target="pdp" />
 
     {/if}
   </div>

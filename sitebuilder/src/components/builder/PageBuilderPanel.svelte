@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Canvas          from './Canvas.svelte';
   import PropertiesPanel from './PropertiesPanel.svelte';
   import PreviewPane     from './PreviewPane.svelte';
@@ -11,6 +11,7 @@
   import PageKindToggle  from './pdp/PageKindToggle.svelte';
   import PdpDesignerPanel from './pdp/PdpDesignerPanel.svelte';
   import { pageKind } from '../../lib/pdp/pdpStore.js';
+  import { restorePdpView, syncPdpViewToUrl } from '../../lib/pdp/pdpUrl.js';
   import { builderView, showPreview } from '../../lib/stores/previewStore.js';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
   import {
@@ -56,7 +57,12 @@
       await ctrlSourceChange({ kind: 'index', id: index });
     }
     if (choiceValue($config)) showPreview();
+    // A refresh on the product page view opens it again (?view=product).
+    if (choiceValue($config)) restorePdpView();
+    stopUrlSync = syncPdpViewToUrl();
   });
+  let stopUrlSync = () => {};
+  onDestroy(() => stopUrlSync());
 
   async function onSourceChange(e: Event) {
     await ctrlSourceChange(parseChoice((e.target as HTMLSelectElement).value));

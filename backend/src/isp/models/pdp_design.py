@@ -16,6 +16,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from isp.models.custom_css import CustomCss
+
 PdpStyle = Literal["heading", "text", "price", "badge", "stock", "list", "gallery", "spec", "richtext", "link"]
 
 MAX_PDP_FIELDS = 100
@@ -42,6 +44,23 @@ class PdpPlacement(BaseModel):
     label: str = Field("", max_length=60)
 
 
+class PdpLookChange(BaseModel):
+    """A tablet or mobile change to a look: only what is set changes (None =
+    same as the bigger device), and 0 / "start" are values here. Same ranges
+    as PdpLook. Rendered as media queries (sitebuilder pdpResponsive.ts)."""
+    pad:        int | None = Field(None, ge=0, le=MAX_SPACE)
+    margin:     int | None = Field(None, ge=0, le=MAX_SPACE)
+    gap:        int | None = Field(None, ge=0, le=96)
+    radius:     int | None = Field(None, ge=0, le=48)
+    font_size:  int | None = Field(None, ge=0, le=72)
+    item_width: int | None = Field(None, ge=0, le=100)
+    min_height: int | None = Field(None, ge=0, le=800)
+    color:      HexColour | None = None
+    bg:         HexColour | None = None
+    align:      Literal["start", "center", "end"] | None = None
+    valign:     Literal["start", "center", "end"] | None = None
+
+
 class PdpLook(BaseModel):
     """How a row, cell or component looks; unset (0 / None) = the theme's default.
     Only numbers in range, hex colours and fixed words, so it can only become
@@ -58,6 +77,9 @@ class PdpLook(BaseModel):
     bg:         HexColour | None = None
     align:      Literal["start", "center", "end"] | None = None
     valign:     Literal["start", "center", "end"] | None = None
+    # Tablet and mobile changes; desktop is the values above.
+    tablet:     PdpLookChange | None = None
+    mobile:     PdpLookChange | None = None
 
 
 class PdpBox(BaseModel):
@@ -103,6 +125,9 @@ class PdpDesign(BaseModel):
     rows:        list[PdpRow] = Field(default_factory=list, max_length=MAX_ROWS)
     # Components' looks, by field name or page item id.
     looks:       dict[str, PdpLook] = Field(default_factory=dict, max_length=MAX_LOOKS)
+    # Extra CSS for product pages only, after the page's own. Compiled on save
+    # (routers/pages.py), like the page's custom CSS.
+    custom_css:  CustomCss | None = None
     # Before Back and the breadcrumb were grid items, true drew them above the
     # grid; Site Builder turns such designs into a first row and saves False.
     breadcrumb:  bool = True

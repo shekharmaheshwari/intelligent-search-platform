@@ -10,6 +10,8 @@
  * shows. A field in no box is hidden.
  */
 
+import type { CustomCss } from '../styles/customCss.js';
+
 export type PdpStyle = 'heading' | 'text' | 'price' | 'badge' | 'stock' | 'list' | 'gallery' | 'spec' | 'richtext' | 'link';
 
 /** How one field looks; where it goes is set by the grid. */
@@ -53,8 +55,11 @@ export interface PdpLook {
   item_width?: number;
   /** #rgb or #rrggbb */
   color?: string; bg?: string;
-  align?: 'center' | 'end';
-  valign?: 'center' | 'end';
+  align?: 'start' | 'center' | 'end';
+  valign?: 'start' | 'center' | 'end';
+  /** Tablet and mobile changes to these values (pdpResponsive.ts). Here 0 and 'start' are values, not "unset". */
+  tablet?: PdpLook;
+  mobile?: PdpLook;
 }
 
 /** What a ⚙ in the preview opened. */
@@ -67,6 +72,8 @@ export interface PdpDesign {
   rows:        PdpRow[];
   /** Components' looks, by field name (or page item id). */
   looks?:      Record<string, PdpLook>;
+  /** Extra CSS for product pages only, after the page's own (compiled by ISP). */
+  custom_css?: CustomCss | null;
   /**
    * Before Back and the breadcrumb were components: true put them above the
    * grid. Such designs get them as a first row (see withNavRow), then this is false.

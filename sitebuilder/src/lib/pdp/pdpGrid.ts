@@ -6,7 +6,7 @@
  * up to 100.
  */
 import { BACK_ITEM, CART_ITEM, CRUMBS_ITEM, GRID, isPageItem, type CellRef, type PdpBox, type PdpCell, type PdpPlacement, type PdpPreset, type PdpLook, type PdpRow, type PdpStyle } from './pdpTypes.js';
-import { lookOf, withLook } from './pdpLook.js';
+import { lookOf, withLook, type LookDevice } from './pdpLook.js';
 
 /** Left is the default and isn't stored. */
 const box = (items: string[] = [], boxed = false, align: PdpBox['align'] = 'start'): PdpBox =>
@@ -137,10 +137,11 @@ export function setWidth(rows: PdpRow[], row: number, index: number, width: numb
 }
 
 /** Set a row's look (cell = null) or one cell's. */
-export function setLook(rows: PdpRow[], row: number, cell: number | null, patch: Partial<PdpLook>): PdpRow[] {
+export function setLook(rows: PdpRow[], row: number, cell: number | null, patch: Partial<PdpLook>,
+                        device: LookDevice = 'desktop'): PdpRow[] {
   if (!rows[row]) return rows;
-  if (cell === null) return rows.map((r, i) => (i === row ? withLook(r, patch) : r));
-  return withCell(rows, row, cell, c => withLook(c, patch));
+  if (cell === null) return rows.map((r, i) => (i === row ? withLook(r, patch, device) : r));
+  return withCell(rows, row, cell, c => withLook(c, patch, device));
 }
 
 export function setAlign(rows: PdpRow[], row: number, index: number, b: number, align: PdpBox['align']): PdpRow[] {

@@ -51,12 +51,29 @@ describe('settings window', () => {
     await new Promise(r => setTimeout(r, 0));
     expect(screen.getByRole('dialog', { name: /Add to cart settings/ })).toBeTruthy();
     await fireEvent.change(screen.getByRole('spinbutton', { name: /^Width/ }), { target: { value: '60' } });
-    expect(setLookFor).toHaveBeenLastCalledWith({ kind: 'item', id: '@cart' }, { item_width: 60 });
+    expect(setLookFor).toHaveBeenLastCalledWith({ kind: 'item', id: '@cart' }, { item_width: 60 }, 'desktop');
     await fireEvent.click(screen.getByRole('button', { name: 'Centre' }));
-    expect(setLookFor).toHaveBeenLastCalledWith({ kind: 'item', id: '@cart' }, { align: 'center' });
+    expect(setLookFor).toHaveBeenLastCalledWith({ kind: 'item', id: '@cart' }, { align: 'center' }, 'desktop');
     await fireEvent.click(screen.getByRole('button', { name: 'Reset to theme' }));
     expect(Object.values(setLookFor.mock.lastCall![1])).toEqual(Array(8).fill(undefined));
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a Mobile tab changes only mobile, keeps Left as a value, and shows the preview at that size', async () => {
+    const { pdpLookTarget } = await import('../../src/lib/pdp/pdpStore');
+    const { device } = await import('../../src/lib/stores/previewStore');
+    const { get } = await import('svelte/store');
+    const PdpLookModal = (await import('../../src/components/builder/pdp/PdpLookModal.svelte')).default;
+    render(PdpLookModal);
+    pdpLookTarget.set({ kind: 'item', id: '@cart' });
+    await new Promise(r => setTimeout(r, 0));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Mobile' }));
+    expect(get(device)).toBe('mobile');
+    await fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+    expect(setLookFor).toHaveBeenLastCalledWith({ kind: 'item', id: '@cart' }, { align: 'start' }, 'mobile');
+    expect(screen.getByRole('button', { name: 'Same as tablet' })).toBeTruthy();
+    device.set('desktop');
+    pdpLookTarget.set(null);
   });
 });

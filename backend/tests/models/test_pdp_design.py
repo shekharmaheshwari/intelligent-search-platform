@@ -107,3 +107,22 @@ def test_pipeline_pages_design_per_source_tab_only():
         PageConfig(pipeline_id="p1", pdp=DESIGN)
     with pytest.raises(ValidationError, match="own tab"):
         PageConfig(pipeline_id="p1", tabs={"all": {"pdp": DESIGN}})
+
+
+# ── Tablet and mobile looks ──────────────────────────────────────────────────
+
+def test_look_keeps_tablet_and_mobile_changes():
+    from isp.models.pdp_design import PdpLook
+    look = PdpLook.model_validate({"pad": 24, "tablet": {"pad": 12}, "mobile": {"pad": 0, "align": "start"}})
+    assert look.pad == 24 and look.tablet.pad == 12 and look.tablet.margin is None
+    assert look.mobile.pad == 0 and look.mobile.align == "start"
+
+
+def test_look_change_rejects_out_of_range_and_bad_colour():
+    import pytest
+    from pydantic import ValidationError
+    from isp.models.pdp_design import PdpLook
+    with pytest.raises(ValidationError):
+        PdpLook.model_validate({"mobile": {"pad": 999}})
+    with pytest.raises(ValidationError):
+        PdpLook.model_validate({"tablet": {"bg": "red;display:none"}})

@@ -29,7 +29,7 @@
 
   $: cart = effectiveFeatures(config).add_to_cart;
   $: design = designFor(config, indexId);
-  $: styleTags = pageStyleTags(config);
+  $: styleTags = pageStyleTags(config, design.custom_css);
 </script>
 
 {@html styleTags}

@@ -6,7 +6,7 @@ import { config } from '../stores/builderStore.js';
 import { fetchPdpSource } from './pdpRepository.js';
 import { mergeDesign, withDesign } from './pdpDesign.js';
 import { placeItem, removeItem, setLook, setWidth } from './pdpGrid.js';
-import { setItemLook } from './pdpLook.js';
+import { setItemLook, type LookDevice } from './pdpLook.js';
 import { pdpDesign, pdpIndexId, pdpLookTarget, pdpSource, previewDocId } from './pdpStore.js';
 import type { LookRef, PdpDesign, PdpEdit, PdpLook, PdpPlacement, PdpRow } from './pdpTypes.js';
 
@@ -74,8 +74,8 @@ export function applyPdpEdit(indexId: string, edit: PdpEdit): void {
 }
 
 /** Change the look of what a ⚙ opened. */
-export function setLookFor(target: LookRef, patch: Partial<PdpLook>): void {
+export function setLookFor(target: LookRef, patch: Partial<PdpLook>, device: LookDevice = 'desktop'): void {
   const d = get(pdpDesign);
-  if (target.kind === 'item') patchDesign({ looks: setItemLook(d.looks, target.id, patch) });
-  else setRows(setLook(d.rows, target.row, target.kind === 'cell' ? target.cell : null, patch));
+  if (target.kind === 'item') patchDesign({ looks: setItemLook(d.looks, target.id, patch, device) });
+  else setRows(setLook(d.rows, target.row, target.kind === 'cell' ? target.cell : null, patch, device));
 }
