@@ -92,7 +92,7 @@ services:
 
   isp-api:
     # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
-    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-api:${ISP_VERSION:-latest}
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/intelligentplatforms}/isp-api:${ISP_VERSION:-latest}
     build:
       context: ./backend
     container_name: isp-api
@@ -115,7 +115,7 @@ services:
 
   isp-ui:
     # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
-    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-ui:${ISP_VERSION:-latest}
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/intelligentplatforms}/isp-ui:${ISP_VERSION:-latest}
     build:
       context: ./frontend
       args:
@@ -135,7 +135,7 @@ services:
   # renders published pages at /p/<id>.
   sitebuilder:
     # Prebuilt image (`docker compose pull`); `docker compose build` builds it from source instead.
-    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/shekharmaheshwari}/isp-sitebuilder:${ISP_VERSION:-latest}
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/intelligentplatforms}/isp-sitebuilder:${ISP_VERSION:-latest}
     build:
       context: ./sitebuilder
       args:
