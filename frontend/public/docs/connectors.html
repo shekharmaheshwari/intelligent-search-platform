@@ -278,10 +278,111 @@
   "include_unavailable": false
 }</pre>
 
+      <!-- ── AWS S3 ────────────────────────────────────────────────────── -->
+      <h2>AWS S3 Connector <span class="badge">s3</span></h2>
+      <p>
+        The S3 connector reads every supported object under a bucket and prefix and indexes the records it
+        finds. Structured files produce one document per record; text and HTML files produce one document
+        per object.
+      </p>
+
+      <table>
+        <thead><tr><th>Object type</th><th>Extensions</th><th>Becomes</th></tr></thead>
+        <tbody>
+          <tr><td>JSON</td><td><code>.json</code></td><td>One document per item of the array (a bare array, or a dict wrapping one — see <code>root_key</code>). A dict with no array is a single document.</td></tr>
+          <tr><td>JSON Lines</td><td><code>.jsonl</code> <code>.ndjson</code></td><td>One document per line.</td></tr>
+          <tr><td>Delimited</td><td><code>.csv</code> <code>.tsv</code></td><td>One document per row; the first row is the header.</td></tr>
+          <tr><td>Text</td><td><code>.txt</code> <code>.md</code></td><td>The file's full text. Title is taken from the file name.</td></tr>
+          <tr><td>HTML</td><td><code>.html</code> <code>.htm</code></td><td>The page text. Title from <code>&lt;title&gt;</code>.</td></tr>
+          <tr><td>PDF</td><td><code>.pdf</code></td><td>Text from every page. Title from the PDF's metadata, else the file name. Scanned (image-only) and password-protected PDFs are skipped — there is no OCR.</td></tr>
+          <tr><td>Word</td><td><code>.docx</code></td><td>Paragraph and table text. Title from the document properties, else the file name. Legacy <code>.doc</code> is not supported.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Objects with any other extension are skipped, as are empty objects and objects larger than
+        <code>max_object_mb</code>. An object that cannot be parsed is logged and skipped rather than failing the run.
+      </p>
+      <p>
+        Text, HTML, PDF and Word files become one document each, with paragraph breaks kept. Long ones are split into
+        passages by the index's <strong>document chunking</strong> (on by default for S3 indexes; see the index's
+        Chunking settings), so search still returns one result per file. Text beyond the chunking setting's
+        <code>max_content_chars</code> (50,000 by default) is not indexed.
+      </p>
+
+      <div class="notice">
+        <strong>Auth requirement:</strong> AWS credentials are never stored in the database. There are two ways to supply them:
+        <ul style="margin:8px 0 0 20px;line-height:1.7;">
+          <li><strong>Per run</strong> — enter an access key ID, secret access key and (for temporary STS / SSO credentials)
+            a session token in the create wizard or the rebuild panel. They are used for that one ingest or rebuild and
+            then discarded, so they must be entered again for the next run.</li>
+          <li><strong>Backend identity</strong> — leave the credential fields blank and the backend uses the standard AWS
+            credential chain: an IAM role attached to the EC2 instance or ECS task (production), or
+            <code>AWS_ACCESS_KEY_ID</code> / <code>AWS_SECRET_ACCESS_KEY</code> in <code>backend/.env</code> (local development).</li>
+        </ul>
+      </div>
+
+      <h3>Configuration fields</h3>
+      <table>
+        <thead><tr><th>Field</th><th>Required</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>bucket</code></td><td>Yes</td><td>Bucket name, without the <code>s3://</code> scheme.</td></tr>
+          <tr><td><code>prefix</code></td><td>No</td><td>Only objects whose key starts with this prefix are read. Empty reads the whole bucket.</td></tr>
+          <tr><td><code>include_patterns</code></td><td>No</td><td>Key must contain at least one of these substrings.</td></tr>
+          <tr><td><code>exclude_patterns</code></td><td>No</td><td>Key must not contain any of these substrings.</td></tr>
+          <tr><td><code>max_objects</code></td><td>No</td><td>Ceiling on objects read in one run, in key order. Defaults to <code>1000</code>; maximum <code>100000</code>. Ignored when <code>read_all</code> is set.</td></tr>
+          <tr><td><code>read_all</code></td><td>No</td><td>Read every matching object under the prefix, with no file-count limit. Filters and <code>max_object_mb</code> still apply. Defaults to <code>false</code>.</td></tr>
+          <tr><td><code>max_object_mb</code></td><td>No</td><td>Objects larger than this are skipped. Defaults to <code>50</code>.</td></tr>
+          <tr><td><code>title_field</code></td><td>No</td><td>Record field mapped to <code>title</code>. Defaults to <code>title</code>.</td></tr>
+          <tr><td><code>content_field</code></td><td>No</td><td>Record field mapped to <code>content</code> (used for embedding). Defaults to <code>content</code>.</td></tr>
+          <tr><td><code>url_field</code></td><td>No</td><td>Record field mapped to <code>url</code>. Records without one get <code>s3://bucket/key</code>.</td></tr>
+          <tr><td><code>id_field</code></td><td>No</td><td>Record field used as the document id. Records without one get an id derived from the object key and the record's position, so re-ingesting updates rather than duplicates.</td></tr>
+          <tr><td><code>root_key</code></td><td>No</td><td>For JSON objects that are a dict: the key holding the record array. Empty auto-detects the first array of objects.</td></tr>
+          <tr><td><code>region</code></td><td>No</td><td>Bucket region. Empty uses the backend's <code>AWS_REGION</code>.</td></tr>
+          <tr><td><code>access_key_id</code></td><td>No</td><td>Per-run credential. Must be sent together with <code>secret_access_key</code>. Not saved.</td></tr>
+          <tr><td><code>secret_access_key</code></td><td>No</td><td>Per-run credential. Not saved and never returned by the API.</td></tr>
+          <tr><td><code>session_token</code></td><td>No</td><td>Per-run credential, only for temporary (STS / SSO) keys. Not saved.</td></tr>
+          <tr><td><code>endpoint_url</code></td><td>No</td><td>Custom endpoint for S3-compatible stores such as MinIO or LocalStack. Empty uses AWS.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Every document also carries <code>s3_key</code> and <code>s3_last_modified</code>, so results can be
+        traced to (and filtered by) their source object. All other record fields are kept as extra fields.
+      </p>
+
+      <h3>IAM policy</h3>
+      <p>The backend's role or user needs list access on the bucket and read access on the prefix:</p>
+      <pre>{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::my-company-catalog" },
+    { "Effect": "Allow", "Action": "s3:GetObject",  "Resource": "arn:aws:s3:::my-company-catalog/exports/*" }
+  ]
+}</pre>
+
+      <h3>Example</h3>
+      <pre>{
+  "bucket": "my-company-catalog",
+  "prefix": "exports/products/",
+  "include_patterns": [".json", ".csv"],
+  "exclude_patterns": ["/archive/"],
+  "id_field": "sku",
+  "title_field": "name",
+  "content_field": "description"
+}</pre>
+
+      <h3>Limits</h3>
+      <ul style="font-size:14px;color:#777;line-height:1.8;margin-left:20px;margin-bottom:16px;">
+        <li>Objects are read, embedded and indexed in batches (at most 500 documents or about 4 MB of text), so memory does not grow with bucket size. A single object is still loaded whole — <code>max_object_mb</code> bounds that.</li>
+        <li><code>read_all</code> on a large bucket can run for a long time and make many embedding calls. An ingest that fails part-way leaves the documents indexed so far; a rebuild that fails leaves the index as it was.</li>
+        <li>Per-run credentials are not kept, so a rebuild or scheduled reindex run without them uses the backend identity.</li>
+        <li>There is no incremental sync. An ingest re-reads everything under the prefix; documents for deleted objects are only removed by a rebuild.</li>
+        <li>Images, archives, spreadsheets (<code>.xlsx</code>), slides and legacy <code>.doc</code> files are not parsed.</li>
+      </ul>
+
       <!-- ── Rebuilds ─────────────────────────────────────────────────── -->
       <h2>How Rebuilds Work</h2>
       <p>
-        <strong>↺ Rebuild</strong> re-indexes everything from the connector. For <strong>website and Shopify</strong>
+        <strong>↺ Rebuild</strong> re-indexes everything from the connector. For <strong>website, Shopify and S3</strong>
         indexes it writes into a new collection (<code>isp_{id}__v{n}</code>) while search keeps using the current one,
         puts manual documents, synonym sets and field settings in place, then switches the alias <code>isp_{id}</code>
         to the new collection in one step.
@@ -295,7 +396,7 @@
 
       <h2>Scheduled Reindex</h2>
       <p>
-        Any index with a saved connector (REST, Website, Google Sheets, JSON file or Shopify) can re-run it on a schedule.
+        Any index with a saved connector (REST, Website, Google Sheets, JSON file, Shopify or S3) can re-run it on a schedule.
         Open the index's <strong>Connector</strong> tab and use the <strong>Scheduled reindex</strong> card.
         A scheduled run is the same background job as the <strong>↺ Rebuild</strong> button or an ingest, with the saved
         connector config, so it gets the same extensions, chunking, image indexing, job lock and status reporting.

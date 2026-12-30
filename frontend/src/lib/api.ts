@@ -11,7 +11,7 @@
  */
 import type {
   IndexMeta, IngestStatus, SearchResult,
-  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig,
+  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig, S3ConnectorConfig,
   ExtensionMeta, IndexExtension, AppSettings,
   Suggestion, SuggestionsResponse,
   MappingConfig, FieldEntry, FieldConfig,
@@ -162,6 +162,17 @@ export const api = {
     }),
 
   /**
+   * Start an AWS S3 ingest job that reads every supported object under the bucket/prefix.
+   * Credentials in ``cfg`` are used for this run only and never saved.
+   * Returns immediately with ``state=queued``; poll ``getStatus`` to track progress.
+   */
+  ingestS3: (id: string, cfg: S3ConnectorConfig) =>
+    req<IngestStatus>(`/indexes/${id}/ingest/s3`, {
+      method: 'POST',
+      body: JSON.stringify(cfg),
+    }),
+
+  /**
    * Paginated listing of documents in an index, sorted newest first.
    * @param origin  ``all`` | ``manual`` (hand-entered) | ``connector`` (ingested)
    */
@@ -238,7 +249,7 @@ export const api = {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * For catalog write-back sources this runs the full extension pipeline.
    */
-  rebuild: (id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig) =>
+  rebuild: (id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig | S3ConnectorConfig) =>
     req<IngestStatus>(`/indexes/${id}/rebuild`, {
       method: 'POST',
       body: JSON.stringify(cfg),
@@ -261,6 +272,13 @@ export const api = {
   /** Persist Google Sheets connector config without triggering an ingest. */
   saveGsheetConnector: (id: string, cfg: GSheetConnectorConfig) =>
     req<IndexMeta>(`/indexes/${id}/connectors/gsheet`, {
+      method: 'POST',
+      body: JSON.stringify(cfg),
+    }),
+
+  /** Persist AWS S3 connector config without triggering an ingest. */
+  saveS3Connector: (id: string, cfg: S3ConnectorConfig) =>
+    req<IndexMeta>(`/indexes/${id}/connectors/s3`, {
       method: 'POST',
       body: JSON.stringify(cfg),
     }),

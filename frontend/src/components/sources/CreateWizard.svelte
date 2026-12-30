@@ -31,6 +31,8 @@
   import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
   import { progressText, fetchUnit } from './ingestProgress.helpers';
   import type { RestAuthConfig, RestConnectorConfig, GSheetConnectorConfig, ExtensionMeta, EmbedModelOption, AppSettings } from '../../lib/types';
+  import S3ConnectorFields from './S3ConnectorFields.svelte';
+  import { initS3FromConnector, validateS3, buildS3Config } from './S3ConnectorTab.helpers';
   import { embedModelOption, embedDimWillChange } from './CreateWizard.helpers';
   import RestAuthFields from './RestAuthFields.svelte';
   import CurlPasteField from './CurlPasteField.svelte';
@@ -56,7 +58,7 @@
   let externalUrlField = '';
 
   // ── Step 2: Connector ────────────────────────────────────────────────────────
-  let connectorType: 'rest' | 'sitemap' | 'gsheet' | 'shopify' = 'rest';
+  let connectorType: 'rest' | 'sitemap' | 'gsheet' | 'shopify' | 's3' = 'rest';
 
   // REST fields
   let restUrl = '';
@@ -81,6 +83,8 @@
 
 
   // ── Google Sheets fields ─────────────────────────────────────────────────────
+  let s3State = initS3FromConnector();
+
   let gsheetSpreadsheetId = '';
   let gsheetSheetName = 'Sheet1';
   let gsheetIdColumn = '';
@@ -267,9 +271,14 @@
     if (connectorType === 'shopify') { const e = validateShopifyForm(shopify); if (e) { errMsg = e; return; } }
     if (connectorType === 'gsheet' && !gsheetSpreadsheetId.trim()) { errMsg = 'Spreadsheet ID is required'; return; }
     if (connectorType === 'gsheet' && !gsheetTitleColumn.trim()) { errMsg = 'Title column is required — documents with no title are dropped'; return; }
-    // gsheet column mapping is done in step 2, and Shopify products map to fixed
-    // fields (title, price, images …), so both jump straight to extensions (step 4)
-    if (connectorType === 'gsheet' || connectorType === 'shopify') {
+    if (connectorType === 's3') {
+      const s3Err = validateS3(s3State);
+      if (s3Err) { errMsg = s3Err; return; }
+    }
+    // gsheet column mapping is done in step 2, Shopify products map to fixed
+    // fields (title, price, images …), and S3 field mapping sits in its own
+    // form, so all three jump straight to extensions (step 4)
+    if (connectorType === 'gsheet' || connectorType === 'shopify' || connectorType === 's3') {
       step = 4;
       if (extensionsList.length === 0 && !extensionsErr) loadExtensions();
       return;
@@ -384,6 +393,8 @@
         await indexService.ingestGSheet(indexId, cfg);
       } else if (connectorType === 'shopify') {
         await indexService.ingestShopify(indexId, buildShopifyConfig(shopify));
+      } else if (connectorType === 's3') {
+        await indexService.ingestS3(indexId, buildS3Config(s3State));
       }
       ingestStarted = true;
 
@@ -503,6 +514,7 @@
         <button class:sel={connectorType==='sitemap'} on:click={() => connectorType='sitemap'}>Website</button>
         <button class:sel={connectorType==='gsheet'} on:click={() => connectorType='gsheet'}>Google Sheets</button>
         <button class:sel={connectorType==='shopify'} on:click={() => connectorType='shopify'}>Shopify</button>
+        <button class:sel={connectorType==='s3'} on:click={() => connectorType='s3'}>AWS S3</button>
       </div>
 
       {#if connectorType === 'rest'}
@@ -567,14 +579,16 @@
           <input type="checkbox" bind:checked={gsheetSkipEmptyRows} />
           <span>Skip empty rows</span>
         </label>
+      {:else if connectorType === 's3'}
+        <S3ConnectorFields bind:state={s3State} />
       {/if}
 
       {#if errMsg}<p class="err">{errMsg}</p>{/if}
       <div class="actions">
         <button class="btn-secondary" on:click={() => step = 1}>← Back</button>
-        <!-- gsheet has its own column mapping in step 2, so it jumps to extensions next -->
+        <!-- gsheet and s3 have their own field mapping in step 2, so they jump to extensions next -->
         <button class="btn-primary" on:click={stepTwo}>
-          {connectorType === 'gsheet' || connectorType === 'shopify' ? 'Next: Extensions →' : 'Next: Field Mapping →'}
+          {connectorType === 'gsheet' || connectorType === 'shopify' || connectorType === 's3' ? 'Next: Extensions →' : 'Next: Field Mapping →'}
         </button>
       </div>
     </div>
@@ -721,8 +735,8 @@
 
       {#if errMsg}<p class="err">{errMsg}</p>{/if}
       <div class="actions">
-        <!-- gsheet skips step 3, so go back to step 2 instead -->
-        <button class="btn-secondary" on:click={() => step = connectorType === 'gsheet' || connectorType === 'shopify' ? 2 : 3}>← Back</button>
+        <!-- gsheet, Shopify and S3 skip step 3, so go back to step 2 instead -->
+        <button class="btn-secondary" on:click={() => step = connectorType === 'gsheet' || connectorType === 'shopify' || connectorType === 's3' ? 2 : 3}>← Back</button>
         <button class="btn-primary" on:click={stepFour} disabled={busy}>
           Next: Embedding Model →
         </button>

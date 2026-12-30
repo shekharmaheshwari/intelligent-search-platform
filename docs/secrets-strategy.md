@@ -101,7 +101,7 @@ index's connector config, encrypted with Fernet as `enc:v1:<token>`, by
 
 ### 1. `secrets.py`
 
-`backend/src/isp/services/infra/secrets.py` — the **only file** that knows about Vault or AWS. Nothing else in ISP imports `hvac` or `boto3` directly.
+`backend/src/isp/services/infra/secrets.py` — the **only file** that knows about Vault or AWS Secrets Manager. Nothing else in ISP imports `hvac`, and the only other `boto3` user is the S3 connector (`s3_connector.py`), which reads bucket data rather than secrets. It uses either access keys an operator enters for a single run (held in memory for that run only, never written to the database) or the same boto3 credential chain described below.
 
 Two public functions:
 

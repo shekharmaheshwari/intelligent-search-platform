@@ -116,7 +116,7 @@ export interface IndexMeta {
 
 /** Connector configuration stored in the ``connectors`` JSONB column on an index. */
 export interface ConnectorConfig {
-  type: 'rest' | 'sitemap' | 'gsheet' | 'shopify' | 'json_file' | 'external';
+  type: 'rest' | 'sitemap' | 'gsheet' | 'shopify' | 'json_file' | 's3' | 'external';
   url?: string;
   [key: string]: unknown;
 }
@@ -197,6 +197,43 @@ export interface GSheetConnectorConfig {
   skip_empty_rows: boolean;
   /** 1-based row number that contains column headers. */
   header_row: number;
+}
+
+/**
+ * Form values for an AWS S3 connector.
+ * The credential fields are optional and per-run: the backend uses them for the one
+ * ingest/rebuild they are sent with and never stores them. Omitted = the backend's
+ * own IAM role / environment credentials.
+ */
+export interface S3ConnectorConfig {
+  type: 's3';
+  bucket: string;
+  /** Only objects whose key starts with this prefix are read. Empty = whole bucket. */
+  prefix: string;
+  /** Bucket region. Empty = the backend's AWS_REGION. */
+  region: string;
+  /** Custom endpoint for S3-compatible stores (MinIO, LocalStack). Empty = AWS. */
+  endpoint_url: string;
+  /** Object key must contain at least one of these substrings. Empty array = no filter. */
+  include_patterns: string[];
+  /** Object key must not contain any of these substrings. Empty array = no filter. */
+  exclude_patterns: string[];
+  /** Ceiling on the number of objects read in one ingest. Ignored when read_all is true. */
+  max_objects: number;
+  /** Read every matching object under the prefix, ignoring max_objects. */
+  read_all: boolean;
+  /** Objects larger than this many megabytes are skipped. */
+  max_object_mb: number;
+  /** For JSON objects that are a dict: the key holding the record array. Empty = auto-detect. */
+  root_key: string;
+  id_field: string;
+  title_field: string;
+  content_field: string;
+  url_field: string;
+  access_key_id?: string;
+  secret_access_key?: string;
+  /** Only for temporary (STS / SSO) credentials. */
+  session_token?: string;
 }
 
 /** Form values for a sitemap crawler connector. */

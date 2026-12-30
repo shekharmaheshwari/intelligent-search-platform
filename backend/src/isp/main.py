@@ -67,6 +67,7 @@ from isp.routers import cart as cart_router
 from isp.routers import live_stock as live_stock_router
 from isp.routers import reindex_schedule as reindex_schedule_router
 from isp.routers import shopify_connector as shopify_connector_router
+from isp.routers import s3_connector as s3_connector_router
 from isp.routers import collection_versions as collection_versions_router
 from isp.routers.admin import router as admin_router
 from isp.services.infra.database import init_db
@@ -226,13 +227,14 @@ app = FastAPI(
     title="Intelligent Search Platform",
     version=isp_version(),
     description=(
-        "ISP is a self-contained search backend that indexes content from REST APIs and sitemaps "
+        "ISP is a self-contained search backend that indexes content from REST APIs, sitemaps, "
+        "Google Sheets and AWS S3 buckets "
         "into Typesense, generates 1024-dim embeddings via Voyage AI, and exposes hybrid "
         "(lexical + semantic) search.\n\n"
         "**Core concepts**\n"
         "- **Index** — a named source of content (e.g. *Phones*, *Accessories*). "
         "Each index maps to a Typesense collection.\n"
-        "- **Connector** — configuration that tells ISP where to fetch data (REST endpoint or sitemap).\n"
+        "- **Connector** — configuration that tells ISP where to fetch data (REST endpoint, sitemap, Google Sheet or S3 bucket).\n"
         "- **Ingest / Rebuild** — background job that fetches, embeds, and upserts documents.\n"
         "- **Catalog** — unified product collection shared by all catalog sources; "
         "powers the PLP search UI.\n\n"
@@ -255,6 +257,7 @@ if settings.auth_enabled:
 app.include_router(indexes.router, prefix="/v1")
 app.include_router(reindex_schedule_router.router, prefix="/v1")
 app.include_router(shopify_connector_router.router, prefix="/v1")
+app.include_router(s3_connector_router.router, prefix="/v1")
 app.include_router(collection_versions_router.router, prefix="/v1")
 app.include_router(search.router, prefix="/v1")
 app.include_router(content.router, prefix="/v1")

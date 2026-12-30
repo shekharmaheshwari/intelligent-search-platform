@@ -95,6 +95,8 @@
         <div class="conn-url">
           {#if conn.type === 'gsheet'}
             {String(conn.spreadsheet_id ?? '')} / {String(conn.sheet_name ?? '')}
+          {:else if conn.type === 's3'}
+            s3://{String(conn.bucket ?? '')}/{String(conn.prefix ?? '')}
           {:else}
             {String(conn.url ?? '')}
           {/if}

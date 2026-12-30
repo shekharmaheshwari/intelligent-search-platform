@@ -16,6 +16,7 @@
   import SitemapConnectorTab      from './SitemapConnectorTab.svelte';
   import GSheetConnectorTab       from './GSheetConnectorTab.svelte';
   import ShopifyConnectorTab      from './ShopifyConnectorTab.svelte';
+  import S3ConnectorTab           from './S3ConnectorTab.svelte';
   import DocumentTable            from './DocumentTable.svelte';
   import SearchPanel              from './SearchPanel.svelte';
   import ApiPanel                 from './ApiPanel.svelte';
@@ -44,7 +45,7 @@
   let availableModels: EmbedModelOption[] = [];
 
   $: connector     = meta?.connectors[0] ?? {};
-  $: connectorType = (connector.type ?? '') as 'rest' | 'sitemap' | 'gsheet' | 'shopify' | '';
+  $: connectorType = (connector.type ?? '') as 'rest' | 'sitemap' | 'gsheet' | 'shopify' | 's3' | '';
 
   onMount(async () => {
     const [fetchedMeta, fetchedStatus, settings] = await Promise.all([
@@ -110,6 +111,8 @@
             <GSheetConnectorTab {indexId} {connector} />
           {:else if connectorType === 'shopify'}
             <ShopifyConnectorTab {indexId} {connector} />
+          {:else if connectorType === 's3'}
+            <S3ConnectorTab {indexId} {connector} />
           {:else}
             <p class="no-connector">No connector configured for this index.</p>
           {/if}

@@ -4,7 +4,7 @@
 import { indexRepository, type IndexRepository } from '../../repository/IndexRepository';
 import { mapIndexMetaToIndex, mapIndexesToDomain } from './index.mapper';
 import type { Index, IngestStatus, SearchResult } from './index.model';
-import type { IndexMeta, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig, MappingConfig, FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../../types';
+import type { IndexMeta, RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig, S3ConnectorConfig, MappingConfig, FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../../types';
 
 /**
  * Service for all index-domain operations.
@@ -108,6 +108,11 @@ export class IndexService {
     return this.repo.saveShopifyConnector(id, cfg);
   }
 
+  /** Start an AWS S3 ingest job. Returns immediately with ``state=queued``. */
+  ingestS3(id: string, cfg: S3ConnectorConfig): Promise<IngestStatus> {
+    return this.repo.ingestS3(id, cfg);
+  }
+
   /** Return a paginated page of documents from the index, optionally filtered by origin. */
   listDocuments(id: string, page?: number, perPage?: number, origin?: DocumentOrigin): Promise<SearchResult> {
     return this.repo.listDocuments(id, page, perPage, origin);
@@ -170,7 +175,7 @@ export class IndexService {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * Returns immediately with ``state=queued``; poll ``getStatus`` to track progress.
    */
-  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig): Promise<IngestStatus> {
+  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig | S3ConnectorConfig): Promise<IngestStatus> {
     return this.repo.rebuild(id, cfg);
   }
 
@@ -187,6 +192,11 @@ export class IndexService {
   /** Persist Google Sheets connector config without triggering an ingest. */
   saveGsheetConnector(id: string, cfg: GSheetConnectorConfig): Promise<IndexMeta> {
     return this.repo.saveGsheetConnector(id, cfg);
+  }
+
+  /** Persist AWS S3 connector config without triggering an ingest. */
+  saveS3Connector(id: string, cfg: S3ConnectorConfig): Promise<IndexMeta> {
+    return this.repo.saveS3Connector(id, cfg);
   }
 
   /**

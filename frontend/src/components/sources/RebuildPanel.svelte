@@ -28,6 +28,8 @@
   import { initShopifyForm, validateShopifyForm, buildShopifyConfig } from './ShopifyConnectorForm.helpers';
   import { progressText, fetchUnit } from './ingestProgress.helpers';
   import { getExistingRest, getExistingSitemap, getExistingGsheet, buildCurl } from './RebuildPanel.helpers';
+  import S3ConnectorFields from './S3ConnectorFields.svelte';
+  import { initS3FromConnector, validateS3, buildS3Config } from './S3ConnectorTab.helpers';
 
   export let index: IndexMeta;
 
@@ -60,6 +62,9 @@
 
   function addGsheetMapping()           { gsheetMappings = [...gsheetMappings, { key: '', value: '' }]; }
   function removeGsheetMapping(i: number) { gsheetMappings = gsheetMappings.filter((_, idx) => idx !== i); }
+
+  // ── S3 fields ─────────────────────────────────────────────────────────────────
+  let s3State = initS3FromConnector(index.connectors.find(c => c.type === 's3') ?? {});
 
   // ── Website fields (WebsiteConnectorForm owns the form state) ─────────────────
   const preSitemap = getExistingSitemap(index);
@@ -119,6 +124,10 @@
         if (urlErr) { errMsg = urlErr; runState = 'idle'; return; }
         const cfg = buildWebsiteConfig(website);
         await indexService.rebuild(index.id, cfg);
+      } else if (connectorType === 's3') {
+        const s3Err = validateS3(s3State);
+        if (s3Err) { errMsg = s3Err; runState = 'idle'; return; }
+        await indexService.rebuild(index.id, buildS3Config(s3State));
       } else if (connectorType === 'json_file') {
         await indexService.rebuild(index.id, index.connectors[0] ?? {});
       } else {
@@ -254,6 +263,12 @@
         </label>
       </fieldset>
 
+    {:else if connectorType === 's3'}
+      <!-- S3 form -->
+      <fieldset class="form" disabled={runState === 'running'}>
+        <S3ConnectorFields bind:state={s3State} />
+      </fieldset>
+
     {:else if connectorType === 'json_file'}
       <!-- JSON file connector — no inputs needed, path is fixed in the connector config -->
       <div class="json-file-info">
@@ -298,13 +313,13 @@
       {#if runState === 'idle' || runState === 'error'}
         <div class="actions">
           <button class="btn-cancel" on:click={() => dispatch('close')}>Cancel</button>
-          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file' && connectorType !== 'shopify'}
+          {#if connectorType !== 'sitemap' && connectorType !== 'gsheet' && connectorType !== 'json_file' && connectorType !== 'shopify' && connectorType !== 's3'}
             <button class="btn-copy-curl" on:click={copyCurl} disabled={!url.trim()} title="Copy full curl command">
               {copied ? '✓ Copied' : '⎘ Copy curl'}
             </button>
           {/if}
           <button class="btn-rebuild" on:click={runRebuild}
-            disabled={connectorType === 'shopify' ? !shopify.storeUrl.trim() : connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : !url.trim()}>
+            disabled={connectorType === 'shopify' ? !shopify.storeUrl.trim() : connectorType === 'sitemap' ? !website.url.trim() : connectorType === 'gsheet' ? !gsheetSpreadsheetId.trim() : connectorType === 'json_file' ? false : connectorType === 's3' ? !s3State.bucket.trim() : !url.trim()}>
             ↺ Run Rebuild
           </button>
         </div>

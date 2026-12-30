@@ -4,15 +4,15 @@
 """
 Pydantic models for the index/source domain.
 
-``RestConnectorConfig``, ``SitemapConnectorConfig``, and ``GSheetConnectorConfig``
-are persisted as JSON in the ``connectors`` JSONB column — new fields must be
+``RestConnectorConfig``, ``SitemapConnectorConfig``, ``GSheetConnectorConfig``,
+``JsonFileConnectorConfig``, and ``S3ConnectorConfig`` are persisted as JSON in the ``connectors`` JSONB column — new fields must be
 optional or have defaults.
 ``IndexMeta`` mirrors the ``indexes`` table 1-to-1; keep them in sync when
 altering the schema.
 """
 from __future__ import annotations
 from typing import Literal, Optional, Union
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, model_validator
 
 
 class RestAuthConfig(BaseModel):
@@ -246,8 +246,56 @@ class ShopifyConnectorConfig(BaseModel):
     static_fields: dict[str, str] = Field(default_factory=dict)
 
 
+class S3ConnectorConfig(BaseModel):
+    """
+    Configuration for an AWS S3 bucket data source.
+
+    Credentials are never stored in the database.  By default boto3's credential
+    chain supplies them (IAM role on EC2/ECS, or ``AWS_ACCESS_KEY_ID`` /
+    ``AWS_SECRET_ACCESS_KEY`` in the environment).  A request may instead carry
+    ``access_key_id`` / ``secret_access_key`` / ``session_token``: those are used
+    for that one ingest or rebuild and stripped before the config is persisted
+    (see ``S3_CREDENTIAL_FIELDS``), so they must be supplied again on the next run.
+    All fields other than ``bucket`` have defaults so existing connector records
+    stored in the JSONB column remain valid after future field additions.
+    """
+    type: Literal["s3"] = "s3"
+    bucket: str = Field(min_length=1)
+    prefix: str = Field(default="", description="Only objects whose key starts with this prefix are read. Empty = whole bucket.")
+    region: str = Field(default="", description="Bucket region. Empty = AWS_REGION env var, then boto3's default resolution.")
+    endpoint_url: str = Field(default="", description="Custom S3 endpoint for S3-compatible stores (MinIO, LocalStack). Empty = AWS.")
+    include_patterns: list[str] = Field(default_factory=list, description="Object key must contain at least one of these substrings. Empty list = no filter.")
+    exclude_patterns: list[str] = Field(default_factory=list, description="Object key must not contain any of these substrings. Empty list = no filter.")
+    max_objects: int = Field(default=1000, ge=1, le=100_000, description="Ceiling on the number of objects read in one ingest. Ignored when read_all is true.")
+    read_all: bool = Field(default=False, description="Read every matching object under the prefix, ignoring max_objects.")
+    max_object_mb: int = Field(default=50, ge=1, le=1024, description="Objects larger than this are skipped.")
+    root_key: str = Field(default="", description="For JSON objects that are a dict: the key holding the record array. Empty = auto-detect.")
+    id_field: str = "id"
+    title_field: str = "title"
+    content_field: str = "content"
+    url_field: str = "url"
+    static_fields: dict[str, str] = Field(default_factory=dict)
+    # Per-run credentials — request-only, never persisted. repr=False keeps them
+    # out of logs and tracebacks that print the model.
+    access_key_id: str = Field(default="", repr=False)
+    secret_access_key: str = Field(default="", repr=False)
+    session_token: str = Field(default="", repr=False, description="Only for temporary (STS/SSO) credentials.")
+
+    @model_validator(mode="after")
+    def _credentials_complete(self) -> "S3ConnectorConfig":
+        if bool(self.access_key_id) != bool(self.secret_access_key):
+            raise ValueError("access_key_id and secret_access_key must be provided together")
+        if self.session_token and not self.access_key_id:
+            raise ValueError("session_token requires access_key_id and secret_access_key")
+        return self
+
+
+# Request-only fields of S3ConnectorConfig that must never reach the ``connectors`` column.
+S3_CREDENTIAL_FIELDS = ("access_key_id", "secret_access_key", "session_token")
+
+
 ConnectorConfig = Union[RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, JsonFileConnectorConfig,
-                        ShopifyConnectorConfig]
+                        ShopifyConnectorConfig, S3ConnectorConfig]
 
 
 class IndexCreate(BaseModel):
@@ -261,7 +309,7 @@ class IndexCreate(BaseModel):
 
 class ConnectorAdd(BaseModel):
     """Wraps a connector config for the add-connector endpoint."""
-    config: Union[RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, JsonFileConnectorConfig] = Field(discriminator="type")
+    config: Union[RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, JsonFileConnectorConfig, S3ConnectorConfig] = Field(discriminator="type")
 
 
 class IndexMeta(BaseModel):
