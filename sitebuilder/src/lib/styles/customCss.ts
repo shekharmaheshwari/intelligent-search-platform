@@ -12,9 +12,9 @@ export interface CustomCss {
 }
 
 /** `<style>` element holding the compiled CSS, or '' when there is none. */
-export function customCssTag(css: CustomCss | null | undefined): string {
+export function customCssTag(css: CustomCss | null | undefined, kind: 'page' | 'pdp' = 'page'): string {
   const compiled = css?.compiled?.trim();
   if (!compiled) return '';
   // Already checked by the backend; escaping `<` keeps a <style> breakout impossible here too.
-  return `<style data-isp-css="page">\n${compiled.replace(/</g, '\\3c ')}\n</style>`;
+  return `<style data-isp-css="${kind}">\n${compiled.replace(/</g, '\\3c ')}\n</style>`;
 }

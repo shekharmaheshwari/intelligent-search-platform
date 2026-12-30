@@ -61,7 +61,7 @@ async def test_crud_round_trip(client, auth_headers, test_index):
     pid = page["id"]
     assert page["index_id"] == test_index["id"]
     assert page["slug"] == slug
-    assert page["url"].endswith(f"/p/{pid}")
+    assert page["url"].endswith(f"/p/{slug}")   # the slug link when it has one
     assert page["created_at"] and page["updated_at"]
 
     # by id and by slug

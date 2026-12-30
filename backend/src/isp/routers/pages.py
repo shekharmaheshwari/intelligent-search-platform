@@ -19,6 +19,7 @@ Pages are addressed by id or slug. Deleting an index or a pipeline deletes its p
 from __future__ import annotations
 import asyncio
 import json
+from urllib.parse import quote
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
@@ -26,12 +27,19 @@ from fastapi.responses import Response
 
 from isp.config import settings
 from isp.models.custom_css import compiled_css
+from isp.models.pdp_design import PdpDesign
 from isp.models.page import CreatePageRequest, PageConfig, PageRecord
 from isp.services.infra.database import get_pool
 
 router = APIRouter(prefix="/pages", tags=["site-builder"])
 
 _COLUMNS = "id, index_id, pipeline_id, slug, config, created_at, updated_at"
+
+
+def _page_url(page_id: str, slug: str) -> str:
+    """Where the page is live: /p/{slug} when it has one (shorter to share), else /p/{id}.
+    Both work, since pages are found by id or slug."""
+    return f"{settings.sitebuilder_url.rstrip('/')}/p/{quote(slug or page_id, safe='')}"
 
 
 def _to_record(row: asyncpg.Record) -> PageRecord:
@@ -43,7 +51,7 @@ def _to_record(row: asyncpg.Record) -> PageRecord:
         pipeline_id=row["pipeline_id"] or "",
         slug=row["slug"] or "",
         config=cfg,
-        url=f"{settings.sitebuilder_url.rstrip('/')}/p/{row['id']}",
+        url=_page_url(row["id"], row["slug"] or ""),
         created_at=row["created_at"].isoformat() if row["created_at"] else "",
         updated_at=row["updated_at"].isoformat() if row["updated_at"] else "",
     )
@@ -64,9 +72,23 @@ def _source_columns(cfg: PageConfig) -> tuple[str | None, str | None]:
 
 
 async def _with_css(cfg: PageConfig) -> PageConfig:
-    """Compile the page's custom CSS from source; client-sent compiled CSS is never kept."""
+    """Compile the page's custom CSS, and its product pages' (per tab on a
+    pipeline page), from source; client-sent compiled CSS is never kept."""
     css = await asyncio.to_thread(compiled_css, cfg.custom_css, "page")
-    return cfg.model_copy(update={"custom_css": css})
+    update: dict = {"custom_css": css}
+    if cfg.pdp is not None:
+        update["pdp"] = await _pdp_with_css(cfg.pdp)
+    if cfg.tabs:
+        tabs = {}
+        for key, tab in cfg.tabs.items():
+            tabs[key] = tab.model_copy(update={"pdp": await _pdp_with_css(tab.pdp)}) if tab.pdp is not None else tab
+        update["tabs"] = tabs
+    return cfg.model_copy(update=update)
+
+
+async def _pdp_with_css(design: PdpDesign) -> PdpDesign:
+    css = await asyncio.to_thread(compiled_css, design.custom_css, "page")
+    return design.model_copy(update={"custom_css": css})
 
 
 def _slug_conflict(cfg: PageConfig) -> HTTPException:

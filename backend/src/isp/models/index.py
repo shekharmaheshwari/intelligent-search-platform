@@ -317,6 +317,9 @@ class IndexMeta(BaseModel):
     # Image search: {"enabled": bool, "field": str, "last_run": {...}}. ``field``
     # names the doc field holding the product image URL (a string or list of URLs).
     image_search: dict = {}
+    # Product details page API: {"enabled": bool, "fields": [{"name", "label", "enabled"}]}.
+    # Only enabled fields are returned (see services/domain/pdp_config.py).
+    pdp_config: dict = {}
     # Document chunking (see services/domain/chunking.py, docs/chunkingDesign.md):
     # ChunkingConfig fields plus ``applied`` — whether the collection was built
     # with chunk fields. {} = not configured yet; defaults from the source type.

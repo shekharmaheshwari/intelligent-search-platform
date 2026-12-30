@@ -11,7 +11,7 @@ import {
 import { ApiError } from '../repository/ispRepository.js';
 import { recordImpressions, recordClick as _recordClick, sessionId } from './analyticsController.js';
 import { getHistory, recordSearch, setAffinityDimensions } from '../services/actionHistoryService.js';
-import { pushQueryToUrl } from '../helpers/urlSync.js';
+import { pushQueryToUrl, pushTabToUrl } from '../helpers/urlSync.js';
 import { chatFor, effectiveCard, facetsFor, providerFor } from '../search/pageSource.js';
 import type { ProviderResult, SearchProvider } from '../search/SearchProvider.js';
 import type { FacetValue, PageConfig, SearchMode, SortKey, Suggestion } from '../types.js';
@@ -262,6 +262,21 @@ export async function load(q: string, pg = 1, opts: { pinnedHits?: string[] } = 
   }
 }
 
+/**
+ * First search of a pipeline page, on the tab in the URL (a shopper coming back
+ * from a product page). A tab the pipeline no longer has falls back to the default.
+ */
+export async function loadOnTab(q: string, tab: string) {
+  if (!tab) return load(q);
+  activeTab.set(tab);
+  await load(q);
+  if (get(error) && get(activeTab) === tab) {
+    activeTab.set(null);
+    pushTabToUrl(null);
+    await load(q);
+  }
+}
+
 /** Re-run the current query (after a filter/mode change), back on page 1. */
 function reload() { load(get(query), 1); }
 
@@ -273,6 +288,7 @@ function reload() { load(get(query), 1); }
 export async function setTab(key: string) {
   if (key === get(activeTab)) return;
   activeTab.set(key);
+  pushTabToUrl(key);
   const fields = facetsFor(pageCfg!, key, Object.keys(await baseFacetsFor(key)));
   if (get(activeTab) !== key) return;              // another tab was picked meanwhile
   activeFilters.update(f => Object.fromEntries(Object.entries(f).filter(([field]) => fields.includes(field))));

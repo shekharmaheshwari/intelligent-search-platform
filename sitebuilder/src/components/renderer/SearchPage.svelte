@@ -15,7 +15,7 @@
   import {
     init, load, loadFacets, loadAffinityDimensions, loadImageSearchAvailability, loadPriceAvailability, clearFilters, goToPage,
     debouncedSuggest, cancelSuggest, navigateSugg, matchSuggestion, closeSugg, recordClick, sourceOf,
-    setMode, setSort, setImage, setTab, overviewIndex,
+    setMode, setSort, setImage, setTab, overviewIndex, loadOnTab,
   } from '../../lib/controller/searchController.js';
   import {
     items, total, totalPages, page, query, loading, error,
@@ -24,12 +24,14 @@
   } from '../../lib/stores/searchStore.js';
   import { effectiveCard, effectiveFeatures } from '../../lib/search/pageSource.js';
   import { recordView } from '../../lib/services/actionHistoryService.js';
-  import { readQueryFromUrl } from '../../lib/helpers/urlSync.js';
+  import { readQueryFromUrl, readTabFromUrl } from '../../lib/helpers/urlSync.js';
   import { themeStyle, safeImage } from '../../lib/helpers/themeHelper.js';
   import { customCssTag } from '../../lib/styles/customCss.js';
   import PageBanner from './PageBanner.svelte';
+  import StoreFooter from './StoreFooter.svelte';
   import NavLinks from './NavLinks.svelte';
   import CartIcon from './CartIcon.svelte';
+  import { productHref, rememberSearch } from '../../lib/pdp/pdpLinks.js';
   import { validateImageFile, fileToSearchDataUrl, imageFromTransfer, ACCEPTED_IMAGE_TYPES } from '../../lib/helpers/imageUpload.js';
 
   export let config: PageConfig;
@@ -96,7 +98,7 @@
   onMount(() => {
     init(cfg);
     queryLocal = readQueryFromUrl();
-    load(queryLocal);
+    if (cfg.pipeline_id) loadOnTab(queryLocal, readTabFromUrl()); else load(queryLocal);
     loadFacets();
     loadAffinityDimensions();
     if (feat.image_search) loadImageSearchAvailability();
@@ -206,6 +208,11 @@
     const { item, rank } = e.detail;
     recordClick(item, rank);
     recordView(item, card, sourceOf(item));
+    if (productHref(cfg, pageId, item)) {
+      const tab = $tabs.find(t => t.key === $activeTab);
+      rememberSearch(pageId, window.location.search, tab ? { key: tab.key, label: tab.label } : null);
+      return;
+    }
     if (feat.quick_view) quickViewItem.set(item);
   }
 
@@ -424,6 +431,7 @@
                   quickView={feat.quick_view}
                   cartPageId={feat.add_to_cart ? pageId : ''}
                   cartIndexId={item.__source ?? cfg.index_id}
+                  productUrl={productHref(cfg, pageId, item)}
                   rank={($page - 1) * perPage + i}
                   on:cardclick={onCardClick}
                 />
@@ -451,9 +459,7 @@
       <PageBanner banner={block.banner} blockId={block.id} />
 
     {:else if block.type === 'footer'}
-      <footer class="footer" data-isp-block={block.id}>
-        <span>{cfg.footer_text || `© ${new Date().getFullYear()} ${cfg.page_title}`}</span>
-      </footer>
+      <StoreFooter config={cfg} blockId={block.id} />
     {/if}
 
   {/each}
@@ -644,8 +650,6 @@
   .page-gap     { font-size:13px; color:var(--text-muted); padding:0 2px; }
 
   /* footer */
-  .footer       { padding:28px 32px; background:var(--footer-bg); border-top:1px solid var(--border); color:var(--footer-fg);
-                  font-size:13px; text-align:center; margin-top:auto; }
 
   /* drawer */
   .drawer-overlay { position:fixed; inset:0; background:#11182766; backdrop-filter:blur(2px); z-index:350; }

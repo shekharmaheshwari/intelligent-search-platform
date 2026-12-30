@@ -8,9 +8,12 @@
   import { onDestroy, onMount } from 'svelte';
   import { config, selectedId } from '../../lib/stores/builderStore.js';
   import { device, DEVICE_LABEL, DEVICE_WIDTH, type Device } from '../../lib/stores/previewStore.js';
+  import { applyPdpEdit } from '../../lib/pdp/pdpController.js';
   import { readMessage, send, type FromPreview } from '../../lib/preview/previewProtocol.js';
   import { addBanner, bannerCount } from '../../lib/controller/bannerController.js';
   import { MAX_BANNERS } from '../../lib/banner/banner.js';
+  import { productTarget } from '../../lib/pdp/pdpStore.js';
+  import { BREAKPOINT } from '../../lib/pdp/pdpResponsive.js';
 
   const DEVICES = Object.keys(DEVICE_LABEL) as Device[];
   const ICON: Record<Device, string> = { desktop: '🖥', tablet: '▭', mobile: '▯' };
@@ -21,13 +24,16 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   // The device's width, scaled down when the preview area is narrower than it.
-  $: width = DEVICE_WIDTH[$device] ?? Math.max(320, areaW - 32);
+  // A product page on desktop is drawn wider than its tablet breakpoint, so
+  // its tablet and mobile looks don't show there.
+  $: width = DEVICE_WIDTH[$device] ?? Math.max($productTarget ? BREAKPOINT.tablet + 16 : 320, areaW - 32);
   $: scale = areaW ? Math.min(1, (areaW - 32) / width) : 1;
   $: height = areaH ? (areaH - 32) / scale : 800;
 
   // Changes reach the preview a moment after typing stops.
   $: if (ready) { clearTimeout(timer); const c = $config; timer = setTimeout(() => send(frame?.contentWindow, { type: 'isp-preview:config', config: c }), 120); }
   $: if (ready) send(frame?.contentWindow, { type: 'isp-preview:selected', id: $selectedId });
+  $: if (ready) send(frame?.contentWindow, { type: 'isp-preview:product', target: $productTarget });
 
   function onMessage(e: MessageEvent) {
     const msg = readMessage<FromPreview>(e, frame?.contentWindow);
@@ -36,8 +42,10 @@
       ready = true;
       send(frame.contentWindow, { type: 'isp-preview:config', config: $config });
       send(frame.contentWindow, { type: 'isp-preview:selected', id: $selectedId });
+      send(frame.contentWindow, { type: 'isp-preview:product', target: $productTarget });
     }
     if (msg.type === 'isp-preview:select') selectedId.set(msg.id);
+    if (msg.type === 'isp-preview:pdp-edit') applyPdpEdit(msg.indexId, msg.edit);
   }
 
   onMount(() => window.addEventListener('message', onMessage));
@@ -54,8 +62,8 @@
         </button>
       {/each}
     </div>
-    <span class="hint">Click a section to edit it. Changes show here before you publish.</span>
-    <button class="add" on:click={() => addBanner()} disabled={bannerCount($config.blocks) >= MAX_BANNERS}>+ Add banner</button>
+    <span class="hint">{$productTarget ? "Drag components onto any cell, or back to the list to remove them. ⚙ sets spacing, size and colours. Drag the bar between cells to resize." : "Click a section to edit it. Changes show here before you publish."}</span>
+    {#if !$productTarget}<button class="add" on:click={() => addBanner()} disabled={bannerCount($config.blocks) >= MAX_BANNERS}>+ Add banner</button>{/if}
   </div>
 
   <div class="area" bind:clientWidth={areaW} bind:clientHeight={areaH}>

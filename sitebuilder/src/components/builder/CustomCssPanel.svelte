@@ -2,27 +2,38 @@
   Copyright 2026 Shekhar Maheshwari
   SPDX-License-Identifier: Apache-2.0
 
-  Page custom CSS / SCSS editor. Checked and compiled by ISP, scoped to this page.
+  Custom CSS / SCSS editor, for the page (for: 'page') or for its product pages
+  only (for: 'pdp'). Checked and compiled by ISP, scoped to this page.
 -->
 <script lang="ts">
   import { config } from '../../lib/stores/builderStore.js';
-  import { editCustomCss, cssStatus, cssProblems } from '../../lib/controller/customCssController.js';
+  import { pageCss } from '../../lib/controller/customCssController.js';
+  import { EMPTY_CSS } from '../../lib/controller/cssEditor.js';
+  import { pdpCss } from '../../lib/pdp/pdpCssController.js';
+  import { pdpDesign } from '../../lib/pdp/pdpStore.js';
   import OptionButtons from './OptionButtons.svelte';
+
+  /** Whose CSS this edits. */
+  export let target: 'page' | 'pdp' = 'page';
+  $: editor = target === 'pdp' ? pdpCss : pageCss;
+  $: cssStatus = editor.status;
+  $: cssProblems = editor.problems;
+  const editCustomCss = (patch: Parameters<typeof pageCss.edit>[0]) => editor.edit(patch);
 
   const LANGS: { value: 'css' | 'scss'; label: string }[] = [{ value: 'css', label: 'CSS' }, { value: 'scss', label: 'SCSS' }];
   const PLACEHOLDER = `/* Example: */\n:root {\n  --accent: #2f6b3a;\n}`;
 
-  $: css = $config.custom_css ?? { lang: 'css', source: '', compiled: '', hash: '' };
+  $: css = (target === 'pdp' ? $pdpDesign.custom_css : $config.custom_css) ?? EMPTY_CSS;
   $: status = { idle: '', compiling: 'Checking…', ok: 'Looks good — shows on the published page after Update', error: 'Not applied' }[$cssStatus];
 </script>
 
 <div class="divider"></div>
-<span class="section-label">Custom CSS</span>
+<span class="section-label">{target === 'pdp' ? 'Product page CSS' : 'Custom CSS'}</span>
 
 <div class="field-group">
   <OptionButtons options={LANGS} value={css.lang} on:change={e => editCustomCss({ lang: e.detail === 'scss' ? 'scss' : 'css' })} />
   <textarea class="isp-css-editor" spellcheck="false" rows="10" placeholder={PLACEHOLDER}
-            aria-label="Custom CSS" value={css.source}
+            aria-label={target === 'pdp' ? 'Product page CSS' : 'Custom CSS'} value={css.source}
             on:input={e => editCustomCss({ source: e.currentTarget.value })}></textarea>
   {#if status}<span class="status" class:bad={$cssStatus === 'error'}>{status}</span>{/if}
   {#if $cssProblems.length}
@@ -33,6 +44,8 @@
     </ul>
   {/if}
   <span class="hint">
+    {#if target === 'pdp'}Optional. Rules apply to product pages only{#if $config.pipeline_id} from this tab{/if}, after the page's custom CSS.
+    Stable classes: .pdp-row, .pdp-cell, .pdp-box, .pdp-item, .pdp-specs, .isp-nav, .isp-footer.{/if}
     Rules apply to this page only. Variables: --accent, --on-accent, --bg, --surface, --text,
     --text-muted, --border, --radius-card, --btn-radius, --content-max. External URLs and
     @import aren't allowed.

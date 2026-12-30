@@ -212,3 +212,31 @@ describe('searchController with an index (behaviour unchanged)', () => {
     expect(logImpressions).not.toHaveBeenCalled();
   });
 });
+
+describe('opening a pipeline page on a tab (back from a product page)', () => {
+  beforeEach(() => history.replaceState(null, '', '/'));
+
+  it('searches that tab first and keeps tab changes in the URL', async () => {
+    const { p, searches } = fakeProvider('pipeline', q => tabsFor(q.tab ?? 'all'));
+    ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1' }, p);
+    await ctrl.loadOnTab('charger', 'phones');
+    expect(searches[0].tab).toBe('phones');
+    expect(get(activeTab)).toBe('phones');
+    await ctrl.setTab('acc');
+    expect(new URLSearchParams(location.search).get('tab')).toBe('acc');
+  });
+
+  it('falls back to the default tab when the pipeline no longer has it', async () => {
+    history.replaceState(null, '', '/?tab=gone');
+    const { p, searches } = fakeProvider('pipeline', q => {
+      if (q.tab === 'gone') throw new Error("Unknown tab 'gone'");
+      return tabsFor(q.tab ?? 'all');
+    });
+    ctrl.init({ ...defaultPageConfig(), pipeline_id: 'p1' }, p);
+    await ctrl.loadOnTab('charger', 'gone');
+    expect(searches.map(s => s.tab)).toEqual(['gone', null]);
+    expect(get(activeTab)).toBe('all');
+    expect(get(error)).toBeNull();
+    expect(new URLSearchParams(location.search).get('tab')).toBeNull();
+  });
+});

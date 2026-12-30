@@ -15,6 +15,7 @@ Route protection rules (evaluated in order):
      GET /v1/pages/{id}/public                       → open (published Site Builder page config)
      POST /v1/pipelines/{id}/search/public           → open (pipeline search)
      GET  /v1/pipelines/{id}/public                  → open (pipeline tabs for a storefront)
+     GET  /v1/indexes/{id}/products/{doc_id}         → open (product details page; enabled fields only)
      /v1/pipelines/{id}/search/image/public          → open (pipeline image search; rate limited per IP)
      Future: enforce X-Api-Key here when API key management UI is built.
   5. /v1/*                                           → JWT required (Bearer header)
@@ -50,6 +51,8 @@ _FACETS_PUBLIC  = re.compile(r"^/v1/indexes/[^/]+/facets$")
 _FIELDS_PUBLIC  = re.compile(r"^/v1/indexes/[^/]+/fields/public$")
 # Keys and tier thresholds a storefront records product views under (read-only)
 _AFFINITY_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/affinity-dimensions/public$")
+# One product for a storefront product page; only fields the index's PDP tab enables
+_PRODUCT_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/products/.+$")   # store ids may contain "/"
 _CHAT_PUBLIC    = re.compile(r"^/v1/indexes/[^/]+/chat$")   # PLP-facing, called by end users
 # PLP-facing AI overview; returns 409 (no LLM call) unless enabled in Settings → Chat Model
 _OVERVIEW_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/search/overview$")
@@ -92,7 +95,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 or _CHAT_PUBLIC.match(path) or _OVERVIEW_PUBLIC.match(path)):
             return await call_next(request)
 
-        if request.method == "GET" and (_PAGE_PUBLIC.match(path) or _AFFINITY_PUBLIC.match(path)):
+        if request.method == "GET" and (_PAGE_PUBLIC.match(path) or _AFFINITY_PUBLIC.match(path)
+                                        or _PRODUCT_PUBLIC.match(path)):
             return await call_next(request)
 
         if ((request.method == "POST" and _PIPELINE_SEARCH_PUBLIC.match(path))

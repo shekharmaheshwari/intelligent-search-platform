@@ -12,6 +12,8 @@
   export let indexId: string;
   export let docId: string;
   export let disabled = false;
+  /** Builder preview: drawn as live but never adds to a real cart. */
+  export let preview = false;
 
   let state: 'idle' | 'adding' | 'added' = 'idle';
   let error = '';
@@ -20,7 +22,7 @@
     // Cards are links: adding must not open the product or the quick view.
     e.preventDefault();
     e.stopPropagation();
-    if (state === 'adding') return;
+    if (preview || state === 'adding') return;
     state = 'adding'; error = '';
     try {
       await addToCart({ page_id: pageId, index_id: indexId, doc_id: docId, quantity: 1 });
@@ -34,7 +36,7 @@
   }
 </script>
 
-<button type="button" class="add-cart" on:click={add} disabled={disabled || !pageId || !indexId || !docId}
+<button type="button" class="add-cart" on:click={add} disabled={disabled || (!preview && (!pageId || !indexId || !docId))}
         aria-live="polite">
   {state === 'adding' ? 'Adding…' : state === 'added' ? '✓ Added' : 'Add to cart'}
 </button>

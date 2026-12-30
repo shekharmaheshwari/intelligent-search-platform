@@ -90,7 +90,9 @@ export function loadSourceFields(cfg: { index_id: string; pipeline_id: string })
 /** Picking another index or pipeline: load its fields and default to all of its facets. */
 export async function onSourceChange(choice: SourceChoice): Promise<void> {
   const patch = sourcePatch(choice);
-  patchConfig({ ...patch, tabs: {} });            // tab settings belong to the old pipeline
+  // Tab settings belong to the old pipeline, and a product page design to the old
+  // source's fields (a pipeline page also can't keep one at the top level).
+  patchConfig({ ...patch, tabs: {}, pdp: undefined });
   const fields = await loadSourceFields(patch);
   patchConfig({ facets: fields.filter(f => f.facet).map(f => f.name) });
 }
