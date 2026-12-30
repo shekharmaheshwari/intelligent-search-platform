@@ -27,14 +27,15 @@
   import SynonymsTab              from './SynonymsTab.svelte';
   import ChatPersonaTab           from './ChatPersonaTab.svelte';
   import LearningTab              from './LearningTab.svelte';
+  import PdpTab                   from '../../features/pdp/components/PdpTab.svelte';
   import ReindexScheduleCard      from './ReindexScheduleCard.svelte';
   import LiveStockCard            from './LiveStockCard.svelte';
 
   export let indexId: string;
-  export let tab: 'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning' = 'overview';
+  export let tab: 'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'pdp' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning' = 'overview';
 
-  const tabs: Array<'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning'> =
-    ['overview', 'connector', 'mapping', 'fields', 'documents', 'search', 'api', 'suggestions', 'personalisation', 'boost-rules', 'synonyms', 'chat-persona', 'learning'];
+  const tabs: Array<'overview' | 'connector' | 'mapping' | 'fields' | 'documents' | 'search' | 'api' | 'pdp' | 'suggestions' | 'personalisation' | 'boost-rules' | 'synonyms' | 'chat-persona' | 'learning'> =
+    ['overview', 'connector', 'mapping', 'fields', 'documents', 'search', 'api', 'pdp', 'suggestions', 'personalisation', 'boost-rules', 'synonyms', 'chat-persona', 'learning'];
 
   const dispatch = createEventDispatcher<{ back: void; tabchange: typeof tab }>();
 
@@ -90,7 +91,7 @@
     <div class="tabs">
       {#each tabs as t}
         <button class:active={tab === t} on:click={() => { tab = t; dispatch('tabchange', t); }}>
-          {t === 'boost-rules' ? 'Boost Rules' : t === 'chat-persona' ? 'Chat Persona' : t.charAt(0).toUpperCase() + t.slice(1)}
+          {t === 'boost-rules' ? 'Boost Rules' : t === 'chat-persona' ? 'Chat Persona' : t === 'pdp' ? 'PDP' : t.charAt(0).toUpperCase() + t.slice(1)}
         </button>
       {/each}
     </div>
@@ -136,6 +137,9 @@
 
       {:else if tab === 'api'}
         <ApiPanel {indexId} slug={meta.slug} />
+
+      {:else if tab === 'pdp'}
+        <PdpTab {indexId} />
 
       {:else if tab === 'suggestions'}
         <SuggestionsTab {indexId} category={meta.intentLabel ?? undefined} />

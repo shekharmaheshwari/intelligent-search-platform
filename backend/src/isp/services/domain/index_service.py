@@ -129,6 +129,11 @@ def _row_to_meta(row: dict) -> IndexMeta:
             if isinstance(row.get("chunking"), str)
             else (row.get("chunking") or {})
         ),
+        pdp_config=(
+            json.loads(row["pdp_config"])
+            if isinstance(row.get("pdp_config"), str)
+            else (row.get("pdp_config") or {})
+        ),
     )
 
 
@@ -273,6 +278,16 @@ async def set_image_search(idx_id: str, cfg: dict) -> None:
     async with pool.acquire() as conn:
         await conn.execute(
             "UPDATE indexes SET image_search = $1::jsonb WHERE id = $2",
+            json.dumps(cfg), idx_id,
+        )
+
+
+async def set_pdp_config(idx_id: str, cfg: dict) -> None:
+    """Replace the product page API config of an index (targeted write; other settings untouched)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE indexes SET pdp_config = $1::jsonb WHERE id = $2",
             json.dumps(cfg), idx_id,
         )
 
