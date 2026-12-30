@@ -3,17 +3,23 @@
 /**
  * Messages between the builder and its preview iframe (/preview), same origin only.
  * builder → preview: the page config as edited (unsaved), and the selected section.
- * preview → builder: ready, and a section the user clicked.
+ * preview → builder: ready, a section the user clicked, and product page drags.
  */
 import type { PageConfig } from '../types.js';
+import type { PdpEdit } from '../pdp/pdpTypes.js';
+
+/** The product page preview: which product to draw ('null' = the search page). */
+export type ProductTarget = { indexId: string; docId: string } | null;
 
 export type ToPreview =
   | { type: 'isp-preview:config'; config: PageConfig }
-  | { type: 'isp-preview:selected'; id: string | null };
+  | { type: 'isp-preview:selected'; id: string | null }
+  | { type: 'isp-preview:product'; target: ProductTarget };
 
 export type FromPreview =
   | { type: 'isp-preview:ready' }
-  | { type: 'isp-preview:select'; id: string };
+  | { type: 'isp-preview:select'; id: string }
+  | { type: 'isp-preview:pdp-edit'; indexId: string; edit: PdpEdit };
 
 /** The message, if it is one of ours from this origin; otherwise null. */
 export function readMessage<T extends ToPreview | FromPreview>(e: MessageEvent, from: Window | null | undefined): T | null {

@@ -3,6 +3,7 @@
 import type { NavLink } from './nav/navLinks.js';
 import type { CustomCss } from './styles/customCss.js';
 import type { BannerContent } from './banner/banner.js';
+import type { PdpDesign } from './pdp/pdpTypes.js';
 export interface CardConfig {
   image_field:    string;
   title_field:    string;
@@ -162,6 +163,8 @@ export interface TabConfig {
   facets?: string[] | null;
   /** Chat on this tab, answered from that source's index (never on the All tab). */
   chat?:   Partial<ChatConfig>;
+  /** Product page for products from this tab's index (never on the All tab). */
+  pdp?:    PdpDesign;
 }
 
 export interface PageConfig {
@@ -187,6 +190,8 @@ export interface PageConfig {
   custom_css?:  CustomCss | null;
   /** Pipeline pages: settings per tab, keyed by the source's index id. */
   tabs:         Record<string, TabConfig>;
+  /** Product page design (pages on one index; pipeline pages set it per tab). */
+  pdp?:         PdpDesign | null;
 }
 
 export interface PageRecord {

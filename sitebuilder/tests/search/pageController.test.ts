@@ -20,10 +20,12 @@ describe('builder: building a page on a pipeline', () => {
       }),
       '/v1/pipelines/p1/public': () => ({ tabs: [{ key: 'all', label: 'All' }, { key: 'phones', label: 'Phones' }] }),
     });
-    config.set({ ...defaultPageConfig(), index_id: 'old' });
+    const pdp = { enabled: true, fields: [], rows: [], breadcrumb: false, sticky_cart: false, header: true, footer: true };
+    config.set({ ...defaultPageConfig(), index_id: 'old', pdp });
     await onSourceChange({ kind: 'pipeline', id: 'p1' });
     const cfg = get(config);
     expect([cfg.index_id, cfg.pipeline_id]).toEqual(['', 'p1']);
+    expect(cfg.pdp).toBeUndefined();           // the old index's product page; a pipeline page sets one per tab
     expect(cfg.facets).toEqual(['brand', 'in_stock']);
     expect(get(indexFields).map(f => f.name)).toEqual(['brand', 'in_stock']);
     expect(get(pipelineTabs)).toEqual([{ key: 'all', label: 'All' }, { key: 'phones', label: 'Phones' }]);

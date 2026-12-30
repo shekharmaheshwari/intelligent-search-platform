@@ -1,0 +1,77 @@
+---
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+// A storefront product page: /p/{pageId}/product?i={indexId}&d={docId}.
+// Shown only when the page's design for that index is on and ISP's PDP API returns the product.
+import { servesProducts } from '../../../lib/pdp/pdpAccess';
+import PdpStorefront from '../../../components/renderer/pdp/PdpStorefront.svelte';
+import { fontHref, safeImage, safeColor } from '../../../lib/helpers/themeHelper';
+import { productTitle, productDescription, productJsonLd } from '../../../lib/pdp/pdpSeo';
+
+const { id } = Astro.params;
+const indexId = Astro.url.searchParams.get('i') ?? '';
+const docId = Astro.url.searchParams.get('d') ?? '';
+const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+const enc = encodeURIComponent;
+
+let config: any = null;
+let pageId = '';
+let product: Record<string, unknown> | null = null;
+let labels: Record<string, string> = {};
+let error = '';
+
+try {
+  if (!indexId || !docId) throw new Error('404');
+  const pageRes = await fetch(`${API}/v1/pages/${enc(id ?? '')}/public`);
+  if (!pageRes.ok) throw new Error(pageRes.status === 404 ? '404' : 'down');
+  const record = await pageRes.json();
+  config = record.config;
+  pageId = record.id;
+  // A pipeline page only serves products from its sources as they are now.
+  let sourceTabs: string[] = [];
+  if (config.pipeline_id) {
+    const pipeRes = await fetch(`${API}/v1/pipelines/${enc(config.pipeline_id)}/public`);
+    if (!pipeRes.ok) throw new Error(pipeRes.status === 404 ? '404' : 'down');
+    sourceTabs = ((await pipeRes.json()).tabs ?? []).map((t: { key: string }) => t.key);
+  }
+  if (!servesProducts(config, indexId, sourceTabs)) throw new Error('404');
+  const res = await fetch(`${API}/v1/indexes/${enc(indexId)}/products/${enc(docId)}`);
+  if (!res.ok) throw new Error(res.status === 404 ? '404' : 'down');
+  const body = await res.json();
+  product = body.product;
+  labels = body.labels ?? {};
+} catch (e: any) {
+  error = e?.message === '404' ? 'Product not found' : 'This product is unavailable right now.';
+  Astro.response.status = e?.message === '404' ? 404 : 502;
+}
+const title = product ? `${productTitle(product)} | ${config?.page_title ?? ''}` : error;
+const description = product ? productDescription(product) : '';
+const jsonLd = product ? productJsonLd(product, Astro.url.href) : '';
+const fontUrl = config ? fontHref(config.theme?.font) : null;
+const favicon = config ? safeImage(config.theme?.logo_image) : '';
+const bodyBg = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  {description && <meta name="description" content={description} />}
+  {fontUrl && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+  {fontUrl && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
+  {fontUrl && <link rel="stylesheet" href={fontUrl} />}
+  {favicon && <link rel="icon" href={favicon} />}
+  {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body style={bodyBg ? `background:${bodyBg}` : undefined}>
+  {error || !product
+    ? <p style="padding:40px;color:#dc2626">{error}</p>
+    : <PdpStorefront config={config} pageId={pageId} indexId={indexId} product={product} labels={labels} client:load />
+  }
+</body>
+</html>

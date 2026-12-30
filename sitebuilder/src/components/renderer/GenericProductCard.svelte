@@ -18,6 +18,8 @@
   /** Set (with ``cartIndexId``) to show "Add to cart": the published page's id. */
   export let cartPageId = '';
   export let cartIndexId = '';
+  /** The page's own product page for this item; when set, the card opens it. */
+  export let productUrl = '';
 
   const dispatch = createEventDispatcher<{ cardclick: { item: Record<string, any>; rank: number } }>();
 
@@ -29,12 +31,13 @@
   $: badge   = card.badge_field    ? get(card.badge_field)    : '';
   $: sub     = card.subtitle_field ? get(card.subtitle_field) : '';
   $: inStock = isInStock(item);
-  $: url     = card.url_field ? get(card.url_field) : '';
+  $: storeUrl = card.url_field ? get(card.url_field) : '';
+  $: url     = productUrl || storeUrl;
   $: colors  = colorOptions(item);
 
   function onClick(e: MouseEvent) {
     // Let modified clicks (new tab/window) follow the link as usual.
-    if (quickView && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) e.preventDefault();
+    if (quickView && !productUrl && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) e.preventDefault();
     dispatch('cardclick', { item, rank });
   }
 </script>
@@ -42,7 +45,7 @@
 <a
   class="card-link"
   href={url || undefined}
-  target={url && !quickView ? '_blank' : undefined}
+  target={url && !quickView && !productUrl ? '_blank' : undefined}
   rel="noopener noreferrer"
   role={url ? undefined : 'button'}
   tabindex={url ? undefined : 0}

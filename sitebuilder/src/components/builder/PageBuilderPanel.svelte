@@ -8,6 +8,9 @@
   import PropertiesPanel from './PropertiesPanel.svelte';
   import PreviewPane     from './PreviewPane.svelte';
   import ViewToggle      from './ViewToggle.svelte';
+  import PageKindToggle  from './pdp/PageKindToggle.svelte';
+  import PdpDesignerPanel from './pdp/PdpDesignerPanel.svelte';
+  import { pageKind } from '../../lib/pdp/pdpStore.js';
   import { builderView, showPreview } from '../../lib/stores/previewStore.js';
   import { config, selectedId, savedPageId, saving, saveError, ispIndexes, ispPipelines } from '../../lib/stores/builderStore.js';
   import {
@@ -22,6 +25,9 @@
   import { authRequired, ISP_UI_URL } from '../../lib/auth.js';
 
   $: fontUrl = fontHref($config.theme?.font);
+  // The product page needs something to search; without a source, design the search page.
+  $: if (!choiceValue($config)) pageKind.set('search');
+  $: designingProduct = $pageKind === 'product' && !!choiceValue($config);
 
   let pages:      PageRecord[] = [];
   let showPages   = false;
@@ -128,7 +134,8 @@
     </div>
 
     <div class="topbar-right">
-      <ViewToggle canPreview={!!choiceValue($config)} />
+      <PageKindToggle canDesign={!!choiceValue($config)} />
+      {#if !designingProduct}<ViewToggle canPreview={!!choiceValue($config)} />{/if}
       <button class="btn-pages" on:click={() => showPages = !showPages}>
         My Pages {showPages ? '▲' : '▼'}
       </button>
@@ -177,8 +184,13 @@
 
   <!-- ── Main layout ────────────────────────────────────────────── -->
   <div class="builder-body">
-    {#if $builderView === 'preview' && choiceValue($config)}<PreviewPane />{:else}<Canvas />{/if}
-    <PropertiesPanel />
+    {#if designingProduct}
+      <PreviewPane />
+      <PdpDesignerPanel />
+    {:else}
+      {#if $builderView === 'preview' && choiceValue($config)}<PreviewPane />{:else}<Canvas />{/if}
+      <PropertiesPanel />
+    {/if}
   </div>
 
 </div>

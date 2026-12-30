@@ -7,7 +7,8 @@ import SearchPage from '../../src/components/renderer/SearchPage.svelte';
 import { defaultPageConfig } from '../../src/lib/types';
 import { flush, pipelineResponse, stubFetch } from '../helpers';
 
-afterEach(() => vi.unstubAllGlobals());
+// The page keeps the query and tab in the URL; start each test from a clean one.
+afterEach(() => { vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
 
 describe('published page built on a pipeline', () => {
   it('shows a tab per source with counts and cards from the pipeline mapping', async () => {

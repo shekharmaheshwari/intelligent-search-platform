@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from isp.models.custom_css import CustomCss
 from isp.models.nav_links import MAX_NAV_LINKS, NavLink
+from isp.models.pdp_design import PdpDesign
 
 
 class CardConfig(BaseModel):
@@ -59,6 +60,9 @@ class TabConfig(BaseModel):
     facets: list[str] | None = None
     # Chat on this tab, answered from that source's index. Not on the All tab.
     chat:   ChatConfig = Field(default_factory=ChatConfig)
+    # Product details page for products from this tab's index. Not on the All tab:
+    # a product opened from All uses its own source tab's design.
+    pdp:    PdpDesign | None = None
 
 
 class FeaturesConfig(BaseModel):
@@ -181,6 +185,8 @@ class PageConfig(BaseModel):
     footer_text: str = ""
     # Page custom CSS/SCSS; compiled on save by the pages router (only `compiled` is served).
     custom_css:  CustomCss | None = None
+    # Product details page (pages built on one index; pipeline pages set it per tab).
+    pdp:         PdpDesign | None = None
 
 
     @model_validator(mode="after")
@@ -198,6 +204,12 @@ class PageConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _pdp_place(self) -> PageConfig:
+        if self.pdp is not None and self.pipeline_id:
+            raise ValueError("Pipeline pages set a product page per tab")
+        return self
+
+    @model_validator(mode="after")
     def _tabs(self) -> PageConfig:
         if not self.tabs:
             return self
@@ -210,6 +222,8 @@ class PageConfig(BaseModel):
                 raise ValueError(f"Invalid tab key '{key}'")
             if key == "all" and tab.chat.enabled:
                 raise ValueError("Chat answers from one index, so the All tab can't have it")
+            if key == "all" and tab.pdp is not None:
+                raise ValueError("Products opened from the All tab use their own tab's product page")
         return self
 
 
