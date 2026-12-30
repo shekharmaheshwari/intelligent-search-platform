@@ -47,9 +47,13 @@ def _cell(value) -> str:
 
 async def retrieve_comparison(sides, index_id, query_by, query_by_weights, facet_query_by,
                               superlative_field_map=None, boost_rules=None):
+    price_field = await concept_resolution.resolve_concept_field(
+        index_id, 'price', superlative_field_map or {},
+    )
+
     async def search(side):
         try:
-            price_filter = query_filters.extract_price_filter(side)
+            price_filter = query_filters.extract_price_filter(side, field=price_field)
             field = await concept_resolution.resolve_concept_field(
                 index_id, 'customer_eligibility', superlative_field_map or {},
             )

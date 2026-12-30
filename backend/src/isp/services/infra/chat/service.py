@@ -240,6 +240,7 @@ async def _llm_rewrite_query(query: str, messages: list[dict]) -> str:
 
 async def _resolve_retrieval_params(
     query: str, messages: list[dict], *, allow_llm: bool = True,
+    price_field: str | None = "price",
 ) -> tuple[str, str, str | None, list[dict]]:
     """
     Return (search_query, multi_intent_query, filter_by, history).
@@ -274,15 +275,15 @@ async def _resolve_retrieval_params(
     """
     if _smart_followup_enabled and _llm_response_enabled and allow_llm:
         multi_intent_query = await _llm_rewrite_query(query, messages)
-        search_query = query_filters.strip_price_phrase(multi_intent_query)
+        search_query = query_filters.strip_price_phrase(multi_intent_query) if price_field else multi_intent_query
         return (search_query, multi_intent_query,
-                query_filters.price_filter_for_smart(query, messages), messages)
+                query_filters.price_filter_for_smart(query, messages, price_field=price_field), messages)
     is_fu = follow_up_detection.is_follow_up_heuristic(query, messages)
     multi_intent_query = query if is_fu else _normalize_query(query)
-    search_query = query_filters.strip_price_phrase(multi_intent_query)
+    search_query = query_filters.strip_price_phrase(multi_intent_query) if price_field else multi_intent_query
     history = follow_up_detection.scoped_history(messages) if is_fu else []
     return (search_query, multi_intent_query,
-            query_filters.resolve_retrieval_filter(query, messages, is_fu), history)
+            query_filters.resolve_retrieval_filter(query, messages, is_fu, price_field=price_field), history)
 
 
 # ── LLM streaming ──────────────────────────────────────────────────────────────
@@ -477,7 +478,12 @@ async def chat_stream(
             yield {"type": "error", "content": _friendly_error(str(exc))}
         return
 
-    search_query, multi_intent_query, combined_filter, hist_messages = await _resolve_retrieval_params(query, messages, allow_llm=use_llm)
+    price_field = await concept_resolution.resolve_concept_field(
+        index_id, "price", superlative_field_map or {},
+    )
+    search_query, multi_intent_query, combined_filter, hist_messages = await _resolve_retrieval_params(
+        query, messages, allow_llm=use_llm, price_field=price_field,
+    )
 
     # Customer-eligibility-group filter — e.g. "cheapest consumer plan" should
     # never surface a military-only plan just because it's cheaper overall.
@@ -582,7 +588,7 @@ async def chat_stream(
         boost_rules=boost_rules,
         superlative_field_map=superlative_field_map,
         unit_count_field=unit_count_field, unit_price_field=unit_price_field,
-        feature_field=feature_field,
+        feature_field=feature_field, price_field=price_field,
     )
     is_multi_intent = multi is not None
     if multi is not None:

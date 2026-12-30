@@ -235,6 +235,7 @@ async def try_multi_intent_context(
     unit_count_field: str | None = None,
     unit_price_field: str | None = None,
     feature_field: str | None = None,
+    price_field: str | None = "price",
 ) -> tuple[list[dict], str] | None:
     """
     Attempt the multi-intent split (§3-§11). Returns None on any gate miss
@@ -333,8 +334,11 @@ async def try_multi_intent_context(
         label_by_category=labels,
         embed=embed,
         confirm=confirm,
-        constraint_extractor=extract_price_filter,
-        strip_constraint_phrase=strip_price_phrase,
+        constraint_extractor=(
+            (lambda q: extract_price_filter(q, field=price_field))
+            if price_field else (lambda _q: None)
+        ),
+        strip_constraint_phrase=strip_price_phrase if price_field else (lambda s: s),
         strip_phrases=strip_phrases or None,
         resolve_span=_resolve_span,
         decomposed_segments=decomposed_segments,
