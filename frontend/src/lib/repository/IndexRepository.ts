@@ -4,7 +4,7 @@
 import type { FieldEntry, FieldConfig, DocumentItem, DocumentOrigin, ManualFormField, ManualDocFields, ImageSearchState, ImageSearchResult } from '../types';
 import type {
   IndexMeta, IngestStatus, SearchResult,
-  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig,
+  RestConnectorConfig, SitemapConnectorConfig, GSheetConnectorConfig, ShopifyConnectorConfig, S3ConnectorConfig,
   MappingConfig,
 } from '../types';
 import { api } from '../api';
@@ -102,6 +102,14 @@ export class IndexRepository {
     return api.saveShopifyConnector(id, cfg);
   }
 
+  /**
+   * Start an AWS S3 ingest job that reads every supported object under the bucket/prefix.
+   * Returns immediately with ``state=queued``; callers must poll ``getStatus``.
+   */
+  ingestS3(id: string, cfg: S3ConnectorConfig): Promise<IngestStatus> {
+    return api.ingestS3(id, cfg);
+  }
+
   /** Paginated listing of all documents in an index, sorted newest first. */
   listDocuments(id: string, page?: number, perPage?: number, origin?: DocumentOrigin): Promise<SearchResult> {
     return api.listDocuments(id, page, perPage, origin);
@@ -164,7 +172,7 @@ export class IndexRepository {
    * Full rebuild: drop all existing documents and re-fetch from the connector.
    * Callers must poll ``getStatus`` to track progress.
    */
-  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig): Promise<IngestStatus> {
+  rebuild(id: string, cfg: RestConnectorConfig | SitemapConnectorConfig | GSheetConnectorConfig | ShopifyConnectorConfig | S3ConnectorConfig): Promise<IngestStatus> {
     return api.rebuild(id, cfg);
   }
 
@@ -179,6 +187,11 @@ export class IndexRepository {
 
   saveGsheetConnector(id: string, cfg: GSheetConnectorConfig): Promise<IndexMeta> {
     return api.saveGsheetConnector(id, cfg);
+  }
+
+  /** Persist AWS S3 connector config without triggering an ingest. */
+  saveS3Connector(id: string, cfg: S3ConnectorConfig): Promise<IndexMeta> {
+    return api.saveS3Connector(id, cfg);
   }
 
   /**

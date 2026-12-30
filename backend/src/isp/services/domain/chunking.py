@@ -48,7 +48,7 @@ SCHEMA_FIELDS = [
 FIELD_NAMES = frozenset(f["name"] for f in SCHEMA_FIELDS)
 
 # Connector types whose documents are long free text → chunked by default.
-_DEFAULT_ON = {"sitemap", "manual"}
+_DEFAULT_ON = {"sitemap", "manual", "s3"}
 
 
 class ChunkingConfig(BaseModel):

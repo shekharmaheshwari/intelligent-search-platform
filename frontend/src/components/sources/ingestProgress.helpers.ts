@@ -12,6 +12,7 @@ import type { IngestStatus } from '../../lib/types';
 export function fetchUnit(connectorType: string | undefined): string {
   if (connectorType === 'shopify') return 'products';
   if (connectorType === 'sitemap') return 'pages';
+  if (connectorType === 's3') return 'records';
   return 'items';
 }
 

@@ -15,6 +15,8 @@ from isp.models.index import (  # noqa: F401
     GSheetConnectorConfig,
     JsonFileConnectorConfig,
     ShopifyConnectorConfig,
+    S3ConnectorConfig,
+    S3_CREDENTIAL_FIELDS,
     ConnectorConfig,
     IndexCreate,
     ConnectorAdd,

@@ -36,7 +36,7 @@ from isp.services.infra import embedding_service, typesense_client as ts
 from isp.services.infra import rest_connector, sitemap_connector, json_file_connector
 from isp.services.infra import document_connectors, connector_secrets
 from isp.services.infra.connector_merge import merge_saved
-from isp.routers import batch_ingest, shopify_ingest
+from isp.routers import batch_ingest, s3_ingest, shopify_ingest
 from isp.services.infra.extension_runner import apply_extensions
 from isp.services.infra.agent.setup_executor import _flatten_objects, _repair_doc
 from isp.services.infra.chat.service import CHAT_PERSONA_DEFAULTS
@@ -1450,7 +1450,8 @@ async def _after_index(idx_id: str, *, run: str, discover_affinity: bool) -> Non
         log.error("Affinity dimension discovery failed after %s: index_id=%s", run, idx_id, exc_info=True)
 
 
-async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
+async def _run_ingest(idx_id: str, connector_cfg: dict,
+                      s3_credentials: dict[str, str] | None = None) -> None:
     """
     Background task: fetch → apply extensions → embed → append to ISP collection.
 
@@ -1525,6 +1526,17 @@ async def _run_ingest(idx_id: str, connector_cfg: dict) -> None:
         elif ctype == shopify_ingest.TYPE:
             # Streams page by page (and can refresh incrementally), like the sitemap path.
             await shopify_ingest.ingest(idx_id, connector_cfg, ext_records, s)
+            await index_service.set_status(s)
+            if s.state != "error":
+                meta = await index_service.get_index(idx_id)
+                await _after_index(idx_id, run="ingest",
+                                   discover_affinity=not (meta and meta.affinity_dimensions))
+                await image_index_service.index_images_until_settled(idx_id)
+            return  # finally still releases the lock
+        elif ctype == s3_ingest.TYPE:
+            # Streams object by object through the shared batch writer, like Shopify.
+            # s3_credentials (per-run AWS keys) are never part of connector_cfg.
+            await s3_ingest.ingest(idx_id, connector_cfg, ext_records, s, s3_credentials)
             await index_service.set_status(s)
             if s.state != "error":
                 meta = await index_service.get_index(idx_id)
@@ -1712,7 +1724,8 @@ async def ingest_gsheet(idx_id: str, cfg: GSheetConnectorConfig, bg: BackgroundT
 
 # ── Rebuild ──────────────────────────────────────────────────────────────────
 
-async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
+async def _run_rebuild(idx_id: str, cfg_dict: dict,
+                       s3_credentials: dict[str, str] | None = None) -> None:
     """
     Background task for full rebuild.
 
@@ -1824,6 +1837,11 @@ async def _run_rebuild(idx_id: str, cfg_dict: dict) -> None:
         elif ctype == shopify_ingest.TYPE:
             # ── Shopify: page by page into a replacement collection ──
             await shopify_ingest.rebuild(idx_id, meta, cfg_dict, s, plan)
+            staged = True
+
+        elif ctype == s3_ingest.TYPE:
+            # ── AWS S3: batch by batch into a replacement collection ──
+            await s3_ingest.rebuild(idx_id, meta, cfg_dict, s, plan, s3_credentials)
             staged = True
 
         elif ctype in document_connectors.TYPES:
@@ -2061,8 +2079,10 @@ async def rebuild(idx_id: str, cfg: ConnectorConfig, bg: BackgroundTasks):
                             detail="Rebuild already in progress for this index")
     # type field is already on the model (Literal["rest"] or Literal["sitemap"])
     cfg_dict = cfg.model_dump()
+    # S3 per-run credentials are split off here so they are never persisted with the config.
+    s3_credentials = s3_ingest.pop_credentials(cfg_dict) if cfg_dict.get("type") == s3_ingest.TYPE else None
     # Pass meta.id (the resolved hex id) so the background task always operates on hex.
-    bg.add_task(_run_rebuild, meta.id, cfg_dict)
+    bg.add_task(_run_rebuild, meta.id, cfg_dict, s3_credentials)
     from isp.models import IngestStatus as IS
     s = IS(index_id=idx_id, state="queued")
     await index_service.set_status(s)

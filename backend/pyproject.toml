@@ -26,6 +26,8 @@ dependencies = [
     "mini-racer>=0.12.4",
     "hvac>=2.0.0",       # HashiCorp Vault client — used when SECRET_PROVIDER=vault
     "boto3>=1.34.0",     # AWS SDK — used when SECRET_PROVIDER=aws
+    "pypdf>=4.0.0",      # PDF text extraction — S3 connector, imported lazily
+    "python-docx>=1.1.0",  # Word .docx text extraction — S3 connector, imported lazily
     "google-auth>=2.0.0",                    # Service account credential loading for Google APIs
     "google-api-python-client>=2.0.0",       # Google Sheets REST API client (sheets v4)
     "PyJWT>=2.8.0",                          # JWT sign/verify for OAuth2 admin sessions
