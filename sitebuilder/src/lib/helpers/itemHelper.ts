@@ -1,6 +1,7 @@
 // Copyright 2026 Shekhar Maheshwari & Vipin Mishra
 // SPDX-License-Identifier: Apache-2.0
 /** Field access for ISP documents, whose data may sit top-level or in a JSON `metadata` string. */
+import { readStock } from './stockFields.js';
 
 export function parseMeta(item: Record<string, any>): Record<string, any> {
   const m = item?.metadata;
@@ -39,8 +40,9 @@ export function colorOptions(item: Record<string, any>): string[] {
   return toList(field(item, 'color_options', meta) ?? field(item, 'colors', meta));
 }
 
+/** Shown as in stock unless the document says it isn't (unknown counts as in stock, like the cart). */
 export function inStock(item: Record<string, any>): boolean {
-  return field(item, 'in_stock') !== false;
+  return readStock(item).available !== false;
 }
 
 export function formatPrice(v: unknown): string {

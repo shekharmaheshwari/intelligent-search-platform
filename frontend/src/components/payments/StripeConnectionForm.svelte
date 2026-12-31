@@ -108,7 +108,7 @@
         <option value="block">Stop checkout</option><option value="allow">Treat it as in stock</option>
       </select>
     </label>
-    <p class="hint">Stock counts as confirmed when live stock answers, or the index has an in_stock / available field.</p>
+    <p class="hint">Stock counts as confirmed when live stock answers, or the index says it: in_stock / available, a stock / inventory count, or availabilityStatus (In Stock, Out of Stock…).</p>
     <label>Default currency <input bind:value={form.currency} maxlength="3" required /></label>
     <p class="hint">Charged in this currency when your products don't carry one.</p>
   </fieldset>

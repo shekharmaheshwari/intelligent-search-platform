@@ -26,6 +26,7 @@ from isp.services.domain.pipeline.mapping import resolve_path
 from isp.models.live_stock import LiveStockResult
 from isp.services.infra import typesense_client as ts
 from isp.services.infra.database import get_pool
+from isp.services.domain import stock_fields
 from isp.services.domain.cart_scope import scope
 from isp.services.infra.live_stock import store as live_store
 from isp.services.infra.live_stock.lookup import LiveStockUnavailable, lookup as live_lookup
@@ -116,28 +117,33 @@ def price_document(doc: dict, fields: CardFields, live: LiveStockResult | None =
         cents = to_minor(_lookup(doc, fields.price), currency)
     if cents is None:
         raise CartError(422, "This item has no price, so it can't be added to the cart")
-    if require_stock and not _stock_confirmed(doc, live):
+    indexed = stock_fields.read(doc)
+    if require_stock and not _stock_confirmed(indexed, live):
         raise CartError(409, "We can't confirm this item is in stock, so it can't be bought right now")
-    available = live.available if live and live.available is not None else doc.get("in_stock", doc.get("available", True))
-    if available is False or (live and live.quantity == 0):
+    if live and live.available is not None:
+        available = live.available
+    else:
+        available = indexed.available is not False
+    left = live.quantity if live and live.quantity is not None else indexed.quantity
+    if not available or left == 0:
         raise CartError(409, "This item is out of stock")
-    if live and live.quantity is not None and quantity > live.quantity:
-        raise CartError(409, f"Only {live.quantity} available")
+    if left is not None and quantity > left:
+        raise CartError(409, f"Only {left} available")
     return Priced(
         unit_price_cents=cents,
         currency=currency,
         title=_first_text(_lookup(doc, fields.title) or doc.get("title")),
         image=_first_text(_lookup(doc, fields.image) or doc.get("image")),
         url=_first_text(_lookup(doc, fields.url)) if fields.url else _first_text(doc.get("url")),
-        available_qty=live.quantity if live else None,
+        available_qty=left,
     )
 
 
-def _stock_confirmed(doc: dict, live: LiveStockResult | None) -> bool:
+def _stock_confirmed(indexed: stock_fields.IndexedStock, live: LiveStockResult | None) -> bool:
     """Whether stock is known explicitly (live answer, or a stock field in the index)."""
     if live is not None and (live.available is not None or live.quantity is not None):
         return True
-    return "in_stock" in doc or "available" in doc
+    return indexed.available is not None
 
 
 async def _page_card_fields(page_id: str, index_id: str) -> CardFields:
