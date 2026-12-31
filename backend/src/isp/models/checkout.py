@@ -66,3 +66,5 @@ class Order(BaseModel):
     late_payment:       bool = False
     created_at:         str = ""
     lines:              list[OrderLine] = Field(default_factory=list)
+    # Units in the order; filled in lists too, where ``lines`` is left out.
+    item_count:         int = 0

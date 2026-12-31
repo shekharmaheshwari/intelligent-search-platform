@@ -55,6 +55,7 @@ async def test_search_finds_by_status_text_store_and_pages(world):  # noqa: F811
 
     every = await order_search.search_orders(OrderFilters(store_id=store))
     assert every.total == 2 and every.items[0].total == 2500                  # newest first
+    assert [o.item_count for o in every.items] == [1, 1] and every.items[0].lines == []   # counted without lines
     paid = await order_search.search_orders(OrderFilters(store_id=store, status="paid"))
     assert [o.total for o in paid.items] == [1000] and paid.items[0].provider_payment_id == f"pi_{sid}"
     assert paid.items[0].provider_mode == "test"

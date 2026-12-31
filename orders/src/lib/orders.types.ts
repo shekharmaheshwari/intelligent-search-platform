@@ -11,7 +11,7 @@ export interface Order {
   prices_include_tax: boolean; items_amount: number; discount: number; tax_included: number;
   tax_added: number; shipping: number; total: number; provider_total: number | null;
   payment_status: string; attempt_status: string; needs_review: boolean; review_reason: string;
-  late_payment: boolean; created_at: string; lines: OrderLine[];
+  late_payment: boolean; created_at: string; lines: OrderLine[]; item_count?: number;
   provider_payment_id?: string; provider_mode?: string;
 }
 

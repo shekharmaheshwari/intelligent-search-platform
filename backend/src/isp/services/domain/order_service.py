@@ -186,11 +186,14 @@ def _order(r, lines=()) -> Order:
                  total=r["total"], provider_total=r["provider_total"], payment_status=r["payment_status"],
                  attempt_status=r.get("attempt_status") or "", needs_review=r["needs_review"],
                  review_reason=r["review_reason"], late_payment=r["late_payment"], created_at=r["created_at"].isoformat(),
+                 item_count=r.get("item_count") if r.get("item_count") is not None else sum(x["quantity"] for x in lines),
                  lines=[OrderLine(line_id=str(x["line_id"]), index_id=x["index_id"], doc_id=x["doc_id"], title=x["title"],
                                   quantity=x["quantity"], unit_price=x["unit_price"]) for x in lines])
 
 
-_SELECT = """SELECT o.*, a.status AS attempt_status, c.mode AS provider_mode FROM orders o
+_SELECT = """SELECT o.*, a.status AS attempt_status, c.mode AS provider_mode,
+                    (SELECT COALESCE(sum(l.quantity), 0) FROM order_lines l WHERE l.order_id = o.id)::int AS item_count
+               FROM orders o
                LEFT JOIN checkout_attempts a ON a.order_id = o.id
                LEFT JOIN payment_connections c ON c.id = o.connection_id"""
 
