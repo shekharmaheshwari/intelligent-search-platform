@@ -79,6 +79,13 @@ def test_schedulable_only_with_saved_connector():
     assert sch.saved_connector(_meta([{"type": "rest", "url": "u"}])) == {"type": "rest", "url": "u"}
 
 
+def test_s3_connector_is_schedulable():
+    s3 = {"type": "s3", "bucket": "b"}
+    for mode in ("refresh", "rebuild"):
+        assert sch.unschedulable_reason(_meta([s3]), mode) is None
+    assert sch.saved_connector(_meta([s3])) == s3
+
+
 def test_external_indexes_rebuild_only():
     m = _meta([{"type": "rest"}], external=True)
     assert sch.unschedulable_reason(m, "rebuild") is None

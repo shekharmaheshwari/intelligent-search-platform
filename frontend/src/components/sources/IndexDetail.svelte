@@ -112,7 +112,7 @@
           {:else if connectorType === 'shopify'}
             <ShopifyConnectorTab {indexId} {connector} />
           {:else if connectorType === 's3'}
-            <S3ConnectorTab {indexId} {connector} />
+            <S3ConnectorTab {indexId} {connector} on:saved={(e) => { if (meta) meta = { ...meta, connectors: e.detail }; }} />
           {:else}
             <p class="no-connector">No connector configured for this index.</p>
           {/if}

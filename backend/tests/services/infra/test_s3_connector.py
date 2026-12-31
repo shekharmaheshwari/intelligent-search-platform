@@ -443,6 +443,23 @@ async def test_record_id_field_drives_the_document_id(monkeypatch):
     assert [d["title"] for d in docs] == ["Widget", "Widget v2"]
 
 
+async def test_configured_id_field_wins_over_a_shared_id(monkeypatch):
+    # Two products both carry id 1 but have different SKUs: id_field="sku" keeps them apart.
+    _use(monkeypatch, FakeS3({"a.json": '[{"id": 1, "sku": "A1", "name": "x"}, '
+                                        '{"id": 1, "sku": "B2", "name": "y"}]'}))
+
+    docs = await s3c.fetch_and_parse(_cfg(id_field="sku", title_field="name"))
+
+    assert len({d["id"] for d in docs}) == 2
+
+
+def test_record_id_falls_back_to_id_then_position():
+    assert s3c._record_id({"sku": "A1", "id": 1}, "sku", "b/k#0") == "A1"
+    assert s3c._record_id({"sku": "", "id": 7}, "sku", "b/k#0") == "7"
+    assert s3c._record_id({}, "sku", "b/k#0") == s3c._record_id({}, "sku", "b/k#0")
+    assert s3c._record_id({}, "sku", "b/k#0") != s3c._record_id({}, "sku", "b/k#1")
+
+
 async def test_field_shortcuts_and_extra_fields(monkeypatch):
     _use(monkeypatch, FakeS3({"p.json": json.dumps([{
         "sku": "A1", "name": "Widget", "desc": "A fine widget", "link": "https://shop.test/a1",
