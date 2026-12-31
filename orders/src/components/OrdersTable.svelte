@@ -15,7 +15,8 @@
   const dispatch = createEventDispatcher<{ open: Order }>();
 
   $: storeName = (id: string) => stores.find(s => s.id === id)?.name || id;
-  const items = (o: Order) => o.lines.reduce((n, l) => n + l.quantity, 0);
+  // Lists come without lines; the API counts the units for us.
+  const items = (o: Order) => o.item_count ?? o.lines.reduce((n, l) => n + l.quantity, 0);
 </script>
 
 <table class="orders">
