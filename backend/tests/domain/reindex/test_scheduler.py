@@ -183,6 +183,15 @@ async def test_default_run_uses_saved_connector_and_reports_outcome():
 
 
 @pytest.mark.asyncio
+async def test_default_run_refreshes_and_rebuilds_a_saved_s3_connector():
+    s3 = {"type": "s3", "bucket": "b", "prefix": "data/"}
+    fake = FakeIndexes(SimpleNamespace(connectors=[s3], is_external=False))
+    assert await _default(fake, "refresh") == (schedule.STATUS_DONE, "7 documents indexed")
+    assert await _default(fake, "rebuild") == (schedule.STATUS_DONE, "7 documents indexed")
+    assert fake.calls == [("ingest", "i", s3), ("rebuild", "i", s3)]
+
+
+@pytest.mark.asyncio
 async def test_default_run_skips_when_index_busy():
     fake = FakeIndexes(SimpleNamespace(connectors=[CONN], is_external=False), state="running")
     status, _ = await _default(fake)

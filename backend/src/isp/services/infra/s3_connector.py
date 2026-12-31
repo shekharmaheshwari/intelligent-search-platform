@@ -323,14 +323,9 @@ def _iter_items(cfg: S3ConnectorConfig, credentials: dict[str, str] | None = Non
         for idx, rec in enumerate(records):
             rec["s3_key"] = key
             rec["s3_last_modified"] = modified_str
-            # Stable id: the record's own id when it has one, otherwise its
-            # position in its object — so re-ingesting upserts rather than duplicates.
-            if rec.get("id") in (None, ""):
-                own_id = rec.get(cfg.id_field)
-                rec["id"] = (
-                    str(own_id) if own_id not in (None, "")
-                    else hashlib.md5(f"{cfg.bucket}/{key}#{idx}".encode()).hexdigest()[:16]
-                )
+            # Stable id: the configured id field first, then the record's own id,
+            # then its position in its object — so re-ingesting upserts rather than duplicates.
+            rec["id"] = _record_id(rec, cfg.id_field, f"{cfg.bucket}/{key}#{idx}")
             yield rec
 
         try:
@@ -349,6 +344,15 @@ def _iter_batches(cfg: S3ConnectorConfig, credentials: dict[str, str] | None,
             batch = []
     if batch:
         yield batch
+
+
+def _record_id(rec: dict, id_field: str, position: str) -> str:
+    """The record's id: ``id_field`` wins over ``id``; a hash of ``position`` if neither is set."""
+    for field in (id_field, "id"):
+        value = rec.get(field)
+        if value not in (None, ""):
+            return str(value)
+    return hashlib.md5(position.encode()).hexdigest()[:16]
 
 
 def _doc_from_item(item: dict, cfg: S3ConnectorConfig) -> dict | None:

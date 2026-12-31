@@ -4,12 +4,16 @@
 -->
 
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
+  import type { ConnectorConfig } from '../../lib/types';
   import { indexService } from '../../lib/services/indexes/IndexService';
   import S3ConnectorFields from './S3ConnectorFields.svelte';
   import { initS3FromConnector, validateS3, buildS3Config } from './S3ConnectorTab.helpers';
 
   export let indexId: string;
   export let connector: Record<string, unknown> = {};
+
+  const dispatch = createEventDispatcher<{ saved: ConnectorConfig[] }>();
 
   let state = initS3FromConnector(connector);
 
@@ -23,7 +27,10 @@
     if (err) return;
     saving = true; saved = false;
     try {
-      await indexService.saveS3Connector(indexId, buildS3Config(state, false));
+      const meta = await indexService.saveS3Connector(indexId, buildS3Config(state, false));
+      const stored = meta.connectors.find((c) => c.type === 's3');
+      if (stored) { connector = stored as Record<string, unknown>; state = initS3FromConnector(connector); }
+      dispatch('saved', meta.connectors);   // parent keeps the new config
       saved = true;
       setTimeout(() => { saved = false; }, 2000);
     } catch (e) {
