@@ -1,0 +1,62 @@
+---
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+// A storefront's cart page: /p/{pageId or slug}/cart. Shown when the page has Add to cart on.
+import CartStorefront from '../../../components/renderer/cart/CartStorefront.svelte';
+import { fontHref, safeImage, safeColor } from '../../../lib/helpers/themeHelper';
+import { serverFeatures } from '../../../lib/features/serverFeatures';
+
+const { id } = Astro.params;
+const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+const enc = encodeURIComponent;
+
+let config: any = null;
+let pageId = '';
+let checkoutReady = false;
+let commerce = false;
+let error = '';
+
+try {
+  const pageRes = await fetch(`${API}/v1/pages/${enc(id ?? '')}/public`);
+  if (!pageRes.ok) throw new Error(pageRes.status === 404 ? '404' : 'down');
+  const record = await pageRes.json();
+  config = record.config;
+  pageId = record.id;
+  if (config?.features?.add_to_cart === false) throw new Error('404');
+  commerce = (await serverFeatures(API)).commerce;      // off unless ISP clearly says on
+  if (commerce) {
+    const ready = await fetch(`${API}/v1/checkout/available?${new URLSearchParams({ page_id: pageId })}`).catch(() => null);
+    checkoutReady = !!ready?.ok && (await ready.json()).ready === true;
+  }
+} catch (e: any) {
+  error = e?.message === '404' ? 'Page not found' : 'This store is unavailable right now.';
+  Astro.response.status = e?.message === '404' ? 404 : 502;
+}
+const title = config ? `Cart | ${config.page_title ?? ''}` : error;
+const fontUrl = config ? fontHref(config.theme?.font) : null;
+const favicon = config ? safeImage(config.theme?.logo_image) : '';
+const bodyBg = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>{title}</title>
+  {fontUrl && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+  {fontUrl && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
+  {fontUrl && <link rel="stylesheet" href={fontUrl} />}
+  {favicon && <link rel="icon" href={favicon} />}
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body style={bodyBg ? `background:${bodyBg}` : undefined}>
+  {error || !config
+    ? <p style="padding:40px;color:#dc2626">{error}</p>
+    : <CartStorefront config={config} pageId={pageId} checkoutReady={checkoutReady} commerce={commerce} client:load />
+  }
+</body>
+</html>

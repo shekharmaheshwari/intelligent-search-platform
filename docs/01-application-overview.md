@@ -27,6 +27,8 @@ ISP is an internal search platform that lets users connect external data sources
 |------------|------|--------------------------------|
 | isp-ui     | 3001 | Frontend (nginx serving Astro) |
 | isp-api    | 8001 | FastAPI backend                |
+| sitebuilder | 4321 | Site Builder: page builder, published pages, cart page, checkout return |
+| orders     | 4323 | Orders app: order search, details, receipts |
 | isp-db     | 5432 | PostgreSQL metadata store      |
 | isp-redis  | 6379 | Embedding cache (Redis)        |
 | Typesense  | 8108 | Search engine                  |
@@ -256,6 +258,20 @@ User opens "⚙ Extensions" in SourceContent header
       → ↑↓ reorder, toggle on/off, ✕ remove
       → add extensions from library
 ```
+
+### 9. Sell from a page (cart, checkout, orders)
+```
+Admin opens "💳 Payments" in the sidebar footer (its own page, not Settings)
+  → picks a store, opens the Stripe tab, follows "How to set up Stripe"
+  → saves test keys, tax, shipping, default currency; adds the webhook secret
+Shopper on a published page /p/<id>
+  → Add to cart (one cart per store) → cart page /p/<id>/cart
+  → Checkout → ISP reprices, freezes an order, opens a Stripe Checkout Session
+  → pays on Stripe → /p/<id>/checkout/success (waits for the verified webhook)
+Admin clicks "🧾 Orders ↗" in the sidebar
+  → Orders app opens in a new tab (:4323): search, filters, details, print receipt
+```
+See [Checkout and Payments](checkout-payments.md).
 
 ---
 

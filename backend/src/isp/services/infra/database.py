@@ -14,6 +14,9 @@ import asyncpg
 from isp.config import settings
 from isp.services.infra.pipeline.schema import PIPELINE_DDL, SITE_PAGES_PIPELINE_DDL
 from isp.services.infra.cart_schema import CART_DDL
+from isp.services.infra.store_schema import STORE_DDL
+from isp.services.infra import store_migration
+from isp.services.infra.order_schema import ORDER_DDL
 from isp.services.infra.live_stock.schema import LIVE_STOCK_DDL
 
 _pool: asyncpg.Pool | None = None
@@ -33,10 +36,11 @@ async def init_db() -> None:
 
     Called once from the FastAPI lifespan handler before the app starts serving
     requests.  Adding new tables here is the only migration step required for
-    this schema; no external migration tool is used.
+    this schema; no external migration tool is used. The whole schema runs under
+    one advisory lock, so backend instances starting together take turns.
     """
     pool = await get_pool()
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, store_migration.locked(conn):
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS indexes (
                 id              VARCHAR(12)  PRIMARY KEY,
@@ -318,6 +322,10 @@ async def init_db() -> None:
         await conn.execute(SITE_PAGES_PIPELINE_DDL)
         # Shopping carts (routers/cart.py) for published pages.
         await conn.execute(CART_DDL)
+        # Stores (cart scope) and checkout (orders, attempts, payment events).
+        await conn.execute(STORE_DDL)
+        await store_migration.migrate(conn)     # batched, resumable steps on existing rows
+        await conn.execute(ORDER_DDL)
         await conn.execute(LIVE_STOCK_DDL)
         # Seed intent labels for the four known ISP indexes (idempotent).
         for col_name, label in [

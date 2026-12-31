@@ -121,6 +121,7 @@ services:
       args:
         PUBLIC_API_URL: http://localhost:8001/v1
         PUBLIC_SITEBUILDER_URL: http://localhost:4321/builder
+        PUBLIC_ORDERS_URL: http://localhost:4323/
     container_name: isp-ui
     ports:
       - "3001:80"
@@ -146,6 +147,24 @@ services:
       - "4321:4321"
     environment:
       ISP_API_INTERNAL_URL: http://isp-api:8001
+    depends_on:
+      - isp-api
+    networks:
+      - isp-net
+    restart: unless-stopped
+
+  # Orders — the store's orders, receipts and (later) refunds (orders/).
+  # A static app opened from the console sidebar; data comes from isp-api (/v1/orders).
+  orders:
+    image: ${ISP_IMAGE_REGISTRY:-ghcr.io/intelligentplatforms}/isp-orders:${ISP_VERSION:-latest}
+    build:
+      context: ./orders
+      args:
+        PUBLIC_ISP_API_URL: http://localhost:8001
+        PUBLIC_ISP_UI_URL: http://localhost:3001
+    container_name: isp-orders
+    ports:
+      - "4323:80"
     depends_on:
       - isp-api
     networks:

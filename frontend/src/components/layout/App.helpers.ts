@@ -13,7 +13,7 @@ export function stateToSearch(s: AppState): string {
   } else if (s.view === 'pipeline') {
     p.set('view', 'pipeline');
     if (s.selectedPipelineId) p.set('pipeline', s.selectedPipelineId);
-  } else if (s.view === 'extensions' || s.view === 'settings' || s.view === 'agent' || s.view === 'analytics') {
+  } else if (s.view === 'extensions' || s.view === 'settings' || s.view === 'agent' || s.view === 'analytics' || s.view === 'payments') {
     p.set('view', s.view);
   }
   // 'detail' is encoded as just ?index=<id>
@@ -36,6 +36,7 @@ export function searchToState(search: string): Partial<AppState> {
   if (view === 'agent')      return { view: 'agent',      selectedIndexId: null };
   if (view === 'extensions') return { view: 'extensions', selectedIndexId: null };
   if (view === 'settings')   return { view: 'settings',   selectedIndexId: null };
+  if (view === 'payments')   return { view: 'payments',   selectedIndexId: null };
   if (view === 'analytics')  return { view: 'analytics',  selectedIndexId: null };
   if (indexId)               return { view: 'detail',     selectedIndexId: indexId, detailTab: 'overview' };
   return { view: 'dashboard', selectedIndexId: null, detailTab: 'overview' };

@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from isp.models.custom_css import CustomCss
 from isp.models.nav_links import MAX_NAV_LINKS, NavLink
+from isp.models.cart_page_design import CartPageDesign
 from isp.models.pdp_design import PdpDesign
 
 
@@ -187,6 +188,8 @@ class PageConfig(BaseModel):
     custom_css:  CustomCss | None = None
     # Product details page (pages built on one index; pipeline pages set it per tab).
     pdp:         PdpDesign | None = None
+    # Cart page (/p/<slug>/cart); None = the default layout.
+    cart_page:   CartPageDesign | None = None
 
 
     @model_validator(mode="after")

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cart, Checkout, Payments &amp; Orders — ISP Docs</title>
+  <script>(function(){var t=localStorage.getItem('isp-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+  <style>
+    :root {
+      --bg:#0a0a0a;--bg2:#0f0f0f;--bg3:#111;--bg-hover:#141414;
+      --border:#222;--border2:#1a1a1a;
+      --text:#eee;--text-h2:#ccc;--text-h3:#aaa;--text-p:#777;--text-td:#888;
+      --text-muted:#555;--text-faint:#444;
+      --accent:#7c6cf4;--accent-dim:#12101e;--accent-border:#2a2440;
+      --code-fg:#b4a4f8;--pre-fg:#bbb;
+    }
+    [data-theme="light"] {
+      --bg:#f9f9fb;--bg2:#f2f2f5;--bg3:#fff;--bg-hover:#f0f0f8;
+      --border:#ddd;--border2:#e8e8ed;
+      --text:#111;--text-h2:#333;--text-h3:#555;--text-p:#555;--text-td:#666;
+      --text-muted:#666;--text-faint:#888;
+      --accent:#6b5ce7;--accent-dim:#f0eeff;--accent-border:#c9c4f0;
+      --code-fg:#5a4fd4;--pre-fg:#444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+    header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 22px; color: var(--accent); }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+    .breadcrumb { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .breadcrumb a { color: var(--accent); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .layout { display: flex; max-width: 1060px; margin: 0 auto; padding: 48px 32px 80px; gap: 48px; }
+    nav.sidebar { flex-shrink: 0; width: 190px; }
+    nav.sidebar ul { list-style: none; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 24px; }
+    nav.sidebar li a { display: block; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+    nav.sidebar li a:hover { color: var(--text); background: var(--bg-hover); }
+    nav.sidebar li a.active { color: var(--accent); background: var(--accent-dim); }
+    .content { flex: 1; min-width: 0; }
+    h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .page-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; color: var(--text-h2); margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border2); }
+    h3 { font-size: 14px; font-weight: 600; color: var(--text-h3); margin: 20px 0 8px; }
+    p { font-size: 14px; color: var(--text-p); line-height: 1.7; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+    th { text-align: left; padding: 9px 14px; background: var(--bg3); color: var(--text-h3); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border2); color: var(--text-td); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    code { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--code-fg); }
+    pre { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--pre-fg); overflow-x: auto; line-height: 1.6; margin-bottom: 20px; white-space: pre; }
+    .notice { background: var(--accent-dim); border: 1px solid var(--accent-border); border-radius: 7px; padding: 14px 16px; font-size: 13px; color: var(--code-fg); line-height: 1.6; margin-bottom: 20px; }
+    .notice strong { color: var(--accent); }
+    .badge { display: inline-block; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; vertical-align: middle; letter-spacing: 0.3px; }
+    .back-link { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-bottom: 32px; }
+    .back-link:hover { text-decoration: underline; }
+    .theme-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); cursor: pointer; font-size: 15px; padding: 4px 9px; transition: border-color 0.15s, color 0.15s; }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 700px) { .layout { flex-direction: column; gap: 24px; } nav.sidebar { width: 100%; } nav.sidebar ul { flex-direction: row; flex-wrap: wrap; } }
+    .content ul, .content ol { font-size: 14px; color: var(--text-p); line-height: 1.8; margin: 0 0 16px 20px; }
+    .content a:not(.back-link) { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo-icon">⬡</span>
+    <span class="logo-name">Intelligent Search Platform</span>
+    <div class="breadcrumb">
+      <a href="index.html">Docs</a>
+      <span>/</span>
+      <span style="color:#aaa">Cart, Checkout &amp; Payments</span>
+    </div>
+    <button id="theme-toggle" class="theme-btn" title="Toggle theme">☀</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <ul>
+        <li><a href="index.html">← All docs</a></li>
+        <li><a href="#what">What it is</a></li>
+        <li><a href="#flag">Turning it on</a></li>
+        <li><a href="#stores">Stores</a></li>
+        <li><a href="#cart">Cart page</a></li>
+        <li><a href="#payments">Payments page</a></li>
+        <li><a href="#stripe">Set up Stripe</a></li>
+        <li><a href="#checkout">What checkout does</a></li>
+        <li><a href="#orders">Orders app</a></li>
+        <li><a href="#api">API</a></li>
+        <li><a href="#prod">Production</a></li>
+      </ul>
+    </nav>
+
+    <div class="content">
+      <a class="back-link" href="index.html">← Back to docs</a>
+      <h1>Cart, Checkout, Payments &amp; Orders</h1>
+      <p class="page-subtitle">Sell from published Site Builder pages: a cart per store, a cart page you design, Stripe checkout with verified webhooks, and a separate Orders app.</p>
+
+      <h2 id="what">What it is</h2>
+      <ul>
+        <li><strong>Shoppers</strong> add products to a cart on a published page, review it on the cart page, and pay on the store's payment provider. They never sign in, and ISP doesn't collect their card or address — the provider does.</li>
+        <li><strong>Admins</strong> connect a provider on the console's <strong>Payments</strong> page and manage orders in the <strong>Orders</strong> app.</li>
+        <li>Money is always an integer in the currency's minor unit (cents, whole yen for JPY, fils for KWD). Discounts and promotion codes are off.</li>
+      </ul>
+
+      <h2 id="flag">Turning it on</h2>
+      <div class="notice"><strong>On by default.</strong> To turn it off, set <code>COMMERCE_ENABLED=false</code> in <code>backend/.env</code> and restart isp-api (and stop the Orders app if you like: <code>docker compose stop orders</code>).</div>
+      <ul>
+        <li><strong>Off:</strong> the checkout, stores, payment-connection and orders APIs return 404; the reconcile job doesn't run; the console hides Payments and Orders; the Site Builder hides the Cart page option; published cart pages keep their lines but show "Checkout isn't available right now"; return pages say payment status is temporarily unavailable and ask shoppers not to pay again. Carts, search, PDP and pages work.</li>
+        <li><strong>ISP decides:</strong> every UI asks <code>GET /v1/features</code> and treats loading, errors and timeouts as off. Published routes ask on the server before rendering. <code>PUBLIC_COMMERCE_ENABLED=false</code> in the console build hides commerce regardless.</li>
+        <li><strong>Database:</strong> the commerce schema is always created (additive). Steps on existing rows run under an advisory lock, in resumable batches, with <code>NOT VALID</code> foreign keys and a <code>CONCURRENTLY</code>-built index.</li>
+      </ul>
+
+      <h2 id="stores">Stores</h2>
+      <p>Every index belongs to a <strong>store</strong> (existing data is in <code>default</code>). A page takes its index's or pipeline's store; a pipeline's sources share one store; a cart is bound to one store. Payment connections, orders and carts never mix stores. Assign indexes under <strong>Payments → Indexes</strong>, or <code>PUT /v1/stores/indexes/{index_id}</code>.</p>
+
+      <h2 id="cart">Cart page</h2>
+      <p>In the Site Builder, open a page and choose <strong>Cart page</strong> in the page toggle. Layout grid, looks per screen size, custom CSS, header and footer work like the PDP designer. Components: title, lines, summary, checkout button, continue shopping, note, back link and breadcrumbs. Published at <code>/p/&lt;page&gt;/cart</code>. The browser keeps one cart per store (<code>isp-cart-id:&lt;store&gt;</code>).</p>
+
+      <h2 id="payments">Payments page</h2>
+      <p><strong>Sidebar → 💳 Payments</strong> opens its own page in the console's main area (not Settings). Pick the store, then the provider tab:</p>
+      <table>
+        <thead><tr><th>Provider</th><th>Where</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Stripe</td><td>US, Canada, UK, EU, Australia, Japan, Singapore and more — cards, Apple Pay, Google Pay, bank debits</td><td><span class="badge">AVAILABLE</span></td></tr>
+          <tr><td>UPI</td><td>India — UPI apps</td><td>Planned</td></tr>
+          <tr><td>Shopify Payments</td><td>Countries where Shopify Payments runs</td><td>Planned</td></tr>
+        </tbody>
+      </table>
+      <p>A green dot marks the provider the store is connected with. Adding a provider: an entry in <code>frontend/src/lib/services/payments/providers.ts</code>, a form component, and a backend adapter in <code>services/infra/payments/</code>.</p>
+
+      <h2 id="stripe">Set up Stripe</h2>
+      <p>The Stripe tab shows the same steps in a <em>How to set up Stripe</em> guide above the form.</p>
+      <ol>
+        <li>Create a Stripe account and stay in <strong>Test mode</strong> (never charges real money).</li>
+        <li><em>Developers → API keys</em>: copy the secret key (<code>sk_test_…</code>, or a restricted <code>rk_test_…</code>). Paste it, set Mode to Test, choose tax, shipping and the <strong>default currency</strong>, then Save.</li>
+        <li>Add a webhook endpoint at the URL shown after saving, for <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, <code>checkout.session.async_payment_failed</code>, <code>checkout.session.expired</code> and <code>charge.refunded</code>. Paste its signing secret (<code>whsec_…</code>). Checkout stays off until it's saved. Locally, Stripe can't reach <code>localhost</code>: run <code>stripe listen --forward-to &lt;webhook URL&gt;</code> and use the secret it prints.</li>
+        <li><strong>Tax</strong> (no default): Stripe adds tax (Stripe Tax on), prices include tax, or no tax. <strong>Shipping</strong>: Stripe shipping rates (<code>shr_…</code>), one fixed rate, or none.</li>
+        <li><strong>Stock</strong>: stop checkout when an item's stock can't be confirmed, or treat it as in stock.</li>
+        <li>Test with card <code>4242 4242 4242 4242</code>, any future date and CVC. Go live with a live key and a separate live webhook.</li>
+      </ol>
+      <div class="notice"><strong>Keys are write-only.</strong> They're encrypted with <code>CONNECTOR_SECRET_KEY</code>, never returned by the API, and never shown again. <code>python -m isp.services.infra.connector_secrets rotate --old-key …</code> re-encrypts them with connector secrets.</div>
+
+      <h2 id="checkout">What checkout does</h2>
+      <ol>
+        <li>The browser sends <code>POST /v1/carts/{id}/checkout</code> with an idempotency key it keeps until it gets a definite answer.</li>
+        <li>ISP reprices every line from the index (and live price/stock when set up), writes changed prices back, and freezes an order: lines, totals, and the connection's rules. The order has <strong>one currency</strong> (the cart's, else the first line's, else the store default); a line in another currency stops checkout. Every line must still be sold by the cart's store.</li>
+        <li>ISP stores the provider idempotency key, then creates the Stripe Checkout Session (closes after 60 minutes; metadata carries <code>order_id</code>, <code>attempt_id</code>, <code>cart_id</code>). One live attempt per cart version: double clicks get the same session.</li>
+        <li>A timeout or provider error is <em>unknown</em>, not failed: ISP reconciles it in the background without a second session. Retries use the frozen rules; if the store's keys changed, the order is flagged instead.</li>
+        <li>The shopper returns to <code>/p/&lt;page&gt;/checkout/success</code>. Only verified webhooks change payment state. When an order is paid, the purchased quantities leave the cart exactly once.</li>
+      </ol>
+
+      <h2 id="orders">Orders app</h2>
+      <p><strong>Sidebar → 🧾 Orders ↗</strong> opens the Orders app (<code>orders/</code>, port <strong>4323</strong>) in a new tab, like the Site Builder, handing over the login in the URL fragment. Order work — receipts, refunds, fulfilment — grows there without touching the console.</p>
+      <table>
+        <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Pending</td><td>Checkout started; no payment yet.</td></tr>
+          <tr><td>Awaiting payment</td><td>Stripe finished the checkout but the money hasn't arrived (e.g. a bank debit settling). Don't fulfil.</td></tr>
+          <tr><td>Paid</td><td>A verified paid event arrived.</td></tr>
+          <tr><td>Failed</td><td>The payment failed, or the checkout expired or was abandoned.</td></tr>
+          <tr><td>Refunded</td><td>Fully or partly refunded.</td></tr>
+          <tr><td>Needs review</td><td>Stripe's totals differ from the frozen order, the payment names another cart, or the keys changed mid-checkout.</td></tr>
+          <tr><td>Late payment</td><td>Paid after the checkout was closed — check before fulfilling.</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Search by order number, product name or Stripe payment id; filter by status, store and date range; sort by date or total; 50 per page. Filters stay in the address bar.</li>
+        <li>Order details show lines, totals, the cart id and the Stripe payment id with a dashboard link.</li>
+        <li><strong>Print</strong>: a paid order prints as a receipt; anything else prints as an order summary marked NOT PAID.</li>
+      </ul>
+
+      <h2 id="api">API</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Auth</th></tr></thead>
+        <tbody>
+          <tr><td>POST / GET</td><td><code>/v1/carts</code>, <code>/v1/carts/{id}</code>, <code>/v1/carts/{id}/items</code>, <code>/v1/carts/{id}/claim</code></td><td>public</td></tr>
+          <tr><td>POST</td><td><code>/v1/carts/{id}/checkout</code></td><td>public</td></tr>
+          <tr><td>GET</td><td><code>/v1/checkout/available?page_id=</code>, <code>/v1/checkout/attempts/{id}</code>, <code>/order</code></td><td>public (read only)</td></tr>
+          <tr><td>POST</td><td><code>/v1/payments/webhook/{connection_id}</code></td><td>signature</td></tr>
+          <tr><td>GET / POST / PUT</td><td><code>/v1/stores</code>, <code>/v1/stores/indexes/{id}</code></td><td>admin</td></tr>
+          <tr><td>GET / POST / PATCH / DELETE</td><td><code>/v1/payment-connections</code></td><td>admin</td></tr>
+          <tr><td>GET</td><td><code>/v1/orders</code>, <code>/v1/orders/{id}</code>, <code>/v1/orders/search?q=&amp;status=&amp;store_id=&amp;since=&amp;until=&amp;sort=&amp;offset=&amp;limit=</code></td><td>admin</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="prod">Production</h2>
+      <ul>
+        <li>Set <code>SITEBUILDER_URL</code> on isp-api to the public Site Builder URL (Stripe return URLs).</li>
+        <li>Build isp-ui with <code>PUBLIC_ORDERS_URL</code>, and the Orders app with <code>PUBLIC_ISP_API_URL</code> and <code>PUBLIC_ISP_UI_URL</code>.</li>
+        <li>The webhook path must be reachable from Stripe at the API's public URL.</li>
+        <li><code>CHECKOUT_RECONCILE_ENABLED</code> runs the background reconcile (every 60 s).</li>
+      </ul>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById("theme-toggle");
+      function apply(t) {
+        if (t === "light") { document.documentElement.setAttribute("data-theme","light"); btn.textContent = "☾"; }
+        else { document.documentElement.removeAttribute("data-theme"); btn.textContent = "☀"; }
+      }
+      apply(localStorage.getItem("isp-theme") === "light" ? "light" : "dark");
+      btn.addEventListener("click", function(){
+        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("isp-theme", next);
+        apply(next);
+      });
+    })();
+  </script>
+</body>
+</html>

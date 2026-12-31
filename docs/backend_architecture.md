@@ -223,6 +223,12 @@ backend/
       search.py               ← SearchRequest, DocumentItem
       pipeline.py             ← /v1/pipelines request/response schemas ↔ pipeline domain models
       page.py                 ← Site Builder pages (on an index or a pipeline)
+      cart.py, cart_page_design.py ← shopper carts; the cart page designer config
+      store.py                ← stores and index → store moves
+      money.py                ← minor-unit currency helpers (exponent, to_minor)
+      payment_connection.py   ← PaymentConnectionIn/Out, PaymentSettings (tax, shipping, currency, stock)
+      checkout.py             ← AttemptReply, OrderStatus, Order, OrderLine
+      order_search.py         ← OrderFilters, OrderPage (/v1/orders/search)
 
     routers/
       __init__.py
@@ -234,6 +240,11 @@ backend/
       settings.py             ← /v1/settings — embedding model management
       pipelines.py            ← /v1/pipelines — pipeline CRUD, tabs and search
       pages.py                ← /v1/pages — Site Builder pages
+      cart.py                 ← /v1/carts — shopper carts (public)
+      checkout.py             ← /v1/carts/{id}/checkout, /v1/checkout/*, /v1/payments/webhook/{id}
+      stores.py               ← /v1/stores — stores, index → store
+      payment_connections.py  ← /v1/payment-connections — a store's payment provider
+      orders.py               ← /v1/orders — list, search, read
 
     services/
       __init__.py
@@ -245,6 +256,16 @@ backend/
         settings_service.py   ← app_settings CRUD; model catalogue; runtime config sync
         search_service.py     ← text search over one index (used by the search router and pipelines)
         pipeline/             ← search pipelines: plain Python, ports are Protocols (see searchPipelines.md)
+        cart_service.py       ← carts, lines, repricing (price_item), store binding and claim
+        store_scope.py        ← which store a page / index / pipeline belongs to
+        payment_connection_service.py ← connections CRUD; keys encrypted, write-only
+        checkout_service.py   ← start checkout: reprice, freeze order, one attempt per cart version, provider call
+        attempt_state.py, payment_state.py ← allowed attempt / payment state moves
+        attempt_reconcile.py  ← background reconcile of attempts whose outcome is unknown
+        order_service.py      ← verified webhooks → payment state, totals check, pending events, order reads
+        order_totals.py       ← frozen totals vs provider totals (needs_review)
+        order_search.py       ← /v1/orders/search SQL (text, status bucket, store, dates, sort, paging)
+        cart_cleanup.py       ← remove purchased quantities from the cart exactly once
 
       infra/                  ← thin wrappers around external systems; no PostgreSQL ownership
         __init__.py
@@ -260,6 +281,8 @@ backend/
         collection_swap.py    ← replacement collection + alias switch for gap-free rebuilds
         job_lock.py           ← Redis distributed lock for ingest/rebuild (acquire/release/heartbeat)
         pipeline/             ← pipeline adapters: Postgres repo, index searcher, Redis cache, wiring
+        cart_schema.py, store_schema.py, order_schema.py ← idempotent DDL run by init_db
+        payments/             ← provider adapters behind one contract (base.py); stripe.py: Checkout Sessions + webhooks
 
   extensions/
     catalog_mapper.js         ← seeded JS extension: REST API → catalog schema (run_order 0)
@@ -336,7 +359,20 @@ app_settings
   value TEXT
   -- active keys: embed_model, openai_api_key, rexbert_endpoint, rexbert_api_key,
   --              custom_endpoint, custom_api_key, custom_model_name, custom_num_dim
+
+stores               id TEXT PK ('default'), name          ← indexes.store_id, search_pipelines.store_id
+carts                id, store_id, currency, version
+cart_items           line_id UUID, cart_id → carts, page_id, index_id, doc_id, quantity, unit_price_cents
+payment_connections  id, store_id → stores, provider, mode, secrets JSONB (encrypted), settings JSONB, active
+orders               id 'ORD-…', store_id, connection_id, cart_id, currency, rules JSONB (frozen), amounts (minor units),
+                     provider_payment_id, payment_status, needs_review, review_reason, late_payment
+order_lines          order_id → orders, line_id, index_id, doc_id, title, quantity, unit_price
+checkout_attempts    id, order_id UNIQUE, cart_id, cart_version, status, request_key, provider_key,
+                     provider_session_id, account_ref, expires_at   (one live attempt per cart version)
+payment_events       (connection_id, event_id) PK, order_id, kind, payload, applied
 ```
+
+See [Checkout and Payments](checkout-payments.md) for the flow and states.
 
 ---
 
@@ -518,6 +554,17 @@ with an error instead of failing the search. See [Search Pipelines](searchPipeli
 | GET/PUT/DELETE | `/v1/pipelines/{ref}`               | Get / replace / delete a pipeline (id or slug)   |
 | GET    | `/v1/pipelines/{ref}/public`                | Tabs and default tab for a storefront (no auth)  |
 | POST   | `/v1/pipelines/{ref}/search/public`         | Search every source; one tab per source (no auth) |
+| POST   | `/v1/carts`, GET `/v1/carts/{id}`           | Create / read a shopper cart (public)            |
+| POST/PATCH/DELETE | `/v1/carts/{id}/items`           | Add / change / remove cart lines (public)        |
+| POST   | `/v1/carts/{id}/claim`                      | Bind or split a pre-store cart (public)          |
+| POST   | `/v1/carts/{id}/checkout`                   | Reprice, freeze an order, open a provider session (public, idempotent) |
+| GET    | `/v1/checkout/available?page_id=`           | Is checkout ready for this page (public)         |
+| GET    | `/v1/checkout/attempts/{id}` and `/order`   | Attempt and order status for the return page (public, read-only) |
+| POST   | `/v1/payments/webhook/{connection_id}`      | Provider webhook (signature-verified)            |
+| GET/POST | `/v1/stores`, PUT `/v1/stores/indexes/{id}` | List / add stores; move an index to a store     |
+| GET/POST/PATCH/DELETE | `/v1/payment-connections`    | A store's payment provider (keys write-only)     |
+| GET    | `/v1/orders`, `/v1/orders/{id}`             | List / read orders                               |
+| GET    | `/v1/orders/search`                         | Search orders: text, status, store, dates, sort, paging |
 | GET    | `/health`                                   | Liveness probe                                   |
 
 ---

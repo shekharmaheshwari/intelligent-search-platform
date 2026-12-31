@@ -13,6 +13,8 @@
   export let rows: PdpRow[];
   export let row: number;
   export let index: number;
+  /** Saves the changed rows (the cart page passes its own). */
+  export let apply: (rows: PdpRow[]) => void = setRows;
 
   $: c = rows[row].cells[index];
   $: name = `Row ${row + 1}, cell ${index + 1}`;
@@ -26,23 +28,23 @@
 <div class="cell" style="flex:{c.width}">
   <label class="w">
     <input type="number" min={GRID.minWidth} max={100 - GRID.minWidth} value={c.width} disabled={rows[row].cells.length < 2}
-           aria-label="{name} width (%)" on:change={e => setRows(setWidth(rows, row, index, num(e)))} />%
+           aria-label="{name} width (%)" on:change={e => apply(setWidth(rows, row, index, num(e)))} />%
   </label>
   <span class="boxes" role="group" aria-label="Boxes in {name}">
     {#each counts as n}
       <button type="button" class:on={c.boxes.length === n} aria-pressed={c.boxes.length === n}
-              title="{n} box{n > 1 ? 'es' : ''} stacked" on:click={() => setRows(setBoxes(rows, row, index, n))}>{n}</button>
+              title="{n} box{n > 1 ? 'es' : ''} stacked" on:click={() => apply(setBoxes(rows, row, index, n))}>{n}</button>
     {/each}
   </span>
   {#each c.boxes as b, bi}
     <div class="box-row">
       <label class="card"><input type="checkbox" checked={b.boxed} aria-label="{name}, box {bi + 1} as a card"
-             on:change={e => setRows(setBoxed(rows, row, index, bi, e.currentTarget.checked))} />
+             on:change={e => apply(setBoxed(rows, row, index, bi, e.currentTarget.checked))} />
         {c.boxes.length > 1 ? `Box ${bi + 1} card` : 'Card'}</label>
       <span class="aligns" role="group" aria-label="{name}, box {bi + 1} alignment">
         {#each ALIGNS as a}
           <button type="button" class:on={(b.align ?? 'start') === a.key} aria-pressed={(b.align ?? 'start') === a.key}
-                  aria-label="Align {a.label}" title="Align {a.label}" on:click={() => setRows(setAlign(rows, row, index, bi, a.key))}>{a.icon}</button>
+                  aria-label="Align {a.label}" title="Align {a.label}" on:click={() => apply(setAlign(rows, row, index, bi, a.key))}>{a.icon}</button>
         {/each}
       </span>
     </div>

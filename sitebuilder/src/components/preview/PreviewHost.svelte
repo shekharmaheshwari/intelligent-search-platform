@@ -8,6 +8,7 @@
   import { onMount } from 'svelte';
   import SearchPage from '../renderer/SearchPage.svelte';
   import ProductPreview from './ProductPreview.svelte';
+  import CartPreview from './CartPreview.svelte';
   import type { PageConfig } from '../../lib/types.js';
   import { readMessage, searchKey, send, type ProductTarget, type ToPreview } from '../../lib/preview/previewProtocol.js';
   import { setPreviewMode } from '../../lib/preview/previewMode.js';
@@ -19,6 +20,7 @@
   let config: PageConfig | null = null;
   let selected: string | null = null;
   let product: ProductTarget = null;
+  let cartOn = false;
 
   $: key = config ? searchKey(config) : '';
   $: fontUrl = config ? fontHref(config.theme?.font) : null;
@@ -31,6 +33,7 @@
     if (!msg) return;
     if (msg.type === 'isp-preview:config') config = msg.config;
     if (msg.type === 'isp-preview:product') product = msg.target;
+    if (msg.type === 'isp-preview:cart') cartOn = msg.on;
     if (msg.type === 'isp-preview:selected' && msg.id !== selected) {
       selected = msg.id;
       if (selected) document.querySelector(`[data-isp-block="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -63,7 +66,9 @@
 {@html '<style>[data-isp-block] { cursor: pointer; } [data-isp-block]:hover { outline: 1px dashed #a5b4fc; outline-offset: -1px; }</style>'}
 {@html selectedCss}
 
-{#if config && product}
+{#if config && cartOn}
+  <CartPreview {config} />
+{:else if config && product}
   <ProductPreview {config} indexId={product.indexId} docId={product.docId} />
 {:else if config}
   {#key key}<SearchPage {config} />{/key}

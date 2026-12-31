@@ -509,6 +509,79 @@
         </tbody>
       </table>
 
+      <h2>Cart, Checkout, Payments &amp; Orders</h2>
+      <p>See <a href="checkout.html" style="color:#7c6cf4">Cart, Checkout &amp; Payments</a> for the flow and states. Amounts are integers in the currency's minor unit.</p>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/carts</td>
+            <td>Create a shopper cart. <strong>No auth.</strong> A cart is bound to one store.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/carts/{id}</td>
+            <td>Read a cart with its lines, currency and version. <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/carts/{id}/items</td>
+            <td>Add a product (PATCH changes quantity, DELETE removes). <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/carts/{id}/claim</td>
+            <td>Bind, or split per store, a cart saved before stores existed. <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/carts/{id}/checkout</td>
+            <td>Reprice, freeze an order (one currency), open the provider session. Idempotent per key; 202 while pending. <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/checkout/available?page_id=</td>
+            <td><code>{"ready": true}</code> when the page's store can take payments. <strong>No auth.</strong></td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/checkout/attempts/{id}<br>/v1/checkout/attempts/{id}/order</td>
+            <td>Attempt status and the order's payment status for the return page. <strong>No auth</strong>, read-only.</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td class="path-cell">/v1/payments/webhook/{connection_id}</td>
+            <td>Provider webhook; verified by its signature. Only these change payment state.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/stores</td>
+            <td>List stores with their indexes (POST adds one).</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td class="path-cell">/v1/stores/indexes/{index_id}</td>
+            <td>Move an index (and its pages) to a store.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/payment-connections?store_id=</td>
+            <td>A store's payment connections; keys never returned (<code>secret_key_saved</code>, <code>webhook_secret_saved</code>). POST / PATCH / DELETE manage them.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/orders/search</td>
+            <td>Search orders: <code>q</code> (order, product, Stripe payment id), <code>status</code> (all, pending, authorized, paid, failed, refunded, review, late), <code>store_id</code>, <code>since</code>, <code>until</code>, <code>sort</code> (newest, oldest, total_high, total_low), <code>offset</code>, <code>limit</code> ≤ 100. Returns <code>{items, total}</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td class="path-cell">/v1/orders/{id}</td>
+            <td>One order with lines, totals, payment id and mode (GET <code>/v1/orders</code> lists recent ones).</td>
+          </tr>
+        </tbody>
+      </table>
+
       <h2>Training</h2>
       <p>Admin routes (JWT when auth is on). <code>index_id</code> accepts a slug or hex id. An unknown index returns 404 on the query-boost routes.</p>
       <table>

@@ -133,7 +133,7 @@ def redact(connector: dict) -> dict:
 # ── Key rotation ─────────────────────────────────────────────────────────────
 
 async def rotate(old_key: str) -> int:
-    """Re-encrypt every saved connector secret from ``old_key`` to the current key; returns how many."""
+    """Re-encrypt every saved connector and payment secret from ``old_key`` to the current key; returns how many."""
     from isp.services.domain import index_service
     old = Fernet(old_key.encode())
     reset_key_cache()
@@ -154,6 +154,32 @@ async def rotate(old_key: str) -> int:
                 changed += 1
         if dirty:
             await index_service.update_index(meta)
+    return changed + await _rotate_payment_keys(old)
+
+
+async def _rotate_payment_keys(old: Fernet) -> int:
+    """Re-encrypt the keys saved on payment connections; returns how many."""
+    import json
+    from isp.services.infra.database import get_pool
+    changed = 0
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        for row in await conn.fetch("SELECT id, secrets FROM payment_connections"):
+            saved = row["secrets"] if isinstance(row["secrets"], dict) else json.loads(row["secrets"] or "{}")
+            dirty = False
+            for field, value in saved.items():
+                if not is_sealed(value):
+                    continue
+                try:
+                    plain = old.decrypt(value[len(PREFIX):].encode()).decode()
+                except InvalidToken:
+                    continue
+                saved[field] = await seal(plain)
+                dirty = True
+                changed += 1
+            if dirty:
+                await conn.execute("UPDATE payment_connections SET secrets = $2::jsonb WHERE id = $1",
+                                   row["id"], json.dumps(saved))
     return changed
 
 

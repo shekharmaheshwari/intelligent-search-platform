@@ -54,15 +54,20 @@ Login is **off by default** — no Google account or OAuth setup is needed to ru
 |---|---|
 | ISP Admin UI | http://localhost:3001 |
 | ISP API + Swagger | http://localhost:8001/docs |
+| Site Builder (storefront pages, cart, checkout) | http://localhost:4321 |
+| Orders (orders, receipts) | http://localhost:4323 |
 
 ---
 
 ## Architecture
 
 ```
-Browser (Admin UI / External App)
-  └─► isp-ui :3001 (Astro + Svelte)
-        └─► isp-api :8001 (FastAPI)
+Browser (Admin UI / Site Builder / Orders / Shoppers / External App)
+  ├─► isp-ui :3001 (Astro + Svelte — admin console, Payments page)
+  ├─► sitebuilder :4321 (Astro SSR — page builder, published pages /p/<id>, cart, checkout)
+  ├─► orders :4323 (Astro static — orders, filters, receipts)
+  └─► isp-api :8001 (FastAPI)
+        ├─► Stripe (Checkout Sessions out, signed webhooks in)
               ├─► isp-db :5432      (PostgreSQL — metadata, connectors, extensions)
               ├─► typesense :8108   (documents + vectors)
               ├─► isp-redis :6379   (L2 embedding cache + distributed job lock)
@@ -87,6 +92,10 @@ Browser (Admin UI / External App)
 | **Search pipeline** | Several indexes behind one search API, with a tab per index and an optional merged **All** tab. Each index keeps its own ranking; a failing index only marks its tab. See [Search Pipelines](docs/searchPipelines.md). |
 | **Google Sheets connector** | Connector type `gsheet` — fetches rows from a Google Spreadsheet using a service account. Column mapping, field renames, and row-id generation are all configured at ingest time; no schema changes required. |
 | **Shopify connector** | Connector type `shopify` — imports a store's products from the public `/products.json` (no token) or the Admin API (access token, stored encrypted). Streams page by page; later imports fetch only changed products. See [Shopify Connector](docs/shopifyConnector.md). |
+| **Store** | What a shopper buys from. Every index belongs to one store (`default` at first); a page's cart and payments follow its index's store. Assign indexes under **Payments → Indexes**. |
+| **Cart and checkout** | On by default — set `COMMERCE_ENABLED=false` in `backend/.env` to turn selling off. Published Site Builder pages get a cart (one per store) and a cart page. Checkout reprices every line, freezes an order, and sends the shopper to the store's payment provider. Amounts are integers in the currency's minor unit. See [Checkout and Payments](docs/checkout-payments.md). |
+| **Payment connection** | A store's payment provider set up on the console's **Payments** page (sidebar), one tab per provider: Stripe today; UPI and Shopify Payments are planned. Keys are encrypted and never shown again; only verified webhooks change an order's payment state. |
+| **Orders app** | A separate app (`orders/`, port 4323), opened from the console sidebar in a new tab like the Site Builder: search, status/store/date filters, order details with the Stripe payment link, and printable receipts. Refunds and fulfilment will grow there. |
 | **AWS S3 connector** | Connector type `s3` — reads JSON, JSONL, CSV/TSV, text, Markdown, HTML, PDF and Word (.docx) objects under a bucket/prefix, optionally with no file-count limit. Long documents are split into passages by document chunking (on by default for S3). Ingest streams in batches; rebuilds fill a replacement collection. Uses either access keys entered for that run (never stored) or the backend's own AWS identity (IAM role or env credentials). |
 
 ---
@@ -501,7 +510,7 @@ PUBLIC_AUTH_ENABLED=false          # must match AUTH_ENABLED in backend/.env
 # PUBLIC_OAUTH_PROVIDER=google     # google | github — sign-in button label
 ```
 
-**Enabling SSO:** set `AUTH_ENABLED=true` and fill in the `OAUTH_*` / `JWT_SECRET` values in `backend/.env`, set `PUBLIC_AUTH_ENABLED=true` in `frontend/.env`, then rebuild the UI (`PUBLIC_*` values are baked in at build time). See [Auth Approaches](docs/auth-approaches.md).
+**Enabling SSO:** set `AUTH_ENABLED=true` and fill in the `OAUTH_*` / `JWT_SECRET` values in `backend/.env`, set `PUBLIC_AUTH_ENABLED=true` in `frontend/.env`, then rebuild the UI (`PUBLIC_*` values are baked in at build time). See [Auth Approaches](docs/auth-approach.md).
 
 See [Secrets Strategy](docs/secrets-strategy.md) for full details on Vault and AWS Secrets Manager setup.
 
@@ -612,10 +621,12 @@ Telemetry is also skipped automatically under CI and tests. The API log states o
 - [Google Sheets Connector](docs/gsheet-connector.md)
 - [Search Pipelines](docs/searchPipelines.md) — one search API over several indexes, a tab per index (sidebar → Pipelines)
 - [Site Builder](sitebuilder/README.md) — build and publish storefront search pages on an index or a pipeline (sidebar → Site Builder)
+- [Checkout and Payments](docs/checkout-payments.md) — stores, carts, Stripe checkout, webhooks, order states (sidebar → Payments)
+- [Orders app](orders/README.md) — orders, filters and receipts in their own app (sidebar → Orders)
 
 ### Operations & security
 - [Secrets Strategy](docs/secrets-strategy.md) — `SECRET_PROVIDER=env|vault|aws`, Vault ↔ AWS migration
-- [Auth Approaches](docs/auth-approaches.md) — OAuth2 / OIDC SSO implemented (Approach 3); set `AUTH_ENABLED=true` to activate
+- [Auth Approaches](docs/auth-approach.md) — OAuth2 / OIDC SSO implemented (Approach 3); set `AUTH_ENABLED=true` to activate
 - [Deploy to AWS EC2](docs/deploy-aws-ec2.md)
 - [AWS EC2 + Docker Compose](docs/aws-EC2-Docker-Compose.md)
 

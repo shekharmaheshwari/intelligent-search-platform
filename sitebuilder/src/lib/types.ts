@@ -4,6 +4,7 @@ import type { NavLink } from './nav/navLinks.js';
 import type { CustomCss } from './styles/customCss.js';
 import type { BannerContent } from './banner/banner.js';
 import type { PdpDesign } from './pdp/pdpTypes.js';
+import type { CartPageDesign } from './cartpage/cartTypes.js';
 export interface CardConfig {
   image_field:    string;
   title_field:    string;
@@ -192,6 +193,8 @@ export interface PageConfig {
   tabs:         Record<string, TabConfig>;
   /** Product page design (pages on one index; pipeline pages set it per tab). */
   pdp?:         PdpDesign | null;
+  /** Cart page design (/p/<slug>/cart); null = the default layout. */
+  cart_page?:   CartPageDesign | null;
 }
 
 export interface PageRecord {

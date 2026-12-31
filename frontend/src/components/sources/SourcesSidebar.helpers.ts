@@ -71,3 +71,8 @@ export function siteBuilderUrl(base: string, indexId: string | null, token: stri
   if (token) url.hash = new URLSearchParams({ isp_token: token }).toString();
   return url.toString();
 }
+
+/** URL that opens the Orders app (``orders/``) in a new tab, handing over the login the same way. */
+export function ordersAppUrl(base: string, token: string | null): string {
+  return siteBuilderUrl(base, null, token);
+}

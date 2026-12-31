@@ -2,17 +2,23 @@
   Copyright 2026 Shekhar Maheshwari
   SPDX-License-Identifier: Apache-2.0
 
-  Switch the builder between designing the search page and the product page.
+  Switch the builder between designing the search page, the product page and the cart page.
 -->
 <script lang="ts">
-  import { pageKind } from '../../../lib/pdp/pdpStore.js';
+  import { pageKind, type PageKind } from '../../../lib/pdp/pdpStore.js';
   import { showPreview } from '../../../lib/stores/previewStore.js';
+  import { features, loadFeatures } from '../../../lib/features/featureStore.js';
+  import { onMount } from 'svelte';
 
   export let canDesign = false;
 
-  function pick(kind: 'search' | 'product') {
+  onMount(() => { loadFeatures(); });
+  // The cart page is designed only when ISP sells (commerce on); off while loading.
+  $: if (!$features.commerce && $pageKind === 'cart') pageKind.set('search');
+
+  function pick(kind: PageKind) {
     pageKind.set(kind);
-    if (kind === 'product') showPreview();      // the product page is designed on the live preview
+    if (kind !== 'search') showPreview();       // product and cart pages are designed on the live preview
   }
 </script>
 
@@ -21,6 +27,11 @@
   <button class:on={$pageKind === 'product'} aria-pressed={$pageKind === 'product'} disabled={!canDesign}
           title={canDesign ? 'Design the page a product opens on' : 'Choose an index or pipeline first'}
           on:click={() => pick('product')}>Product page</button>
+  {#if $features.commerce}
+    <button class:on={$pageKind === 'cart'} aria-pressed={$pageKind === 'cart'} disabled={!canDesign}
+            title={canDesign ? 'Design the cart page' : 'Choose an index or pipeline first'}
+            on:click={() => pick('cart')}>Cart page</button>
+  {/if}
 </div>
 
 <style>

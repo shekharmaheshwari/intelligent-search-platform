@@ -7,7 +7,8 @@
 The cart id is the only key to a cart, so it is a random UUID kept by the
 shopper's browser. Items are priced from the index, never from the request.
 
-  POST   /v1/carts                 create an empty cart
+  POST   /v1/carts                 create an empty cart (bound to a page's store)
+  POST   /v1/carts/{id}/claim      the cart for a page's store (binds or splits a legacy cart)
   GET    /v1/carts/{id}            read it
   POST   /v1/carts/{id}/items      add an item (adds to an existing line)
   PATCH  /v1/carts/{id}/items      set a line's quantity (0 removes it)
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from isp.models.cart import Cart, CartItemIn, CartQuantityIn
+from isp.models.cart import Cart, CartClaim, CartClaimIn, CartCreateIn, CartItemIn, CartQuantityIn
 from isp.services.domain import cart_service as carts
 from isp.services.domain.cart_service import CartError
 
@@ -32,8 +33,13 @@ async def _run(coro):
 
 
 @router.post("", status_code=201, summary="Create an empty cart")
-async def create_cart() -> Cart:
-    return await carts.create_cart()
+async def create_cart(body: CartCreateIn | None = None) -> Cart:
+    return await _run(carts.create_cart(body.page_id if body else None))
+
+
+@router.post("/{cart_id}/claim", summary="The cart for a page's store")
+async def claim_cart(cart_id: str, body: CartClaimIn) -> CartClaim:
+    return await _run(carts.claim_cart(cart_id, body.page_id))
 
 
 @router.get("/{cart_id}", summary="Get a cart")

@@ -18,7 +18,12 @@ intelligent-search-platform/
 │   │   │   ├── search.py               # /v1/indexes/{id}/search
 │   │   │   ├── catalog.py              # /v1/catalog — PLP product search + facets + suggest
 │   │   │   ├── content.py              # /v1/content/{slug} — generic content API
-│   │   │   └── extensions.py           # /v1/extensions — JS transform library management
+│   │   │   ├── extensions.py           # /v1/extensions — JS transform library management
+│   │   │   ├── cart.py                 # /v1/carts — shopper carts (public)
+│   │   │   ├── checkout.py             # checkout, return-page status, provider webhooks
+│   │   │   ├── stores.py               # /v1/stores — stores, index → store
+│   │   │   ├── payment_connections.py  # /v1/payment-connections — a store's payment provider
+│   │   │   └── orders.py               # /v1/orders — list, search, read
 │   │   └── services/
 │   │       ├── database.py             # asyncpg pool + init_db() (table creation)
 │   │       ├── index_service.py        # PostgreSQL CRUD for indexes/status/splits/discovery
@@ -27,7 +32,10 @@ intelligent-search-platform/
 │   │       ├── typesense_client.py     # All Typesense operations
 │   │       ├── embedding_service.py    # Voyage AI + two-tier cache (LRU + Redis)
 │   │       ├── rest_connector.py       # Fetch + parse REST API data
-│   │       └── sitemap_connector.py    # Crawl + parse sitemaps
+│   │       ├── sitemap_connector.py    # Crawl + parse sitemaps
+│   │       ├── domain/checkout_service.py, order_service.py, order_search.py, cart_service.py, …
+│   │       │                           # commerce domain (see docs/checkout-payments.md)
+│   │       └── infra/payments/         # payment provider adapters (base.py contract, stripe.py)
 │   ├── pyproject.toml                  # Dependencies (py-mini-racer, voyageai, asyncpg, ...)
 │   ├── Dockerfile
 │   └── .env                            # Environment variables
@@ -49,7 +57,11 @@ intelligent-search-platform/
 │           ├── IndexDetail.svelte      # Tabbed detail view: Overview / Connector / Mapping / Fields / Documents / Search / API / Suggestions / Personalisation / Boost Rules
 │           ├── FieldsTab.svelte        # Fields tab: table of Typesense fields with Searchable / Facet / Multi-value toggles
 │           ├── ExtensionsPanel.svelte  # Global extension library (list/create/edit/delete)
-│           └── IndexExtensionsPanel.svelte  # Per-index extension assignment overlay
+│           ├── IndexExtensionsPanel.svelte  # Per-index extension assignment overlay
+│           └── payments/               # Payments page (sidebar): store bar, provider tabs, Stripe form + setup guide, indexes → stores
+│
+├── sitebuilder/                        # Site Builder app (:4321): page builder, published pages, PDP, cart page, checkout return
+├── orders/                             # Orders app (:4323): order search/filters, details, receipts (opened from the sidebar)
 │
 ├── docs/                               # Design documents (this folder)
 ├── docker-compose.yml

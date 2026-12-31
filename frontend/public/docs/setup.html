@@ -189,7 +189,17 @@ cp backend/.env.example backend/.env
           <tr>
             <td><code>SITEBUILDER_URL</code></td>
             <td>No</td>
-            <td>Base URL of the Site Builder, used to build each page's public link (<code>{url}/p/{id}</code>). Default <code>http://localhost:4321</code>.</td>
+            <td>Base URL of the Site Builder, used to build each page's public link (<code>{url}/p/{id}</code>) and the Stripe return URLs (<code>{url}/p/{id}/checkout/success</code>). Default <code>http://localhost:4321</code>.</td>
+          </tr>
+          <tr>
+            <td><code>COMMERCE_ENABLED</code></td>
+            <td>No</td>
+            <td>Cart checkout, payments, stores and orders. Default <code>true</code>. <code>false</code>: those APIs return 404 and every UI hides them; carts still work. See <a href="checkout.html#flag" style="color:#7c6cf4">Cart, Checkout &amp; Payments</a>.</td>
+          </tr>
+          <tr>
+            <td><code>CHECKOUT_RECONCILE_ENABLED</code></td>
+            <td>No</td>
+            <td>Reconcile checkout attempts whose outcome is unknown (timeouts) in the background, every 60 s. Default <code>true</code>.</td>
           </tr>
         </tbody>
       </table>
@@ -198,7 +208,7 @@ cp backend/.env.example backend/.env
       <pre>VOYAGE_API_KEY=pa-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"my-project",...}
 SECRET_PROVIDER=env</pre>
-      <p>The Voyage key also enables <a href="imageSearch.html" style="color:#7c6cf4">image search</a> (<code>voyage-multimodal-3</code>); choose the image model in Settings → Image Search. The Site Builder has its own build-time variables — see <a href="siteBuilder.html#config" style="color:#7c6cf4">Site Builder → Configuration</a>.</p>
+      <p>The Voyage key also enables <a href="imageSearch.html" style="color:#7c6cf4">image search</a> (<code>voyage-multimodal-3</code>); choose the image model in Settings → Image Search. The Site Builder has its own build-time variables — see <a href="siteBuilder.html#config" style="color:#7c6cf4">Site Builder → Configuration</a>. The Orders app (<code>orders/</code>, port 4323) reads <code>PUBLIC_ISP_API_URL</code> and <code>PUBLIC_ISP_UI_URL</code>; the console reads <code>PUBLIC_ORDERS_URL</code> for its sidebar link. Payment keys are not environment variables — they're entered on the console's <a href="checkout.html#stripe" style="color:#7c6cf4">Payments page</a>.</p>
 
       <!-- ── SECRET_PROVIDER ───────────────────────────────────────────── -->
       <h2>SECRET_PROVIDER options</h2>

@@ -31,6 +31,8 @@
   import AgentPanel from '../settings/AgentPanel.svelte';
   import DocsHome from './DocsHome.svelte';
   import AnalyticsPanel from '../analytics/AnalyticsPanel.svelte';
+  import PaymentsPage from '../payments/PaymentsPage.svelte';
+  import { featuresStore, loadFeatures } from '../../lib/stores/features-store';
   import PipelinesNav from '../../features/pipelines/components/PipelinesNav.svelte';
   import PipelineEditor from '../../features/pipelines/components/PipelineEditor.svelte';
   import { pipelinesStore } from '../../features/pipelines/pipelines-store';
@@ -196,6 +198,10 @@
     } else if (partial.view === 'analytics') {
       appStateStore.navigateToAnalytics();
       if (isMobile) sidebarVisible = false;
+    } else if (partial.view === 'payments') {
+      // Opened from a link: only when ISP has commerce on, otherwise the dashboard.
+      loadFeatures().then(f => appStateStore.navigateTo(f.commerce ? 'payments' : 'dashboard', null));
+      if (isMobile) sidebarVisible = false;
     } else if (partial.view === 'extensions') {
       appStateStore.navigateTo('extensions');
       if (isMobile) sidebarVisible = false;
@@ -240,6 +246,7 @@
         on:delete={e => deleteSource(e.detail)}
         on:agent={() => leavePipelineThen(() => appStateStore.navigateTo('agent', null))}
         on:analytics={() => leavePipelineThen(() => appStateStore.navigateToAnalytics())}
+        on:payments={() => leavePipelineThen(() => appStateStore.navigateTo('payments', null))}
         on:extensions={() => leavePipelineThen(() => appStateStore.navigateTo('extensions', null))}
         on:settings={() => leavePipelineThen(() => appStateStore.navigateTo('settings', null))}
       >
@@ -272,6 +279,10 @@
       {:else if state.view === 'analytics'}
         <div class="extensions-wrap">
           <AnalyticsPanel indexes={idxState.indexes} />
+        </div>
+      {:else if state.view === 'payments' && $featuresStore.commerce}
+        <div class="extensions-wrap">
+          <PaymentsPage />
         </div>
       {:else if state.view === 'settings'}
         <div class="extensions-wrap">

@@ -15,6 +15,32 @@ the chat assistant, browse personalisation from the shopper's action history, an
 search analytics. Page creators control the look: colour schemes and custom colours,
 logo, announcement bar, hero, card style, page width, font and more.
 
+## Cart page and checkout
+
+A published page can sell. Product cards and the PDP get **Add to cart**; the
+shopper's cart is kept per store in the browser (`isp-cart-id:<store>`) and
+priced in the store's currency (minor units, so JPY and KWD format correctly).
+
+- **Design the cart page**: open a page and choose **Cart page** in the page
+  toggle. Layout grid, looks per screen size, custom CSS, header and footer work
+  like the PDP designer. Components: title, lines, summary, checkout button,
+  continue shopping, note, back link and breadcrumbs. Published at `/p/<id>/cart`.
+- **Checkout**: the button appears once the page's store has a payment
+  connection (`GET /v1/checkout/available`). Clicking it sends the shopper to
+  Stripe; they come back to `/p/<id>/checkout/success`, which waits for the
+  verified webhook before saying the order is paid.
+- **Checkout settings** in the builder link to the console's **Payments** page
+  (`?view=payments`) to connect a provider.
+
+Commerce is on by default in ISP; `COMMERCE_ENABLED=false` turns it off. Published routes ask
+`GET /v1/features` on the server before rendering: when it's off (or ISP doesn't
+answer), the Cart page option and checkout settings are hidden in the builder,
+saved Checkout buttons aren't shown, and the return pages say payment status is
+temporarily unavailable without suggesting another payment.
+
+Set up payments and read the full flow in [Checkout and Payments](../docs/checkout-payments.md).
+Orders are managed in the separate [Orders app](../orders/README.md).
+
 ## Pages on a pipeline
 
 Pick a pipeline under **Pipelines (a tab per source)** in the builder's source picker.
@@ -66,11 +92,12 @@ In code, the published page searches through a `SearchProvider`
 | Page storage + API (`/v1/pages`, table `site_pages`) | `backend/src/isp/routers/pages.py`, `models/page.py` |
 | Pipeline search (`/v1/pipelines/{ref}/search/public`) | `backend/src/isp/routers/pipelines.py` |
 | Sidebar link | `frontend/src/components/sources/SourcesSidebar.svelte` |
+| Carts, checkout, payments (`/v1/carts`, `/v1/checkout`, `/v1/payments/webhook`) | `backend/src/isp/routers/cart.py`, `checkout.py` |
 
 - **Editing** pages (`/v1/pages…`) needs the ISP login when `AUTH_ENABLED=true`.
 - **Published pages** read `GET /v1/pages/{id}/public` and search through the
-  public index or pipeline endpoints. None of these need a login, so shoppers
-  don't sign in.
+  public index or pipeline endpoints, and use the public cart and checkout
+  endpoints. None of these need a login, so shoppers don't sign in.
 - **Login hand-off**: ISP keeps its JWT in localStorage, which is per-origin. The
   sidebar link therefore passes it as `#isp_token=…` (a URL fragment is never sent
   to a server). The builder stores it and removes it from the address bar. If it is
@@ -101,7 +128,7 @@ npm test                                # vitest (tests/)
 | `PUBLIC_ISP_API_URL` | browser (build time) | `http://localhost:8001` |
 | `PUBLIC_ISP_UI_URL` | "Open ISP" link (build time) | `http://localhost:3001` |
 | `ISP_API_INTERNAL_URL` | server-side render of `/p/<id>` (runtime) | falls back to `PUBLIC_ISP_API_URL` |
-| `SITEBUILDER_URL` | **isp-api** — builds each page's public URL | `http://localhost:4321` |
+| `SITEBUILDER_URL` | **isp-api** — builds each page's public URL and Stripe return URLs | `http://localhost:4321` |
 | `PUBLIC_SITEBUILDER_URL` | **isp-ui** — sidebar link (build time) | `http://localhost:4321/builder` |
 
 ## Importing pages from the standalone builder
