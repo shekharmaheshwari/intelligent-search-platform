@@ -100,6 +100,11 @@ Routers delegate all business logic to `services/domain/`. They never touch the 
 | `extension_service.py` | Extension upsert, index assignment, enable/disable |
 | `analytics_service.py` | Search event storage and click-through rate queries |
 | `settings_service.py` | Embedding model selection, custom endpoint config, persistence in `app_settings` |
+| `cart_service.py` | Shopper carts bound to one store; lines with `line_id`; repricing from the index (`price_item`) |
+| `checkout_service.py` | Checkout: reprice, one currency, freeze the order, one attempt per cart version, provider session |
+| `order_service.py` | Verified webhooks → payment state; totals check (`needs_review`); events kept until their order is known |
+| `order_search.py` | Orders page search: text, status bucket, store, date range, sort, paging |
+| `payment_connection_service.py` | A store's payment provider; keys encrypted and write-only |
 
 ### Services — infrastructure layer (`services/infra/`)
 
@@ -114,6 +119,7 @@ Routers delegate all business logic to `services/domain/`. They never touch the 
 | `rest_connector.py` | Fetches documents from a REST API endpoint |
 | `sitemap_connector.py` | Crawls a sitemap XML and fetches page content |
 | `gsheet_connector.py` | Reads rows from a Google Sheet via the Sheets API |
+| `payments/` | Payment provider adapters behind one contract (`base.py`); `stripe.py` creates Checkout Sessions and verifies webhooks |
 
 ---
 
@@ -131,6 +137,9 @@ All tables are created idempotently by `init_db()`. No migration tool — new co
 | `search_events` | Every search impression and click event (used for analytics and future learning) |
 | `api_keys` | Per-index API key hashes (SHA-256, never plaintext) |
 | `deleted_splits` | Tombstones for ingest split keys — prevents re-indexing deleted document ranges |
+| `stores`, `carts`, `cart_items` | Stores (indexes belong to one); shopper carts bound to a store |
+| `payment_connections` | A store's payment provider, mode, encrypted keys and tax/shipping/currency rules |
+| `orders`, `order_lines`, `checkout_attempts`, `payment_events` | Frozen orders, provider sessions and verified webhook events — see [Checkout and Payments](checkout-payments.md) |
 
 ---
 
@@ -280,6 +289,8 @@ Svelte writable stores that hold global state. All mutations go through action m
 | `sources/DocumentTable.svelte` | Paginated document browser |
 | `extensions/ExtensionsPanel.svelte` | Extension library and per-index assignment |
 | `settings/SettingsPanel.svelte` | Embedding model selector, API key config |
+| `payments/PaymentsPage.svelte` | Payments page (sidebar): store, provider tabs (Stripe; UPI and Shopify Payments planned), Stripe setup guide, indexes → stores |
+| `sources/SourcesSidebar.svelte` | Sidebar; **Orders ↗** and **Site Builder ↗** open those apps in a new tab, handing over the login in the URL fragment |
 | `auth/LoginGate.svelte` | Wraps the whole app; transparent when auth is off |
 
 ---
@@ -322,6 +333,8 @@ Three connector types, all returning `list[dict]` that feed the same ingest pipe
 | PostgreSQL | 5432 | isp-db:5432 |
 | Redis | 6379 | isp-redis:6379 |
 | Vault | 8200 | isp-vault:8200 |
+| Site Builder | 4321 | isp-sitebuilder:4321 |
+| Orders app | 4323 | isp-orders:80 |
 
 ---
 

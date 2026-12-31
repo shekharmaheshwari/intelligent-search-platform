@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, it, expect } from 'vitest';
-import { siteBuilderUrl } from '../../../src/components/sources/SourcesSidebar.helpers';
+import { ordersAppUrl, siteBuilderUrl } from '../../../src/components/sources/SourcesSidebar.helpers';
 
 describe('siteBuilderUrl', () => {
   const base = 'http://localhost:4321/builder';
@@ -27,5 +27,14 @@ describe('siteBuilderUrl', () => {
     expect(url.searchParams.get('index')).toBe('id&x=1');
     expect(new URLSearchParams(url.hash.slice(1)).get('isp_token')).toBe('tok+/==');
     expect(url.pathname).toBe('/sitebuilder/builder');
+  });
+});
+
+describe('ordersAppUrl', () => {
+  it('opens the Orders app with the login in the fragment', () => {
+    expect(ordersAppUrl('http://localhost:4323/', null)).toBe('http://localhost:4323/');
+    const url = new URL(ordersAppUrl('http://localhost:4323/', 'a.b.c'));
+    expect(url.search).toBe('');
+    expect(new URLSearchParams(url.hash.slice(1)).get('isp_token')).toBe('a.b.c');
   });
 });

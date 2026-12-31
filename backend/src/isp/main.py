@@ -64,6 +64,8 @@ from isp.routers import pipeline_image_search as pipeline_image_router
 from isp.routers import affinity_public as affinity_public_router
 from isp.routers import pdp as pdp_router
 from isp.routers import cart as cart_router
+from isp.routers import features as features_router
+from isp import commerce
 from isp.routers import live_stock as live_stock_router
 from isp.routers import reindex_schedule as reindex_schedule_router
 from isp.routers import shopify_connector as shopify_connector_router
@@ -217,7 +219,9 @@ async def lifespan(app: FastAPI):
     query_boost_scheduler.start()     # per-index scheduled retrains; off via TRAINING_SCHEDULER_ENABLED=false
     from isp.services.domain.reindex import scheduler as reindex_scheduler
     reindex_scheduler.start()         # per-index scheduled reindexes; off via REINDEX_SCHEDULER_ENABLED=false
+    commerce.start_jobs()             # reconcile of unknown checkout outcomes, when commerce is on
     yield
+    await commerce.stop_jobs()
     await reindex_scheduler.stop()    # waits for an interrupted run to record its outcome
     query_boost_scheduler.stop()
     telemetry.stop()
@@ -280,6 +284,8 @@ app.include_router(pipeline_image_router.router, prefix="/v1")
 app.include_router(affinity_public_router.router, prefix="/v1")
 app.include_router(pdp_router.router, prefix="/v1")
 app.include_router(cart_router.router, prefix="/v1")
+app.include_router(features_router.router, prefix="/v1")
+commerce.include_routers(app)        # checkout, payments, stores, orders — only when COMMERCE_ENABLED=true
 app.include_router(live_stock_router.router, prefix="/v1")
 app.include_router(agent_setup_router.router)
 

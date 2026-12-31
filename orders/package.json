@@ -1,0 +1,25 @@
+{
+  "name": "isp-orders",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev --port 4323",
+    "build": "astro build",
+    "preview": "astro preview --port 4323",
+    "test": "vitest run",
+    "check": "svelte-check --threshold error"
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^5.7.0",
+    "astro": "^4.15.0",
+    "svelte": "^4.2.18"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^3.1.2",
+    "@testing-library/svelte": "^4.2.3",
+    "jsdom": "^29.1.1",
+    "svelte-check": "^3.8.6",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.9"
+  }
+}

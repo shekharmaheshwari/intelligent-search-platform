@@ -3,10 +3,11 @@
 /**
  * Messages between the builder and its preview iframe (/preview), same origin only.
  * builder → preview: the page config as edited (unsaved), and the selected section.
- * preview → builder: ready, a section the user clicked, and product page drags.
+ * preview → builder: ready, a section the user clicked, and product and cart page drags.
  */
 import type { PageConfig } from '../types.js';
 import type { PdpEdit } from '../pdp/pdpTypes.js';
+import type { LayoutEdit } from '../layout/layoutTypes.js';
 
 /** The product page preview: which product to draw ('null' = the search page). */
 export type ProductTarget = { indexId: string; docId: string } | null;
@@ -14,12 +15,15 @@ export type ProductTarget = { indexId: string; docId: string } | null;
 export type ToPreview =
   | { type: 'isp-preview:config'; config: PageConfig }
   | { type: 'isp-preview:selected'; id: string | null }
-  | { type: 'isp-preview:product'; target: ProductTarget };
+  | { type: 'isp-preview:product'; target: ProductTarget }
+  /** Draw the cart page (with a sample cart) instead of the search page. */
+  | { type: 'isp-preview:cart'; on: boolean };
 
 export type FromPreview =
   | { type: 'isp-preview:ready' }
   | { type: 'isp-preview:select'; id: string }
-  | { type: 'isp-preview:pdp-edit'; indexId: string; edit: PdpEdit };
+  | { type: 'isp-preview:pdp-edit'; indexId: string; edit: PdpEdit }
+  | { type: 'isp-preview:cart-edit'; edit: LayoutEdit };
 
 /** The message, if it is one of ours from this origin; otherwise null. */
 export function readMessage<T extends ToPreview | FromPreview>(e: MessageEvent, from: Window | null | undefined): T | null {

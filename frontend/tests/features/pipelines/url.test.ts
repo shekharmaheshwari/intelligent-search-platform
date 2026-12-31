@@ -31,4 +31,8 @@ describe('leaving the pipeline editor (Back/Forward)', () => {
     expect(leavesOpenPipeline(fresh, null, searchToState('?view=pipeline'))).toBe(false);
     expect(leavesOpenPipeline({ ...editing, view: 'settings' }, null, searchToState('?index=x'))).toBe(false);
   });
+
+  it('opens the Payments page (also linked from the Site Builder)', () => {
+    expect(searchToState('?view=payments')).toEqual({ view: 'payments', selectedIndexId: null });
+  });
 });

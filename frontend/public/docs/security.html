@@ -217,8 +217,9 @@ _SECRET_KEYS = [
 
       <h2 id="connector-secrets">Connector secrets</h2>
       <p>
-        Tokens saved with a connector — today the Shopify Admin API token — are stored in the index's connector
-        config in Postgres, <strong>encrypted</strong> as <code>enc:v1:&lt;Fernet token&gt;</code>
+        Tokens saved with a connector — the Shopify Admin API token — and payment provider keys (Stripe secret key
+        and webhook signing secret, saved on the console's Payments page) are stored in Postgres (the index's connector
+        config, or <code>payment_connections.secrets</code>), <strong>encrypted</strong> as <code>enc:v1:&lt;Fernet token&gt;</code>
         (<code>services/infra/connector_secrets.py</code>), and are <strong>never returned by the API</strong>:
         responses blank the value and add <code>access_token_saved: true</code>. Saving a connector without a new
         token keeps the saved one.
@@ -236,6 +237,7 @@ _SECRET_KEYS = [
 # with CONNECTOR_SECRET_KEY set to the NEW key, inside isp-api:
 python -m isp.services.infra.connector_secrets rotate --old-key &lt;previous key&gt;</code></pre>
       <p>
+        <code>rotate</code> re-encrypts connector tokens and payment keys together.
         Changing <code>CONNECTOR_SECRET_KEY</code> without rotating makes saved tokens unreadable; the next import
         fails with "A saved connector token can't be decrypted — enter the token again". Tokens saved before
         encryption existed still work and are encrypted the next time the connector is saved.

@@ -14,19 +14,20 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
-from isp.models.cart import MAX_LINES, MAX_QUANTITY, Cart, CartLine
+from isp.models.cart import MAX_LINES, MAX_QUANTITY, Cart, CartClaim, CartLine
+from isp.models.money import exponent, rescale, to_minor
 from isp.services.domain import index_service
 from isp.services.domain.pipeline.mapping import resolve_path
 from isp.models.live_stock import LiveStockResult
 from isp.services.infra import typesense_client as ts
 from isp.services.infra.database import get_pool
+from isp.services.domain import stock_fields
+from isp.services.domain.cart_scope import scope
 from isp.services.infra.live_stock import store as live_store
 from isp.services.infra.live_stock.lookup import LiveStockUnavailable, lookup as live_lookup
 
@@ -69,29 +70,10 @@ def valid_cart_id(cart_id: str) -> bool:
 
 # ── Pricing ──────────────────────────────────────────────────────────────────
 
-_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
-
-
 def to_cents(value: Any) -> int | None:
-    """``12.5`` / ``"12.50"`` / ``"$1,299.00"`` → cents; None when there is no usable price."""
-    if isinstance(value, list):
-        value = value[0] if value else None
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, (int, float)):
-        text = repr(value)
-    else:
-        m = _NUMBER.search(str(value).replace(",", ""))
-        if not m:
-            return None
-        text = m.group(0)
-    try:
-        amount = Decimal(text)
-    except InvalidOperation:
-        return None
-    if amount < 0:
-        return None
-    return int((amount * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    """``12.5`` / ``"12.50"`` / ``"$1,299.00"`` → hundredths; None when there is no usable price.
+    Live stock prices are read this way, then moved to the cart currency's minor unit."""
+    return to_minor(value, "USD")
 
 
 def _first_text(value: Any) -> str:
@@ -119,24 +101,49 @@ def _lookup(doc: dict, path: str) -> Any:
 
 
 def price_document(doc: dict, fields: CardFields, live: LiveStockResult | None = None,
-                   quantity: int = 1) -> Priced:
-    """Price and stock check for ``quantity`` of an item; live values win over the indexed ones."""
-    cents = live.price_cents if live and live.price_cents is not None else to_cents(_lookup(doc, fields.price))
+                   quantity: int = 1, default_currency: str = "", require_stock: bool = False) -> Priced:
+    """Price and stock check for ``quantity`` of an item; live values win over the indexed ones.
+
+    ``default_currency`` is the store's currency for items that carry none. It is
+    resolved *before* converting to minor units, so 100 with a JPY default is ¥100.
+    ``require_stock`` (checkout, stock policy "block"): only an explicit answer
+    counts — live availability/quantity, or an in_stock/available field — never
+    a missing field read as "available".
+    """
+    currency = ((live.currency if live else "") or str(doc.get("currency") or "") or default_currency).upper()[:3]
+    if live and live.price_cents is not None:
+        cents = rescale(live.price_cents, 2, exponent(currency))
+    else:
+        cents = to_minor(_lookup(doc, fields.price), currency)
     if cents is None:
         raise CartError(422, "This item has no price, so it can't be added to the cart")
-    available = live.available if live and live.available is not None else doc.get("in_stock", doc.get("available", True))
-    if available is False or (live and live.quantity == 0):
+    indexed = stock_fields.read(doc)
+    if require_stock and not _stock_confirmed(indexed, live):
+        raise CartError(409, "We can't confirm this item is in stock, so it can't be bought right now")
+    if live and live.available is not None:
+        available = live.available
+    else:
+        available = indexed.available is not False
+    left = live.quantity if live and live.quantity is not None else indexed.quantity
+    if not available or left == 0:
         raise CartError(409, "This item is out of stock")
-    if live and live.quantity is not None and quantity > live.quantity:
-        raise CartError(409, f"Only {live.quantity} available")
+    if left is not None and quantity > left:
+        raise CartError(409, f"Only {left} available")
     return Priced(
         unit_price_cents=cents,
-        currency=((live.currency if live else "") or str(doc.get("currency") or "")).upper()[:3],
+        currency=currency,
         title=_first_text(_lookup(doc, fields.title) or doc.get("title")),
         image=_first_text(_lookup(doc, fields.image) or doc.get("image")),
         url=_first_text(_lookup(doc, fields.url)) if fields.url else _first_text(doc.get("url")),
-        available_qty=live.quantity if live else None,
+        available_qty=left,
     )
+
+
+def _stock_confirmed(indexed: stock_fields.IndexedStock, live: LiveStockResult | None) -> bool:
+    """Whether stock is known explicitly (live answer, or a stock field in the index)."""
+    if live is not None and (live.available is not None or live.quantity is not None):
+        return True
+    return indexed.available is not None
 
 
 async def _page_card_fields(page_id: str, index_id: str) -> CardFields:
@@ -183,54 +190,74 @@ async def fetch_document(index_id: str, doc_id: str):
     return meta, doc
 
 
-async def _live(meta, doc_id: str, doc: dict) -> LiveStockResult | None:
-    """The store's real stock and price (``routers/live_stock.py``), or None to use the index."""
+async def _live(meta, doc_id: str, doc: dict, strict: bool = False) -> LiveStockResult | None:
+    """The store's real stock and price (``routers/live_stock.py``), or None to use the index.
+
+    ``strict`` (checkout with stock policy "block"): when live stock is set up
+    but can't be reached, refuse instead of falling back to the index.
+    """
     cfg = await live_store.get_config(meta.id)
     try:
-        return await live_lookup(meta.id, doc_id, doc, cfg, meta.connectors, to_cents)
+        return await live_lookup(meta.id, doc_id, doc, cfg, meta.connectors, to_cents, use_cache=not strict)
     except LiveStockUnavailable as exc:
         log.warning("Live stock lookup failed: index=%s error=%s", meta.id, exc)
-        if cfg.on_error == "refuse":
+        if strict or cfg.on_error == "refuse":
             raise CartError(503, "We can't confirm stock right now. Please try again.") from None
         return None
 
 
-async def price_item(page_id: str, index_id: str, doc_id: str, quantity: int = 1) -> Priced:
+async def price_item(page_id: str, index_id: str, doc_id: str, quantity: int = 1, strict: bool = False,
+                     default_currency: str = "") -> Priced:
     fields = await _page_card_fields(page_id, index_id)
     meta, doc = await fetch_document(index_id, doc_id)
-    return price_document(doc, fields, await _live(meta, doc_id, doc), quantity)
+    return price_document(doc, fields, await _live(meta, doc_id, doc, strict), quantity,
+                          default_currency=default_currency, require_stock=strict)
 
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 
-async def create_cart() -> Cart:
+# Store columns (carts.store_id/version, cart_items.line_id) exist only with commerce
+# on, so rows are read with SELECT * and .get(); writing them is cart_scope's job.
+
+async def create_cart(page_id: str | None = None) -> Cart:
+    """A new empty cart, bound to the page's store when a page is given (commerce on)."""
+    sc = scope()
+    store = await sc.store_for_page(page_id) if page_id else None
     pool = await get_pool()
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
         cart_id = await conn.fetchval("INSERT INTO carts DEFAULT VALUES RETURNING id")
-    return Cart(id=cart_id)
+        await sc.on_create(conn, cart_id, store)
+    return Cart(id=cart_id, store_id=store or "")
 
 
-async def get_cart(cart_id: str) -> Cart:
+def _line(r) -> CartLine:
+    return CartLine(line_id=str(r.get("line_id") or ""), index_id=r["index_id"], doc_id=r["doc_id"], page_id=r["page_id"],
+                    quantity=r["quantity"], unit_price_cents=r["unit_price_cents"],
+                    line_total_cents=r["unit_price_cents"] * r["quantity"], title=r["title"], image=r["image"], url=r["url"])
+
+
+async def get_cart(cart_id: str, conn=None) -> Cart:
     if not valid_cart_id(cart_id):
         raise CartError(404, "Cart not found")
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        cart = await conn.fetchrow("SELECT id, currency FROM carts WHERE id = $1", cart_id)
-        if not cart:
-            raise CartError(404, "Cart not found")
-        rows = await conn.fetch(
-            "SELECT * FROM cart_items WHERE cart_id = $1 ORDER BY added_at, doc_id", cart_id)
-    lines = [CartLine(index_id=r["index_id"], doc_id=r["doc_id"], page_id=r["page_id"], quantity=r["quantity"],
-                      unit_price_cents=r["unit_price_cents"], line_total_cents=r["unit_price_cents"] * r["quantity"],
-                      title=r["title"], image=r["image"], url=r["url"]) for r in rows]
-    return Cart(id=cart["id"], currency=cart["currency"], items=lines,
+    if conn is None:
+        pool = await get_pool()
+        async with pool.acquire() as c:
+            return await get_cart(cart_id, c)
+    cart = await conn.fetchrow("SELECT * FROM carts WHERE id = $1", cart_id)
+    if not cart:
+        raise CartError(404, "Cart not found")
+    rows = await conn.fetch("SELECT * FROM cart_items WHERE cart_id = $1 ORDER BY added_at, doc_id", cart_id)
+    lines = [_line(r) for r in rows]
+    return Cart(id=cart["id"], store_id=cart.get("store_id") or "", version=cart.get("version") or 0,
+                currency=cart["currency"],
+                currency_exponent=exponent(cart["currency"]), items=lines,
                 item_count=sum(line.quantity for line in lines),
                 subtotal_cents=sum(line.line_total_cents for line in lines))
 
 
 @asynccontextmanager
 async def _locked(cart_id: str):
-    """A transaction holding the cart's row lock; yields (connection, currency).
+    """A transaction holding the cart's row lock; yields (connection, currency, store id or None).
 
     Every change re-reads the cart inside this lock, so two requests for the
     same cart run one after the other instead of overwriting each other.
@@ -240,10 +267,10 @@ async def _locked(cart_id: str):
     pool = await get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
-            currency = await conn.fetchval("SELECT currency FROM carts WHERE id = $1 FOR UPDATE", cart_id)
-            if currency is None:
+            row = await conn.fetchrow("SELECT * FROM carts WHERE id = $1 FOR UPDATE", cart_id)
+            if row is None:
                 raise CartError(404, "Cart not found")
-            yield conn, currency
+            yield conn, row["currency"], row.get("store_id")
 
 
 def _check_currency(cart_currency: str, priced: Priced, only_line: bool) -> None:
@@ -255,8 +282,11 @@ def _check_currency(cart_currency: str, priced: Priced, only_line: bool) -> None
 async def add_item(cart_id: str, page_id: str, index_id: str, doc_id: str, quantity: int) -> Cart:
     """Add ``quantity`` of an item (adding to an existing line), re-pricing it from the index."""
     await get_cart(cart_id)                                   # 404 before any pricing work
+    sc = scope()
+    store = await sc.store_for_page(page_id)
     priced = await price_item(page_id, index_id, doc_id, quantity)
-    async with _locked(cart_id) as (conn, currency):
+    async with _locked(cart_id) as (conn, currency, cart_store):
+        await sc.before_add(conn, cart_id, cart_store, store)
         have = await conn.fetchval(
             "SELECT quantity FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
             cart_id, index_id, doc_id) or 0
@@ -281,7 +311,7 @@ async def set_quantity(cart_id: str, index_id: str, doc_id: str, quantity: int) 
     if quantity == 0:
         return await remove_item(cart_id, index_id, doc_id)
     priced = await price_item(line.page_id, index_id, doc_id, quantity)
-    async with _locked(cart_id) as (conn, currency):
+    async with _locked(cart_id) as (conn, currency, _store):
         still_there = await conn.fetchval(
             "SELECT 1 FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
             cart_id, index_id, doc_id)
@@ -294,13 +324,14 @@ async def set_quantity(cart_id: str, index_id: str, doc_id: str, quantity: int) 
 
 
 async def remove_item(cart_id: str, index_id: str, doc_id: str) -> Cart:
-    async with _locked(cart_id) as (conn, _currency):
+    async with _locked(cart_id) as (conn, _currency, _store):
         await conn.execute("DELETE FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
                            cart_id, index_id, doc_id)
         # An empty cart takes the currency of whatever is added next.
         await conn.execute(
             "UPDATE carts SET updated_at = now(), currency = CASE WHEN EXISTS "
             "(SELECT 1 FROM cart_items WHERE cart_id = $1) THEN currency ELSE '' END WHERE id = $1", cart_id)
+        await scope().changed(conn, cart_id)
     return await get_cart(cart_id)
 
 
@@ -320,3 +351,9 @@ async def _write_line(conn, cart_id: str, page_id: str, index_id: str, doc_id: s
         "UPDATE carts SET updated_at = now(), "
         "currency = CASE WHEN currency = '' OR $3 = 1 THEN $2 ELSE currency END WHERE id = $1",
         cart_id, p.currency, lines)
+    await scope().changed(conn, cart_id)
+
+
+async def claim_cart(cart_id: str, page_id: str) -> CartClaim:
+    """The browser's cart for a page's store (commerce on); without stores, the cart itself."""
+    return await scope().claim(cart_id, page_id)

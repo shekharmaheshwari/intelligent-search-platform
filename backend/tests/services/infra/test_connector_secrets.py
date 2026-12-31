@@ -182,6 +182,7 @@ async def test_rotate_re_encrypts_with_the_new_key(monkeypatch, key):
     from isp.services.domain import index_service
     monkeypatch.setattr(index_service, "list_indexes", list_indexes)
     monkeypatch.setattr(index_service, "update_index", update_index)
+    monkeypatch.setattr(cs, "_rotate_payment_keys", _no_payment_keys)
     monkeypatch.setenv(cs.ENV_KEY, Fernet.generate_key().decode())
 
     assert await cs.rotate(key) == 1
@@ -189,3 +190,44 @@ async def test_rotate_re_encrypts_with_the_new_key(monkeypatch, key):
     assert updated and new_sealed != old_sealed
     assert await cs.reveal(new_sealed) == TOKEN
     assert await cs.rotate(key) == 0                           # already rotated: nothing to do
+
+
+async def _no_payment_keys(_old):
+    return 0
+
+
+async def test_rotate_re_encrypts_payment_connection_keys(monkeypatch, key):
+    import json
+    old_sealed = await cs.seal("sk_test_x")
+    rows = {"c1": {"secret_key": old_sealed, "webhook_secret": ""}}
+
+    class Conn:
+        async def fetch(self, _sql):
+            return [{"id": k, "secrets": json.dumps(v)} for k, v in rows.items()]
+
+        async def execute(self, _sql, cid, secrets):
+            rows[cid] = json.loads(secrets)
+
+    class Acquire:
+        async def __aenter__(self):
+            return Conn()
+
+        async def __aexit__(self, *_):
+            return False
+
+    class Pool:
+        def acquire(self):
+            return Acquire()
+
+    async def get_pool():
+        return Pool()
+
+    from isp.services.infra import database
+    monkeypatch.setattr(database, "get_pool", get_pool)
+    monkeypatch.setenv(cs.ENV_KEY, Fernet.generate_key().decode())
+    cs.reset_key_cache()
+
+    assert await cs._rotate_payment_keys(Fernet(key.encode())) == 1
+    assert rows["c1"]["secret_key"] != old_sealed
+    assert await cs.reveal(rows["c1"]["secret_key"]) == "sk_test_x"
+    assert await cs._rotate_payment_keys(Fernet(key.encode())) == 0

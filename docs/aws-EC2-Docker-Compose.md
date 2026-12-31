@@ -26,6 +26,8 @@ EC2 Instance  (your server in AWS)
 
 **Key idea:** Only port 80 (HTTP) is open to the internet. All databases and search engines live inside a private Docker network — the outside world cannot reach them directly.
 
+> **Selling from pages (cart, checkout, orders).** `docker-compose.prod.yml` doesn't run the Site Builder (`sitebuilder`, :4321) or the Orders app (`orders`, :4323) yet — `docker-compose.yml` does. To sell on this server, keep `COMMERCE_ENABLED` on (the default; `false` turns selling off), add both services and route them through nginx, set `SITEBUILDER_URL` on isp-api to the public Site Builder URL (Stripe return URLs), build isp-ui with `PUBLIC_ORDERS_URL`, and make sure Stripe can reach `https://<your host>/v1/payments/webhook/<connection id>`. See [Checkout and Payments](checkout-payments.md).
+
 ---
 
 ## Prerequisites

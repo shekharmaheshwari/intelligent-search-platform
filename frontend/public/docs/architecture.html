@@ -275,12 +275,24 @@
           <tr><td><code>/v1/pages…</code></td><td>Create and edit pages (ISP login). Stored in the <code>site_pages</code> table as one JSON config per page.</td></tr>
           <tr><td><code>GET /v1/pages/{id}/public</code></td><td>The published page's config, read server-side when <code>/p/&lt;id&gt;</code> is rendered. No login.</td></tr>
           <tr><td>Public index endpoints</td><td>Search, facets, suggestions, AI overview, chat and image search — the same endpoints the PLP uses.</td></tr>
+          <tr><td>Public cart and checkout endpoints</td><td>Add to cart, the cart page and checkout (<code>/v1/carts…</code>, <code>/v1/checkout…</code>). No login.</td></tr>
           <tr><td>Public pipeline endpoints</td><td>Pages built on a <a href="pipelines.html" style="color:#7c6cf4">search pipeline</a> search every source in one call (<code>POST /v1/pipelines/{ref}/search/public</code>) and draw a tab per source.</td></tr>
         </tbody>
       </table>
       <p>
         The published page searches through a <code>SearchProvider</code> interface (<code>IndexSearchProvider</code> or
         <code>PipelineSearchProvider</code>), so the search controller doesn't depend on what the page is built on.
+      </p>
+
+      <h2>Payments page and Orders app</h2>
+      <p>
+        Selling is split so each part can grow on its own. The console's <strong>Payments</strong> page
+        (<code>frontend/src/components/payments/</code>) connects a store's provider, one tab per provider. The
+        <strong>Orders</strong> app (<code>orders/</code>, service <code>isp-orders</code>, port 4323) is a separate static
+        Astro + Svelte app, opened from the sidebar in a new tab like the Site Builder, with the same login hand-off.
+        In the backend, provider adapters sit behind one contract (<code>services/infra/payments/base.py</code>; Stripe today),
+        and only verified webhooks change an order's payment state. See
+        <a href="checkout.html" style="color:#7c6cf4">Cart, Checkout &amp; Payments</a>.
       </p>
 
       <!-- ── Search Pipelines ─────────────────────────────────────────── -->

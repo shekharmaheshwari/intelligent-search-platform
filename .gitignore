@@ -16,6 +16,7 @@ node_modules/
 frontend/dist/
 frontend/.astro/
 sitebuilder/.astro/
+orders/.astro/
 .npm/
 
 # Docker volumes

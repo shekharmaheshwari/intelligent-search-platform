@@ -244,6 +244,20 @@ CREATE TABLE search_pipeline_sources (
 - The tables are named `search_*` because some dev databases still hold unrelated `pipelines` / `pipeline_indexes` tables from an earlier experiment.
 - **`site_pages`** (Site Builder) has a nullable `pipeline_id` column → `search_pipelines(id) ON DELETE CASCADE`. Its `index_id` is nullable too, and the `site_pages_one_source` CHECK constraint requires exactly one of the two.
 
+### Commerce tables: stores, carts, payments and orders
+Cart, checkout and payments (see [Checkout and Payments](checkout-payments.md)). Created by `init_db` from `services/infra/cart_schema.py`, `store_schema.py` and `order_schema.py` (idempotent: `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`). Money is always an integer in the currency's minor unit (cents, whole yen, fils).
+
+| Table | Purpose and key columns |
+|---|---|
+| `stores` | What shoppers buy from. `id` (the `default` store is created on startup), `name`. `indexes.store_id` and `search_pipelines.store_id` reference it. |
+| `carts` | One shopper cart, bound to one store. `id`, `store_id`, `currency` (`''` until the first priced item), `version` (bumped on every change; one live checkout per version). |
+| `cart_items` | Lines: `line_id` (UUID), `page_id`, `index_id`, `doc_id`, `quantity`, `unit_price_cents`, `title`, `image`, `url`. |
+| `payment_connections` | A store's payment provider: `provider` (`stripe`), `mode` (`test`/`live`), `secrets` (JSONB, encrypted with `CONNECTOR_SECRET_KEY`, never returned), `settings` (tax, shipping, default currency, stock rule), `active`. One active connection per store. |
+| `orders` | Frozen at checkout: `store_id`, `connection_id`, `cart_id`, `cart_version`, `page_id`, `currency`, `rules` (the connection's settings at that moment), `items_amount`, `discount`, `tax_included`, `tax_added`, `shipping`, `total`, `provider_total`, `provider_payment_id`, `payment_status` (`none`/`authorized`/`paid`/`failed`/`partially_refunded`/`refunded`), `needs_review` + `review_reason`, `late_payment`, `cart_cleaned_at`. |
+| `order_lines` | The lines at the price charged: `line_id`, `index_id`, `doc_id`, `title`, `quantity`, `unit_price`. |
+| `checkout_attempts` | One provider session per order: `status` (`creating`/`unknown`/`open`/`failed_local`/`completed`/`expired`/`abandoned`), `request_key` (browser idempotency key), `provider_key` (stored before the provider call), `provider_session_id`, `redirect_url`, `account_ref` (hash of mode + key; a retry must match), `reconcile_tries`, `expires_at`. At most one live attempt per cart version. |
+| `payment_events` | Every verified webhook once (`connection_id`, `event_id` PK): `order_id`, `kind`, `payload` (no shopper PII), `applied` (`false` = arrived before its order was known; replayed later). |
+
 ---
 
 ## Slug and Intent Label

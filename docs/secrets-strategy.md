@@ -74,10 +74,12 @@ All secrets stored under the `isp/` path prefix:
 
 ### Connector secrets (stored in Postgres, encrypted)
 
-Tokens users save with a connector (today: the Shopify Admin API token) are not
+Tokens users save with a connector (the Shopify Admin API token) and payment
+provider keys (Stripe secret key and webhook signing secret, saved on the
+console's **Payments** page) are not
 deployment secrets, so they don't live in Vault/AWS. They are stored in the
-index's connector config, encrypted with Fernet as `enc:v1:<token>`, by
-`services/infra/connector_secrets.py`:
+index's connector config (or `payment_connections.secrets`), encrypted with
+Fernet as `enc:v1:<token>`, by `services/infra/connector_secrets.py`:
 
 - **Key:** `CONNECTOR_SECRET_KEY` (a Fernet key). It is in `_SECRET_KEYS`, so
   it can live in `.env`, Vault (`isp/CONNECTOR_SECRET_KEY`; `setup-secrets.sh`
@@ -89,9 +91,12 @@ index's connector config, encrypted with Fernet as `enc:v1:<token>`, by
   On save, `null` keeps the saved value, `""` removes it, anything else
   replaces it (`prepare()`).
 - **Decrypted only in memory** for the request to Shopify
-  (`shopify/connector.py::with_plain_token`).
+  (`shopify/connector.py::with_plain_token`) or Stripe (creating a Checkout
+  Session, verifying a webhook signature). Payment keys are never returned by
+  the API and never shown again in the UI.
 - **Rotation:** with `CONNECTOR_SECRET_KEY` set to the new key, run
   `python -m isp.services.infra.connector_secrets rotate --old-key <previous key>`.
+  It re-encrypts connector tokens and payment connection keys together.
 - Values saved before encryption existed are read as plaintext and encrypted on
   the next save.
 

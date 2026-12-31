@@ -4,15 +4,16 @@
 -->
 
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onMount } from 'svelte';
+  import { featuresStore, loadFeatures } from '../../lib/stores/features-store';
   import type { IndexMeta } from '../../lib/types';
-  import { connectorUrl, connectorType, shortUrl, filterIndexes, siteBuilderUrl } from './SourcesSidebar.helpers';
+  import { connectorUrl, connectorType, shortUrl, filterIndexes, siteBuilderUrl, ordersAppUrl } from './SourcesSidebar.helpers';
   import FilterBar from '../common/FilterBar.svelte';
 
   export let indexes: IndexMeta[] = [];
   export let selectedId: string | null = null;
 
-  const dispatch = createEventDispatcher<{ select: string; create: void; delete: string; agent: void; extensions: void; settings: void; analytics: void }>();
+  const dispatch = createEventDispatcher<{ select: string; create: void; delete: string; agent: void; extensions: void; settings: void; analytics: void; payments: void }>();
 
   let sourcesOpen = true;
   let searchQuery = '';
@@ -22,10 +23,21 @@
   /** Site Builder app (sitebuilder/), opened in a new tab. */
   const SITE_BUILDER_URL: string = import.meta.env.PUBLIC_SITEBUILDER_URL || 'http://localhost:4321/builder';
 
+  /** Orders app (orders/), opened in a new tab like the Site Builder. */
+  const ORDERS_URL: string = import.meta.env.PUBLIC_ORDERS_URL || 'http://localhost:4323/';
+
+  function ispToken(): string | null {
+    try { return localStorage.getItem('isp-auth-token'); } catch { return null; /* storage blocked */ }
+  }
+
   function openSiteBuilder() {
-    let token: string | null = null;
-    try { token = localStorage.getItem('isp-auth-token'); } catch { /* storage blocked */ }
-    window.open(siteBuilderUrl(SITE_BUILDER_URL, selectedId, token), '_blank', 'noopener');
+    window.open(siteBuilderUrl(SITE_BUILDER_URL, selectedId, ispToken()), '_blank', 'noopener');
+  }
+
+  onMount(() => { loadFeatures(); });      // Orders and Payments show only when ISP has commerce on
+
+  function openOrders() {
+    window.open(ordersAppUrl(ORDERS_URL, ispToken()), '_blank', 'noopener');
   }
 </script>
 
@@ -114,12 +126,22 @@
     <button class="footer-link" on:click={() => dispatch('analytics')}>
       <span class="footer-icon">📊</span> Analytics
     </button>
+    {#if $featuresStore.commerce}
+      <button class="footer-link" on:click={openOrders}>
+        <span class="footer-icon">🧾</span> Orders <span class="footer-ext" aria-hidden="true">↗</span>
+      </button>
+    {/if}
     <button class="footer-link" on:click={() => dispatch('extensions')}>
       <span class="footer-icon">⚙</span> Extensions
     </button>
     <button class="footer-link" on:click={() => dispatch('settings')}>
       <span class="footer-icon">⚒</span> Settings
     </button>
+    {#if $featuresStore.commerce}
+      <button class="footer-link" on:click={() => dispatch('payments')}>
+        <span class="footer-icon">💳</span> Payments
+      </button>
+    {/if}
     <button class="footer-link" on:click={openSiteBuilder}
             title="Build a storefront search page on {selectedId ? 'this source' : 'a source'} — opens in a new tab">
       <span class="footer-icon">▦</span> Site Builder <span class="footer-ext" aria-hidden="true">↗</span>
@@ -162,6 +184,7 @@
     text-align: left;
     transition: background 0.1s, color 0.1s;
   }
+  a.footer-link { text-decoration: none; box-sizing: border-box; }
   .footer-link:hover { background: var(--bg-3); color: var(--text-3); }
   .footer-icon { font-size: 13px; }
   .footer-ext  { margin-left: auto; font-size: 11px; opacity: 0.6; }

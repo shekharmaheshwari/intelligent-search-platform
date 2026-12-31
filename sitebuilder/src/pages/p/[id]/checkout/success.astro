@@ -1,0 +1,40 @@
+---
+// Copyright 2026 Shekhar Maheshwari
+// SPDX-License-Identifier: Apache-2.0
+// Where the payment page sends the shopper back: /p/{page}/checkout/success?a={attemptId}.
+// It only reads the order's status from ISP; it never marks a payment done or cancelled.
+import CheckoutResult from '../../../../components/renderer/cart/CheckoutResult.svelte';
+import { fontHref, safeColor } from '../../../../lib/helpers/themeHelper';
+import { serverFeatures } from '../../../../lib/features/serverFeatures';
+
+const { id } = Astro.params;
+const attemptId = Astro.url.searchParams.get('a') ?? '';
+const API = process.env.ISP_API_INTERNAL_URL || import.meta.env.PUBLIC_ISP_API_URL || 'http://localhost:8001';
+let config: any = null;
+let pageId = '';
+try {
+  const res = await fetch(`${API}/v1/pages/${encodeURIComponent(id ?? '')}/public`);
+  if (res.ok) { const r = await res.json(); config = r.config; pageId = r.id; }
+} catch { /* shown as a plain page */ }
+if (!config) Astro.response.status = 404;
+// Off unless ISP clearly says on: then payment status can't be read, and the page says so.
+const commerce = config ? (await serverFeatures(API)).commerce : false;
+const fontUrl = config ? fontHref(config.theme?.font) : null;
+const bodyBg = config ? safeColor(config.theme?.background, '#f7f7f9') : '';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>{config ? config.page_title : 'Checkout'}</title>
+  {fontUrl && <link rel="stylesheet" href={fontUrl} />}
+  <style>*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: system-ui, sans-serif; }</style>
+</head>
+<body style={bodyBg ? `background:${bodyBg}` : undefined}>
+  {config
+    ? <CheckoutResult config={config} pageId={pageId} attemptId={attemptId} kind="success" {commerce} client:load />
+    : <p style="padding:40px;color:#dc2626">Page not found</p>}
+</body>
+</html>

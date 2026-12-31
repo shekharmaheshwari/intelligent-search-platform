@@ -25,6 +25,7 @@
     - [10.4 Extensions Router](#104-extensions-router-v1extensions)
     - [10.5 Search Router](#105-search-router)
     - [10.6 Training Router](#106-training-router-v1training)
+    - [10.7 Cart, Checkout, Payments and Orders Routers](#107-cart-checkout-payments-and-orders-routers)
 11. [Backend — Services](#11-backend--services)
     - [11.1 Database Service](#111-database-service)
     - [11.2 Typesense Client](#112-typesense-client)
@@ -63,6 +64,7 @@
     - [16.3 Rebuild with Extension Pipeline](#163-rebuild-with-extension-pipeline)
     - [16.4 Hybrid Search](#164-hybrid-search)
     - [16.5 Scheduled Batch Learning](#165-scheduled-batch-learning)
+    - [16.6 Checkout and Payment](#166-checkout-and-payment)
 17. [Extension System](#17-extension-system)
 18. [API Reference](#18-api-reference)
 19. [Deployment](#19-deployment)
@@ -79,6 +81,7 @@
 - Serves **hybrid search** (lexical BM25 + semantic cosine similarity, merged with Reciprocal Rank Fusion).
 - Exposes a **management UI** built with Astro + Svelte for adding sources, triggering rebuilds, and browsing indexed content.
 - Runs a **JavaScript V8 extension pipeline** (via PyMiniRacer) that transforms raw documents before indexing — enabling field normalisation, URL construction, price extraction, and other enrichment without modifying the ingestion core.
+- Lets published Site Builder pages **sell**: a cart per store, a designable cart page, Stripe checkout with verified webhooks, a **Payments** page in the console (a tab per provider) and a separate **Orders** app with search, filters and receipts. See [Checkout and Payments](docs/checkout-payments.md).
 - Powers the **Product Listing Page (PLP)** product search via a dedicated `/v1/catalog` API that dynamically searches all `isp_*` collections (rather than a single shared `catalog` collection), merging results with Reciprocal Rank Fusion and applying editorial score boosts for featured / high-popularity items.
 
 ---
@@ -376,6 +379,20 @@ Cache of product-image vectors for image search, so rebuilds only embed new or c
 | `vec` | REAL[] | The image vector |
 | `created_at` | TIMESTAMPTZ | When it was embedded |
 
+### Commerce tables: stores, carts, payments and orders
+Cart, checkout and payments (see [Checkout and Payments](docs/checkout-payments.md)). Created by `init_db` from `services/infra/cart_schema.py`, `store_schema.py` and `order_schema.py` (idempotent: `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`). Money is always an integer in the currency's minor unit (cents, whole yen, fils).
+
+| Table | Purpose and key columns |
+|---|---|
+| `stores` | What shoppers buy from. `id` (the `default` store is created on startup), `name`. `indexes.store_id` and `search_pipelines.store_id` reference it. |
+| `carts` | One shopper cart, bound to one store. `id`, `store_id`, `currency` (`''` until the first priced item), `version` (bumped on every change; one live checkout per version). |
+| `cart_items` | Lines: `line_id` (UUID), `page_id`, `index_id`, `doc_id`, `quantity`, `unit_price_cents`, `title`, `image`, `url`. |
+| `payment_connections` | A store's payment provider: `provider` (`stripe`), `mode` (`test`/`live`), `secrets` (JSONB, encrypted with `CONNECTOR_SECRET_KEY`, never returned), `settings` (tax, shipping, default currency, stock rule), `active`. One active connection per store. |
+| `orders` | Frozen at checkout: `store_id`, `connection_id`, `cart_id`, `cart_version`, `page_id`, `currency`, `rules` (the connection's settings at that moment), `items_amount`, `discount`, `tax_included`, `tax_added`, `shipping`, `total`, `provider_total`, `provider_payment_id`, `payment_status` (`none`/`authorized`/`paid`/`failed`/`partially_refunded`/`refunded`), `needs_review` + `review_reason`, `late_payment`, `cart_cleaned_at`. |
+| `order_lines` | The lines at the price charged: `line_id`, `index_id`, `doc_id`, `title`, `quantity`, `unit_price`. |
+| `checkout_attempts` | One provider session per order: `status` (`creating`/`unknown`/`open`/`failed_local`/`completed`/`expired`/`abandoned`), `request_key` (browser idempotency key), `provider_key` (stored before the provider call), `provider_session_id`, `redirect_url`, `account_ref` (hash of mode + key; a retry must match), `reconcile_tries`, `expires_at`. At most one live attempt per cart version. |
+| `payment_events` | Every verified webhook once (`connection_id`, `event_id` PK): `order_id`, `kind`, `payload` (no shopper PII), `applied` (`false` = arrived before its order was known; replayed later). |
+
 ---
 
 ## 7. Backend — Application Entry Point
@@ -669,6 +686,24 @@ The query-boost routes return `404` for an unknown index.
 - `trained`: a new model was published.
 - `superseded`: the model was deleted or replaced during the run, so the result was discarded.
 - `trained: false` with neither flag: too little traffic, and the previous model is kept.
+
+### 10.7 Cart, Checkout, Payments and Orders Routers
+
+Files: `routers/cart.py`, `checkout.py`, `stores.py`, `payment_connections.py`, `orders.py`. Shopper routes are public; admin routes need a login when `AUTH_ENABLED=true`; the webhook is verified by its signature.
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/v1/carts` · GET `/v1/carts/{id}` | public | Create / read a cart (bound to one store) |
+| POST / PATCH / DELETE | `/v1/carts/{id}/items` | public | Add, change, remove lines |
+| POST | `/v1/carts/{id}/claim` | public | Bind or split a cart saved before stores existed |
+| POST | `/v1/carts/{id}/checkout` | public | Reprice, freeze an order, open the provider session (idempotent) |
+| GET | `/v1/checkout/available?page_id=` | public | Whether checkout is ready for a page |
+| GET | `/v1/checkout/attempts/{id}`, `/order` | public | Status for the return page (read-only) |
+| POST | `/v1/payments/webhook/{connection_id}` | signature | Provider events → payment state |
+| GET / POST | `/v1/stores` · PUT `/v1/stores/indexes/{id}` | admin | Stores; move an index to a store |
+| GET / POST / PATCH / DELETE | `/v1/payment-connections` | admin | A store's payment provider (keys write-only) |
+| GET | `/v1/orders`, `/v1/orders/{id}` | admin | List / read orders |
+| GET | `/v1/orders/search` | admin | `q`, `status` (all, pending, authorized, paid, failed, refunded, review, late), `store_id`, `since`, `until`, `sort`, `offset`, `limit` ≤ 100 |
 
 ---
 
@@ -1546,6 +1581,25 @@ lifespan → query_boost_scheduler.start()          (unless TRAINING_SCHEDULER_E
 ```
 
 Search picks up a newly published model within 60 s (`store.CACHE_TTL_SECONDS`).
+
+### 16.6 Checkout and Payment
+
+```
+Shopper clicks Checkout on /p/<id>/cart
+  → POST /v1/carts/{id}/checkout  (idempotency key kept by the browser)
+      → reprice every line from the index; one currency for the whole order
+      → freeze order + lines + attempt (rules and account frozen) under the cart lock
+      → store provider idempotency key → create Stripe Checkout Session (closes in 60 min)
+      → timeout / 5xx = unknown → background reconcile, never a second session
+  → shopper pays on Stripe → /p/<id>/checkout/success polls the attempt's order
+Stripe → POST /v1/payments/webhook/{connection}
+      → verify signature → record event once → payment state (none → authorized → paid …)
+      → check Stripe totals against the frozen order (needs_review on mismatch)
+      → on paid: remove purchased quantities from the cart exactly once
+Admin → Orders app (:4323) → GET /v1/orders/search → details, receipt
+```
+
+Full rules and states: [Checkout and Payments](docs/checkout-payments.md).
 
 ---
 

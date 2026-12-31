@@ -3,16 +3,20 @@
   SPDX-License-Identifier: Apache-2.0
 
   Cart icon for the page header: item count, and a small cart panel to change
-  quantities or remove items. The full cart page comes later.
+  quantities or remove items, and a link to the cart page.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { cart, cartOpen, loadCart, changeQuantity, removeFromCart, formatMoney } from '../../lib/cart/cartStore.js';
+  import { cartHrefFromPath } from '../../lib/cartpage/cartLinks.js';
 
   let error = '';
   let root: HTMLElement;
+  /** The cart page; '' in the builder preview or off a published page. */
+  let cartPage = '';
 
   onMount(() => {
+    cartPage = cartHrefFromPath(window.location.pathname);
     loadCart();
     const close = (e: MouseEvent) => { if ($cartOpen && root && !root.contains(e.target as Node)) cartOpen.set(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cartOpen.set(false); };
@@ -69,6 +73,7 @@
         </ul>
         <div class="cart-sub"><span>Subtotal</span><strong>{formatMoney($cart.subtotal_cents, currency)}</strong></div>
         <p class="cart-note">Tax and shipping are calculated at checkout.</p>
+        {#if cartPage}<a class="cart-view" href={cartPage}>View cart</a>{/if}
       {/if}
       {#if error}<p class="cart-err" role="alert">{error}</p>{/if}
     </div>
@@ -87,6 +92,8 @@
                 max-height: 70vh; overflow-y: auto; padding: 14px; background: var(--surface, #fff);
                 color: var(--text, #111827); border: 1px solid var(--border, #e7e7ec); border-radius: 12px;
                 box-shadow: 0 16px 40px #11182722; text-align: left; }
+  .cart-view { display: block; margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--accent, #6366f1);
+               color: #fff; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
   .cart-empty { margin: 8px 0; font-size: 13px; color: var(--text-muted, #6b7280); }
   .cart-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
   .cart-line { display: flex; gap: 10px; }

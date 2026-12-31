@@ -10,6 +10,7 @@
   import ViewToggle      from './ViewToggle.svelte';
   import PageKindToggle  from './pdp/PageKindToggle.svelte';
   import PdpDesignerPanel from './pdp/PdpDesignerPanel.svelte';
+  import CartDesignerPanel from './cart/CartDesignerPanel.svelte';
   import { pageKind } from '../../lib/pdp/pdpStore.js';
   import { restorePdpView, syncPdpViewToUrl } from '../../lib/pdp/pdpUrl.js';
   import { builderView, showPreview } from '../../lib/stores/previewStore.js';
@@ -29,6 +30,7 @@
   // The product page needs something to search; without a source, design the search page.
   $: if (!choiceValue($config)) pageKind.set('search');
   $: designingProduct = $pageKind === 'product' && !!choiceValue($config);
+  $: designingCart = $pageKind === 'cart' && !!choiceValue($config);
 
   let pages:      PageRecord[] = [];
   let showPages   = false;
@@ -57,7 +59,7 @@
       await ctrlSourceChange({ kind: 'index', id: index });
     }
     if (choiceValue($config)) showPreview();
-    // A refresh on the product page view opens it again (?view=product).
+    // A refresh on the product or cart page view opens it again (?view=product / ?view=cart).
     if (choiceValue($config)) restorePdpView();
     stopUrlSync = syncPdpViewToUrl();
   });
@@ -193,6 +195,9 @@
     {#if designingProduct}
       <PreviewPane />
       <PdpDesignerPanel />
+    {:else if designingCart}
+      <PreviewPane />
+      <CartDesignerPanel />
     {:else}
       {#if $builderView === 'preview' && choiceValue($config)}<PreviewPane />{:else}<Canvas />{/if}
       <PropertiesPanel />

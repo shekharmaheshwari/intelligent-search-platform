@@ -7,9 +7,9 @@ import { config, pipelineTabs } from '../stores/builderStore.js';
 import { designFor, designIndexId } from './pdpDesign.js';
 import type { PdpSource } from './pdpRepository.js';
 
-export type PageKind = 'search' | 'product';
+export type PageKind = 'search' | 'product' | 'cart';
 
-/** Which page the builder designs: the search page or the product page. */
+/** Which page the builder designs: the search page, the product page or the cart page. */
 export const pageKind = writable<PageKind>('search');
 /** Pipeline pages: the source tab whose product page is designed. */
 export const pdpTab = writable<string>('');

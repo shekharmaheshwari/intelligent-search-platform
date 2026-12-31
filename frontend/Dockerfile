@@ -13,6 +13,12 @@ ENV PUBLIC_API_URL=$PUBLIC_API_URL
 # Site Builder (sitebuilder/) — opened from the sidebar in a new tab
 ARG PUBLIC_SITEBUILDER_URL=http://localhost:4321/builder
 ENV PUBLIC_SITEBUILDER_URL=$PUBLIC_SITEBUILDER_URL
+# Orders app (orders/) — opened from the sidebar in a new tab
+ARG PUBLIC_ORDERS_URL=http://localhost:4323/
+ENV PUBLIC_ORDERS_URL=$PUBLIC_ORDERS_URL
+# Commerce shows only when isp-api has COMMERCE_ENABLED=true; "false" here hides it regardless.
+ARG PUBLIC_COMMERCE_ENABLED=
+ENV PUBLIC_COMMERCE_ENABLED=$PUBLIC_COMMERCE_ENABLED
 RUN npm run build
 
 FROM nginx:alpine

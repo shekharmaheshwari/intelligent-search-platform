@@ -1,0 +1,33 @@
+/* Orders page: status badges and form controls shared by its components. */
+.ord-badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; margin-right: 4px; background: #eee; white-space: nowrap; }
+.ord-badge.paid { background: #e6f4ea; color: #137333; }
+.ord-badge.failed { background: #fce8e6; color: #b3261e; }
+.ord-badge.authorized { background: #e8f0fe; color: #1a56c4; }
+.ord-badge.review, .ord-badge.late { background: #fef7e0; color: #8a5a00; }
+.ord-badge.refunded { background: #e8eaed; }
+.ord-input {
+  height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-2, #ccc);
+  border-radius: 8px; font: inherit; font-size: 14px; color: inherit; background: var(--bg-1, #fff);
+}
+.ord-btn {
+  height: 36px; padding: 0 14px; border: 1px solid var(--border-2, #ccc); border-radius: 8px;
+  background: var(--bg-1, #fff); color: inherit; font: inherit; font-size: 13px; cursor: pointer;
+}
+.ord-btn:hover:not(:disabled) { border-color: var(--text-6, #999); }
+.ord-btn:disabled { opacity: .5; cursor: default; }
+/* Shared dropdown style for the Orders page. */
+.pay-select {
+  height: 40px; min-width: 140px; box-sizing: border-box; padding: 0 36px 0 12px;
+  border: 1px solid var(--border-2, #ccc); border-radius: 8px; color: inherit; font: inherit; font-size: 14px;
+  text-align: left; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: var(--bg-1, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23666' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+.pay-select:hover { border-color: var(--text-6, #999); }
+
+/* Printing: only the receipt is printed; on screen it stays hidden. */
+.print-area { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { display: block; position: absolute; inset: 0 auto auto 0; width: 100%; padding: 0 8mm; }
+}

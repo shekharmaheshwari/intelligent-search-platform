@@ -15,11 +15,15 @@ Route protection rules (evaluated in order):
      GET /v1/pages/{id}/public                       → open (published Site Builder page config)
      POST /v1/pipelines/{id}/search/public           → open (pipeline search)
      GET  /v1/pipelines/{id}/public                  → open (pipeline tabs for a storefront)
+     /v1/carts…, POST /v1/carts/{id}/checkout         → open (shoppers; the cart id is the key)
+     GET  /v1/checkout/available, /attempts/{id}[/order] → open (shoppers; the attempt id is the key)
+     POST /v1/payments/webhook/{connection_id}       → open (verified by the provider's signature)
      GET  /v1/indexes/{id}/products/{doc_id}         → open (product details page; enabled fields only)
      /v1/pipelines/{id}/search/image/public          → open (pipeline image search; rate limited per IP)
      Future: enforce X-Api-Key here when API key management UI is built.
-  5. /v1/*                                           → JWT required (Bearer header)
-  6. Everything else                                 → open
+  5. Commerce admin APIs while COMMERCE_ENABLED=false → 404 (not served)
+  6. /v1/*                                           → JWT required (Bearer header)
+  7. Everything else                                 → open
 
 No existing router or handler is modified.  This middleware is registered in
 ``main.py`` only when ``settings.auth_enabled`` is True.
@@ -32,6 +36,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from isp import commerce
 from isp.auth.jwt_utils import verify_token
 
 log = logging.getLogger(__name__)
@@ -58,12 +63,16 @@ _CHAT_PUBLIC    = re.compile(r"^/v1/indexes/[^/]+/chat$")   # PLP-facing, called
 _OVERVIEW_PUBLIC = re.compile(r"^/v1/indexes/[^/]+/search/overview$")
 # Published Site Builder page config — read-only, shoppers have no ISP login
 _PAGE_PUBLIC     = re.compile(r"^/v1/pages/[^/]+/public$")
+_FEATURES_PUBLIC = "/v1/features"      # which optional features are on (every UI asks)
 # Pipelines: shopper search (POST) and the tab list a storefront renders (GET)
 _PIPELINE_SEARCH_PUBLIC = re.compile(r"^/v1/pipelines/[^/]+/search/public$")
 _PIPELINE_PUBLIC        = re.compile(r"^/v1/pipelines/[^/]+/public$")
 _PIPELINE_IMAGE_PUBLIC  = re.compile(r"^/v1/pipelines/[^/]+/search/image/public$")
 # Shopping carts — shoppers have no ISP login; the random cart id is the key
-_CART_PUBLIC = re.compile(r"^/v1/carts(/[^/]+(/items)?)?$")
+_CART_PUBLIC = re.compile(r"^/v1/carts(/[^/]+(/items|/claim|/checkout)?)?$")
+# Checkout for shoppers (attempt id is the key) and payment webhooks (verified by signature).
+_CHECKOUT_PUBLIC = re.compile(r"^/v1/checkout/(available|attempts/[^/]+(/order)?)$")
+_WEBHOOK_PUBLIC = re.compile(r"^/v1/payments/webhook/[^/]+$")
 
 
 def _extract_token(request: Request) -> str | None:
@@ -95,7 +104,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 or _CHAT_PUBLIC.match(path) or _OVERVIEW_PUBLIC.match(path)):
             return await call_next(request)
 
-        if request.method == "GET" and (_PAGE_PUBLIC.match(path) or _AFFINITY_PUBLIC.match(path)
+        if request.method == "GET" and (path == _FEATURES_PUBLIC or _PAGE_PUBLIC.match(path) or _AFFINITY_PUBLIC.match(path)
                                         or _PRODUCT_PUBLIC.match(path)):
             return await call_next(request)
 
@@ -106,6 +115,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         if _CART_PUBLIC.match(path):
             return await call_next(request)
+
+        if ((request.method == "GET" and _CHECKOUT_PUBLIC.match(path))
+                or (request.method == "POST" and _WEBHOOK_PUBLIC.match(path))):
+            return await call_next(request)
+
+        # Commerce off: its admin APIs don't exist, so 404 before asking for a login
+        if commerce.is_off_path(path):
+            return JSONResponse({"detail": "Not Found"}, status_code=404,
+                                headers={"Access-Control-Allow-Origin": "*"})
 
         # Admin routes — JWT
         if path.startswith("/v1/"):

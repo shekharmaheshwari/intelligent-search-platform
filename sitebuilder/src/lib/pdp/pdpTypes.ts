@@ -22,48 +22,18 @@ export interface PdpPlacement {
   label: string;
 }
 
-/** One box in a cell: items top to bottom, optionally drawn as a card. */
-export interface PdpBox {
-  /** Field names (or CART_ITEM), top to bottom. */
-  items: string[];
-  /** Drawn as a card. */
-  boxed: boolean;
-  /** Items line up left, centre or right ('start' when not set). */
-  align?: PdpAlign;
-}
+import type { CellRef, LayoutAlign, LayoutBox, LayoutCell, LayoutLook, LayoutRow, LayoutEdit, LookRef } from '../layout/layoutTypes.js';
 
-export type PdpAlign = 'start' | 'center' | 'end';
+export type { CellRef, LookRef } from '../layout/layoutTypes.js';
+export { GRID } from '../layout/layoutTypes.js';
 
-export interface PdpCell extends PdpLook {
-  /** Percent of the row; a row's cells add up to 100. */
-  width: number;
-  /** Boxes stacked top to bottom (1–GRID.maxBoxes). */
-  boxes: PdpBox[];
-}
+/** The product page grid is the shared layout grid (layout/layoutTypes.ts). */
+export type PdpBox = LayoutBox;
+export type PdpAlign = LayoutAlign;
+export type PdpCell = LayoutCell;
+export type PdpRow = LayoutRow;
+export type PdpLook = LayoutLook;
 
-export interface PdpRow extends PdpLook { cells: PdpCell[] }
-
-/**
- * How a row, cell or component looks (pdpLook.ts). Every key is optional;
- * unset means the theme's default. Rows and cells carry it on themselves,
- * components in PdpDesign.looks.
- */
-export interface PdpLook {
-  /** px */
-  pad?: number; margin?: number; gap?: number; radius?: number; font_size?: number; min_height?: number;
-  /** % of the box (components). Not `width`: a cell's width is its column. */
-  item_width?: number;
-  /** #rgb or #rrggbb */
-  color?: string; bg?: string;
-  align?: 'start' | 'center' | 'end';
-  valign?: 'start' | 'center' | 'end';
-  /** Tablet and mobile changes to these values (pdpResponsive.ts). Here 0 and 'start' are values, not "unset". */
-  tablet?: PdpLook;
-  mobile?: PdpLook;
-}
-
-/** What a ⚙ in the preview opened. */
-export type LookRef = { kind: 'row'; row: number } | { kind: 'cell'; row: number; cell: number } | { kind: 'item'; id: string };
 
 export interface PdpDesign {
   /** Cards open this product page instead of the quick view or the store link. */
@@ -85,15 +55,9 @@ export interface PdpDesign {
   footer:      boolean;
 }
 
-/** A box's address in the grid. */
-export interface CellRef { row: number; cell: number; box: number }
 
 /** A change made by dragging in the builder preview. */
-export type PdpEdit =
-  | { kind: 'place'; id: string; to: CellRef; before: string | null }
-  | { kind: 'width'; row: number; cell: number; width: number }
-  | { kind: 'remove'; id: string }
-  | { kind: 'settings'; target: LookRef };
+export type PdpEdit = LayoutEdit;
 
 /** A field the index's product API returns (from ISP's PDP tab). */
 export interface PdpSourceField {
@@ -123,7 +87,6 @@ export const PAGE_ITEMS: { id: string; label: string }[] = [
   { id: CART_ITEM, label: 'Add to cart' },
 ];
 export const isPageItem = (id: string) => PAGE_ITEMS.some(i => i.id === id);
-export const GRID = { maxRows: 12, maxCells: 4, maxBoxes: 4, minWidth: 10 };
 
 export type PdpPreset = 'image-left' | 'image-right' | 'stacked' | 'three-column';
 export const PRESETS: { key: PdpPreset; label: string }[] = [

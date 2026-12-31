@@ -36,4 +36,11 @@ describe('product page view in the builder URL', () => {
     expect(window.location.search).toBe('?page=p1');
     stop();
   });
+
+  it('keeps the cart page view in the URL and opens it again', () => {
+    expect(urlWithPdpView(BASE, 'cart', 'tab1')).toBe(`${BASE}&view=cart`);
+    history.replaceState(null, '', `${BASE}&view=cart`);
+    restorePdpView();
+    expect(get(pageKind)).toBe('cart');
+  });
 });

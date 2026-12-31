@@ -72,12 +72,15 @@ def _source_columns(cfg: PageConfig) -> tuple[str | None, str | None]:
 
 
 async def _with_css(cfg: PageConfig) -> PageConfig:
-    """Compile the page's custom CSS, and its product pages' (per tab on a
-    pipeline page), from source; client-sent compiled CSS is never kept."""
+    """Compile the page's custom CSS, its product pages' (per tab on a pipeline
+    page) and its cart page's, from source; client-sent compiled CSS is never kept."""
     css = await asyncio.to_thread(compiled_css, cfg.custom_css, "page")
     update: dict = {"custom_css": css}
     if cfg.pdp is not None:
         update["pdp"] = await _pdp_with_css(cfg.pdp)
+    if cfg.cart_page is not None:
+        cart_css = await asyncio.to_thread(compiled_css, cfg.cart_page.custom_css, "page")
+        update["cart_page"] = cfg.cart_page.model_copy(update={"custom_css": cart_css})
     if cfg.tabs:
         tabs = {}
         for key, tab in cfg.tabs.items():
