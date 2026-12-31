@@ -20,18 +20,25 @@ in `backend/.env` and restart isp-api (you can also stop the Orders app:
 | Published cart page | lines work; no Checkout button, "Checkout isn't available right now" | Checkout button |
 | Return pages (`/checkout/success`, `/checkout/cancel`) | "Payment status is temporarily unavailable … please don't pay again" | live order status |
 | Orders app | "Commerce is turned off" | orders |
-| Carts (add, change, remove, claim), search, PDP, pages | work | work |
+| Carts (add, change, remove, claim), search, PDP, pages | work, with no store | work, one store per cart |
 | Pipelines with indexes from different stores | allowed | refused |
+| Commerce tables and columns (stores, orders, `store_id`, `line_id`, `version`) | not created, never read or written | created on start |
 
 **ISP decides.** Every UI asks `GET /v1/features` and treats loading, errors
 and timeouts as off. Published Site Builder routes ask on the server before
 rendering, so the first response is already right. The console build can only
 hide more: `PUBLIC_COMMERCE_ENABLED=false` hides commerce whatever ISP says.
 
-**Database.** The commerce tables and columns are created whether commerce is
-on or off (additive). Steps that touch existing rows run under a Postgres
-advisory lock (several instances take turns), in batches that resume after an
-interruption: foreign keys are added `NOT VALID` and validated separately,
+**Fully separate.** Off, nothing commerce runs: no routes, no job, no schema,
+and carts take the plain path (`cart_scope.PlainScope`; on, `cart_store_scope.StoreScope`).
+Turning it on later creates and migrates everything on the next start; turning
+it off again leaves what exists in place, unused. Checkout re-checks every
+line's store before charging, so carts changed while off can't be charged to
+the wrong store. Re-save a pipeline changed while off if it should sell.
+
+**Database.** `init_db` runs the whole schema under one Postgres advisory lock
+(instances starting together take turns). With commerce on, the steps that
+touch existing rows run in batches that resume after an interruption: foreign keys are added `NOT VALID` and validated separately,
 `cart_items.line_id` is filled in batches (not by a default that would rewrite
 the table), `NOT NULL` is proven by a validated check first, and the unique
 index is built `CONCURRENTLY` (an invalid one left by an interruption is
@@ -108,7 +115,10 @@ them along with connector secrets. Only one active connection per store.
    echo them back, and a payment naming another cart is flagged for review
    and never cleans up a cart. Retries use the rules frozen on the order; if
    the store's keys changed meanwhile, the order is flagged instead of retried. One live attempt per cart version: double clicks and retries get
-   the same session.
+   the same session. When the cart changed, an older version's page is never
+   reused: ISP expires it at Stripe and reads its state back before making a
+   new one. If it was already paid, or Stripe can't confirm it's closed,
+   checkout stays blocked (409) until it can.
 4. A timeout or provider error is *unknown*, not failed: ISP reconciles it in
    the background (`CHECKOUT_RECONCILE_ENABLED`, every 60 s) without creating a
    second session.

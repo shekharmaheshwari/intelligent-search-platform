@@ -8,6 +8,8 @@ Stripe Checkout (hosted payment page) and its webhooks.
   (timeout) is reconciled without a second payable session.
 * Webhooks are verified on the raw body (``Stripe-Signature``, HMAC-SHA256,
   5 minute tolerance) and must match the connection's mode (livemode).
+* A page replaced by a newer one is expired through the API, and its real
+  state read back, before the new one is made (``close_checkout``).
 * Promotion codes are off: discounts aren't allowed yet.
 """
 from __future__ import annotations
@@ -16,14 +18,14 @@ import hashlib
 import hmac
 import json
 import time
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
 from isp.services.domain.order_totals import ProviderTotals
 from isp.services.infra.payments.base import (
-    Connection, DefiniteFailure, InvalidEvent, OutcomeUnknown, ProviderEvent, SessionOpen, Snapshot,
+    Closed, Connection, DefiniteFailure, InvalidEvent, OutcomeUnknown, ProviderEvent, SessionOpen, Snapshot,
 )
 
 API = "https://api.stripe.com/v1"
@@ -143,6 +145,39 @@ class StripeAdapter:
         when = body.get("expires_at")
         return SessionOpen(session_id=body["id"], url=body["url"],
                            expires_at=datetime.fromtimestamp(when, timezone.utc) if when else expires)
+
+    async def close_checkout(self, session_id: str, conn: Connection) -> Closed:
+        """Expire the session; when Stripe won't (already complete or expired), read its state."""
+        path = f"/checkout/sessions/{quote(session_id, safe='')}"
+        status, body = await self._call("POST", f"{path}/expire", conn)
+        if status < 400 and body.get("status") == "expired":
+            return "expired"
+        status, body = await self._call("GET", path, conn)
+        if status >= 400:
+            raise OutcomeUnknown(f"Stripe couldn't read the payment page ({status})")
+        state = body.get("status")
+        if state in ("expired", "complete"):
+            return state
+        raise OutcomeUnknown(f"The payment page is still {state or 'in an unknown state'}")
+
+    async def _call(self, method: str, path: str, conn: Connection) -> tuple[int, dict]:
+        """One API call; no answer, 5xx, 429 or a body that isn't JSON is OutcomeUnknown."""
+        headers = {"Authorization": f"Bearer {conn.secret_key}"}
+        try:
+            client = self._http or httpx.AsyncClient(timeout=self._timeout)
+            try:
+                res = await client.request(method, f"{API}{path}", headers=headers)
+            finally:
+                if self._http is None:
+                    await client.aclose()
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise OutcomeUnknown(f"No answer from Stripe ({type(exc).__name__})") from None
+        if res.status_code >= 500 or res.status_code == 429:
+            raise OutcomeUnknown(f"Stripe answered {res.status_code}")
+        try:
+            return res.status_code, res.json()
+        except ValueError:
+            raise OutcomeUnknown("Stripe's answer wasn't JSON") from None
 
     def parse_webhook(self, raw_body: bytes, headers: dict[str, str], conn: Connection) -> ProviderEvent:
         verify_signature(raw_body, headers.get("stripe-signature", ""), conn.webhook_secret)

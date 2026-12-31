@@ -106,7 +106,8 @@
       <ul>
         <li><strong>Off:</strong> the checkout, stores, payment-connection and orders APIs return 404; the reconcile job doesn't run; the console hides Payments and Orders; the Site Builder hides the Cart page option; published cart pages keep their lines but show "Checkout isn't available right now"; return pages say payment status is temporarily unavailable and ask shoppers not to pay again. Carts, search, PDP and pages work.</li>
         <li><strong>ISP decides:</strong> every UI asks <code>GET /v1/features</code> and treats loading, errors and timeouts as off. Published routes ask on the server before rendering. <code>PUBLIC_COMMERCE_ENABLED=false</code> in the console build hides commerce regardless.</li>
-        <li><strong>Database:</strong> the commerce schema is always created (additive). Steps on existing rows run under an advisory lock, in resumable batches, with <code>NOT VALID</code> foreign keys and a <code>CONCURRENTLY</code>-built index.</li>
+        <li><strong>Fully separate:</strong> off, there are no commerce routes, job or tables, and carts have no store. Turning it on creates and migrates the schema on the next start; turning it off leaves it in place, unused.</li>
+        <li><strong>Database:</strong> the whole schema runs under one advisory lock. With commerce on, steps on existing rows run in resumable batches, with <code>NOT VALID</code> foreign keys and a <code>CONCURRENTLY</code>-built index.</li>
       </ul>
 
       <h2 id="stores">Stores</h2>

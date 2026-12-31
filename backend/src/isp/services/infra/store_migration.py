@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """
 The store-scope migration steps that touch existing rows, run by ``init_db``
-after STORE_DDL. Safe with several backend instances starting at once and
+after STORE_DDL (commerce on only, commerce_schema.py). Safe with several backend instances starting at once and
 safe to interrupt:
 
 - **One at a time:** every step runs under a session advisory lock; another
   instance waits, then finds the work done. ``init_db`` holds the same lock
-  (``locked``) for the whole schema, so STORE_DDL and ORDER_DDL are covered too.
+  (schema_lock.py) for the whole schema, so STORE_DDL and ORDER_DDL are covered too.
 - **Resumable:** each step checks what is already there. Backfills work in
   batches on rows still missing a value, so a restart carries on where it
   stopped.
@@ -22,38 +22,20 @@ Must run on a connection that is not inside a transaction (CONCURRENTLY).
 """
 from __future__ import annotations
 
-import asyncio
 import logging
-from contextlib import asynccontextmanager
+
+from isp.services.infra import schema_lock
 
 log = logging.getLogger(__name__)
 
-LOCK_KEY = 74_201_180_01      # pg_advisory_lock key for these steps
 BATCH = 5_000
-LOCK_POLL_SECONDS = 0.2
 LINE_INDEX = "cart_items_line_id"
 LINE_CHECK = "cart_items_line_id_not_null"
 _FOREIGN_KEYS = ("indexes", "search_pipelines", "carts")     # each gets <table>_store_id_fkey → stores
 
 
-@asynccontextmanager
-async def locked(conn):
-    """Hold the schema lock on this session. Re-entrant: nesting on the same connection is fine.
-
-    Waiters poll with pg_try_advisory_lock instead of blocking in pg_advisory_lock: a
-    blocked call is an open transaction, and CREATE INDEX CONCURRENTLY in the holder
-    waits for every open transaction, so the two would deadlock.
-    """
-    while not await conn.fetchval("SELECT pg_try_advisory_lock($1)", LOCK_KEY):
-        await asyncio.sleep(LOCK_POLL_SECONDS)
-    try:
-        yield
-    finally:
-        await conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)
-
-
 async def migrate(conn) -> None:
-    async with locked(conn):
+    async with schema_lock.locked(conn):
         for table in _FOREIGN_KEYS:
             await _store_foreign_key(conn, table)
         await _line_ids(conn)
@@ -62,7 +44,9 @@ async def migrate(conn) -> None:
 
 
 async def _constraint(conn, name: str):
-    return await conn.fetchrow("SELECT convalidated FROM pg_constraint WHERE conname = $1", name)
+    return await conn.fetchrow(          # this schema only: another schema may hold a same-named one
+        "SELECT convalidated FROM pg_constraint WHERE conname = $1 AND connamespace = current_schema()::regnamespace",
+        name)
 
 
 async def _store_foreign_key(conn, table: str) -> None:
@@ -111,7 +95,8 @@ async def _line_ids(conn) -> None:
 async def _line_index(conn) -> None:
     valid = await conn.fetchval(
         """SELECT i.indisvalid FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid
-            WHERE c.relname = $1 AND c.relkind = 'i'""", LINE_INDEX)
+            WHERE c.relname = $1 AND c.relkind = 'i' AND c.relnamespace = current_schema()::regnamespace""",
+        LINE_INDEX)
     if valid:
         return
     if valid is False:                   # an interrupted CONCURRENTLY build leaves an invalid index

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from isp.models.payment_connection import PaymentSettings
 from isp.services.domain.order_totals import ProviderTotals
@@ -51,6 +51,11 @@ class SessionOpen:
     expires_at: datetime | None = None
 
 
+# How a payment page ended when ISP closed it: it can't be paid any more ("expired"),
+# or it was already completed by the shopper ("complete").
+Closed = Literal["expired", "complete"]
+
+
 class DefiniteFailure(Exception):
     """The provider refused the request: no session exists, a new attempt may start."""
 
@@ -80,6 +85,11 @@ class PaymentAdapter(Protocol):
 
     async def create_checkout(self, snapshot: Snapshot, conn: Connection, idempotency_key: str) -> SessionOpen:
         """Make (or, for a key already used, return) the hosted payment page."""
+        ...
+
+    async def close_checkout(self, session_id: str, conn: Connection) -> Closed:
+        """Make sure the payment page can't be paid any more, and say how it ended.
+        Raises OutcomeUnknown when that can't be confirmed (it may still be payable)."""
         ...
 
     def parse_webhook(self, raw_body: bytes, headers: dict[str, str], conn: Connection) -> ProviderEvent:

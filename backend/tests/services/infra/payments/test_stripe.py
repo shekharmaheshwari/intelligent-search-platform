@@ -126,3 +126,38 @@ def test_payment_page_expiry_is_sent_when_set():
     from dataclasses import replace
     assert dict(session_form(replace(SNAP, expires_at=1900000000), CONN))["expires_at"] == "1900000000"
     assert "expires_at" not in dict(session_form(SNAP, CONN))
+
+
+def _closing(expire, read=None, calls=None):
+    def handler(req: httpx.Request):
+        if calls is not None:
+            calls.append((req.method, req.url.path))
+        if req.url.path.endswith("/expire"):
+            return expire(req)
+        return read(req)
+    return _adapter(handler)
+
+
+async def test_close_expires_the_session():
+    calls = []
+    a = _closing(lambda r: httpx.Response(200, json={"id": "cs_1", "status": "expired"}), calls=calls)
+    assert await a.close_checkout("cs_1", CONN) == "expired"
+    assert calls == [("POST", "/v1/checkout/sessions/cs_1/expire")]
+
+
+@pytest.mark.parametrize("state", ["complete", "expired"])
+async def test_close_reads_the_state_when_stripe_wont_expire(state):
+    refused = lambda r: httpx.Response(400, json={"error": {"message": "Only open sessions can be expired"}})
+    a = _closing(refused, lambda r: httpx.Response(200, json={"id": "cs_1", "status": state}))
+    assert await a.close_checkout("cs_1", CONN) == state
+
+
+@pytest.mark.parametrize("expire, read", [
+    (lambda r: httpx.Response(500, json={}), None),
+    (lambda r: (_ for _ in ()).throw(httpx.ReadTimeout("slow")), None),
+    (lambda r: httpx.Response(400, json={}), lambda r: httpx.Response(200, json={"status": "open"})),
+    (lambda r: httpx.Response(400, json={}), lambda r: httpx.Response(404, json={})),
+])
+async def test_close_is_unknown_unless_confirmed(expire, read):
+    with pytest.raises(OutcomeUnknown):
+        await _closing(expire, read).close_checkout("cs_1", CONN)

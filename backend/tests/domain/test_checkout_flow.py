@@ -38,6 +38,8 @@ class FakeProvider:
         self.sessions: dict[str, str] = {}
         self.calls = 0
         self.plan: list[str] = []          # per call: ok | lost (made, answer lost) | refuse
+        self.close_plan: list[str] = []    # per close: expired | complete | unknown
+        self.closed: list[str] = []
 
     async def create_checkout(self, snapshot, conn, key):
         self.calls += 1
@@ -49,6 +51,14 @@ class FakeProvider:
         if step == "lost":
             raise OutcomeUnknown("timeout")
         return SessionOpen(session_id=sid, url=f"https://pay.example/{sid}")
+
+    async def close_checkout(self, session_id, conn):
+        step = self.close_plan.pop(0) if self.close_plan else "expired"
+        if step == "unknown":
+            raise OutcomeUnknown("timeout")
+        if step == "expired":
+            self.closed.append(session_id)
+        return step
 
     def parse_webhook(self, raw, headers, conn):
         d = json.loads(raw)
@@ -395,3 +405,89 @@ async def test_line_from_an_index_moved_to_another_store_cant_be_charged(world):
         await checkout_service.start(cart.id, f"p3-{tag}", "key-moved001")
     assert e.value.status == 409 and "no longer sold by this store" in e.value.detail
     assert w["fake"].calls == 0
+
+
+async def test_cart_edited_while_commerce_was_off_is_priced_again(world, monkeypatch):
+    """on → checkout → off → edit → on: the old attempt isn't reused for the changed cart."""
+    from isp.services.infra import commerce_schema
+    w = world
+    cart = await _cart(w, ("d1", 1))
+    first = await checkout_service.start(cart.id, w["ids"]["p1"], "key-before-off")
+    assert first.status == "open"
+    version = (await cart_service.get_cart(cart.id)).version
+    monkeypatch.setattr(settings, "commerce_enabled", False)
+    edited = await cart_service.add_item(cart.id, w["ids"]["p1"], w["ids"]["i1"], "d2", 1)
+    assert edited.version == version                     # off never writes store columns
+    monkeypatch.setattr(settings, "commerce_enabled", True)
+    async with w["pool"].acquire() as conn:
+        assert await commerce_schema.retire_stale_versions(conn) >= 1
+    again = await checkout_service.start(cart.id, w["ids"]["p1"], "key-after-on")
+    assert again.status == "open" and again.attempt_id != first.attempt_id
+    async with w["pool"].acquire() as conn:
+        total = await conn.fetchval(
+            "SELECT o.items_amount FROM checkout_attempts a JOIN orders o ON o.id = a.order_id WHERE a.id = $1",
+            again.attempt_id)
+    assert total == 1000 + 2500
+
+
+async def _toggle_and_edit(w, monkeypatch, cart_id):
+    """commerce off → add an item → commerce on (with the start-up step)."""
+    from isp.services.infra import commerce_schema
+    monkeypatch.setattr(settings, "commerce_enabled", False)
+    await cart_service.add_item(cart_id, w["ids"]["p1"], w["ids"]["i1"], "d2", 1)
+    monkeypatch.setattr(settings, "commerce_enabled", True)
+    async with w["pool"].acquire() as conn:
+        await commerce_schema.retire_stale_versions(conn)
+
+
+async def _attempt(w, attempt_id):
+    async with w["pool"].acquire() as conn:
+        return await conn.fetchrow(
+            "SELECT a.status, a.cart_version, o.items_amount FROM checkout_attempts a JOIN orders o ON o.id = a.order_id "
+            "WHERE a.id = $1", attempt_id)
+
+
+async def test_retry_with_the_original_key_after_the_cart_changed_gets_a_new_page(world, monkeypatch):
+    """The browser keeps its key after a lost answer: the old page is abandoned, never redirected to."""
+    w = world
+    cart = await _cart(w, ("d1", 1))
+    first = await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")
+    await _toggle_and_edit(w, monkeypatch, cart.id)
+    again = await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")
+    assert again.status == "open" and again.attempt_id != first.attempt_id and again.url != first.url
+    old, new = await _attempt(w, first.attempt_id), await _attempt(w, again.attempt_id)
+    assert old["status"] == A.EXPIRED and new["items_amount"] == 1000 + 2500
+    assert w["fake"].closed == [first.url.rsplit("/", 1)[1]]          # expired at the provider first
+    assert new["cart_version"] == (await cart_service.get_cart(cart.id)).version
+
+
+async def test_unresolved_old_attempt_blocks_a_second_page_until_reconciled(world, monkeypatch):
+    w = world
+    cart = await _cart(w, ("d1", 1))
+    w["fake"].plan = ["lost", "lost"]                 # first try and its reconcile both lose the answer
+    first = await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")
+    assert first.status == "pending"
+    await _toggle_and_edit(w, monkeypatch, cart.id)
+    with pytest.raises(checkout_service.CheckoutError) as e:
+        await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")
+    assert e.value.status == 409 and len(w["fake"].sessions) == 1    # no second payment page
+    again = await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")  # reconcile now answers
+    assert again.status == "open" and again.attempt_id != first.attempt_id
+    assert (await _attempt(w, first.attempt_id))["status"] == A.EXPIRED
+
+
+@pytest.mark.parametrize("outcome", ["unknown", "complete"])
+async def test_old_page_not_confirmed_closed_blocks_a_new_one(world, monkeypatch, outcome):
+    """The old page may still be payable (unknown) or was paid (complete): no second page."""
+    w = world
+    cart = await _cart(w, ("d1", 1))
+    first = await checkout_service.start(cart.id, w["ids"]["p1"], "key-original")
+    await _toggle_and_edit(w, monkeypatch, cart.id)
+    w["fake"].close_plan = [outcome]
+    with pytest.raises(checkout_service.CheckoutError) as e:
+        await checkout_service.start(cart.id, w["ids"]["p1"], "key-new")
+    assert e.value.status == 409 and len(w["fake"].sessions) == 1
+    assert (await _attempt(w, first.attempt_id))["status"] == A.OPEN
+    if outcome == "unknown":                          # once the provider confirms, checkout goes on
+        again = await checkout_service.start(cart.id, w["ids"]["p1"], "key-new")
+        assert again.status == "open" and (await _attempt(w, first.attempt_id))["status"] == A.EXPIRED

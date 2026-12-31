@@ -26,7 +26,7 @@ from isp.services.domain.pipeline.mapping import resolve_path
 from isp.models.live_stock import LiveStockResult
 from isp.services.infra import typesense_client as ts
 from isp.services.infra.database import get_pool
-from isp.services.domain.store_scope import ScopeError, page_store
+from isp.services.domain.cart_scope import scope
 from isp.services.infra.live_stock import store as live_store
 from isp.services.infra.live_stock.lookup import LiveStockUnavailable, lookup as live_lookup
 
@@ -210,24 +210,22 @@ async def price_item(page_id: str, index_id: str, doc_id: str, quantity: int = 1
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 
-async def _store_of(page_id: str) -> tuple[str, str]:
-    try:
-        return await page_store(page_id)
-    except ScopeError as e:
-        raise CartError(e.status, e.detail) from None
-
+# Store columns (carts.store_id/version, cart_items.line_id) exist only with commerce
+# on, so rows are read with SELECT * and .get(); writing them is cart_scope's job.
 
 async def create_cart(page_id: str | None = None) -> Cart:
-    """A new empty cart, bound to the page's store when a page is given."""
-    store = (await _store_of(page_id))[1] if page_id else None
+    """A new empty cart, bound to the page's store when a page is given (commerce on)."""
+    sc = scope()
+    store = await sc.store_for_page(page_id) if page_id else None
     pool = await get_pool()
-    async with pool.acquire() as conn:
-        cart_id = await conn.fetchval("INSERT INTO carts (store_id) VALUES ($1) RETURNING id", store)
+    async with pool.acquire() as conn, conn.transaction():
+        cart_id = await conn.fetchval("INSERT INTO carts DEFAULT VALUES RETURNING id")
+        await sc.on_create(conn, cart_id, store)
     return Cart(id=cart_id, store_id=store or "")
 
 
 def _line(r) -> CartLine:
-    return CartLine(line_id=str(r["line_id"]), index_id=r["index_id"], doc_id=r["doc_id"], page_id=r["page_id"],
+    return CartLine(line_id=str(r.get("line_id") or ""), index_id=r["index_id"], doc_id=r["doc_id"], page_id=r["page_id"],
                     quantity=r["quantity"], unit_price_cents=r["unit_price_cents"],
                     line_total_cents=r["unit_price_cents"] * r["quantity"], title=r["title"], image=r["image"], url=r["url"])
 
@@ -239,12 +237,13 @@ async def get_cart(cart_id: str, conn=None) -> Cart:
         pool = await get_pool()
         async with pool.acquire() as c:
             return await get_cart(cart_id, c)
-    cart = await conn.fetchrow("SELECT id, currency, store_id, version FROM carts WHERE id = $1", cart_id)
+    cart = await conn.fetchrow("SELECT * FROM carts WHERE id = $1", cart_id)
     if not cart:
         raise CartError(404, "Cart not found")
     rows = await conn.fetch("SELECT * FROM cart_items WHERE cart_id = $1 ORDER BY added_at, doc_id", cart_id)
     lines = [_line(r) for r in rows]
-    return Cart(id=cart["id"], store_id=cart["store_id"] or "", version=cart["version"], currency=cart["currency"],
+    return Cart(id=cart["id"], store_id=cart.get("store_id") or "", version=cart.get("version") or 0,
+                currency=cart["currency"],
                 currency_exponent=exponent(cart["currency"]), items=lines,
                 item_count=sum(line.quantity for line in lines),
                 subtotal_cents=sum(line.line_total_cents for line in lines))
@@ -252,7 +251,7 @@ async def get_cart(cart_id: str, conn=None) -> Cart:
 
 @asynccontextmanager
 async def _locked(cart_id: str):
-    """A transaction holding the cart's row lock; yields (connection, currency, store id).
+    """A transaction holding the cart's row lock; yields (connection, currency, store id or None).
 
     Every change re-reads the cart inside this lock, so two requests for the
     same cart run one after the other instead of overwriting each other.
@@ -262,24 +261,10 @@ async def _locked(cart_id: str):
     pool = await get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
-            row = await conn.fetchrow("SELECT currency, store_id FROM carts WHERE id = $1 FOR UPDATE", cart_id)
+            row = await conn.fetchrow("SELECT * FROM carts WHERE id = $1 FOR UPDATE", cart_id)
             if row is None:
                 raise CartError(404, "Cart not found")
-            yield conn, row["currency"], row["store_id"]
-
-
-async def _bind_store(conn, cart_id: str, cart_store: str | None, store: str) -> None:
-    """The cart must be this store's; an unbound cart is bound when all its lines are from it."""
-    if cart_store == store:
-        return
-    if cart_store:
-        raise CartError(409, "This cart belongs to another store")
-    other = await conn.fetchval(
-        """SELECT count(*) FROM cart_items ci JOIN indexes i ON i.id = ci.index_id
-            WHERE ci.cart_id = $1 AND i.store_id <> $2""", cart_id, store)
-    if other:
-        raise CartError(409, "This cart holds items from another store; claim it first")
-    await conn.execute("UPDATE carts SET store_id = $2 WHERE id = $1", cart_id, store)
+            yield conn, row["currency"], row.get("store_id")
 
 
 def _check_currency(cart_currency: str, priced: Priced, only_line: bool) -> None:
@@ -291,10 +276,11 @@ def _check_currency(cart_currency: str, priced: Priced, only_line: bool) -> None
 async def add_item(cart_id: str, page_id: str, index_id: str, doc_id: str, quantity: int) -> Cart:
     """Add ``quantity`` of an item (adding to an existing line), re-pricing it from the index."""
     await get_cart(cart_id)                                   # 404 before any pricing work
-    _page, store = await _store_of(page_id)
+    sc = scope()
+    store = await sc.store_for_page(page_id)
     priced = await price_item(page_id, index_id, doc_id, quantity)
     async with _locked(cart_id) as (conn, currency, cart_store):
-        await _bind_store(conn, cart_id, cart_store, store)
+        await sc.before_add(conn, cart_id, cart_store, store)
         have = await conn.fetchval(
             "SELECT quantity FROM cart_items WHERE cart_id = $1 AND index_id = $2 AND doc_id = $3",
             cart_id, index_id, doc_id) or 0
@@ -337,8 +323,9 @@ async def remove_item(cart_id: str, index_id: str, doc_id: str) -> Cart:
                            cart_id, index_id, doc_id)
         # An empty cart takes the currency of whatever is added next.
         await conn.execute(
-            "UPDATE carts SET updated_at = now(), version = version + 1, currency = CASE WHEN EXISTS "
+            "UPDATE carts SET updated_at = now(), currency = CASE WHEN EXISTS "
             "(SELECT 1 FROM cart_items WHERE cart_id = $1) THEN currency ELSE '' END WHERE id = $1", cart_id)
+        await scope().changed(conn, cart_id)
     return await get_cart(cart_id)
 
 
@@ -355,44 +342,12 @@ async def _write_line(conn, cart_id: str, page_id: str, index_id: str, doc_id: s
     lines = await conn.fetchval("SELECT count(*) FROM cart_items WHERE cart_id = $1", cart_id)
     # The cart takes the line's currency when empty before, or when this is its only line.
     await conn.execute(
-        "UPDATE carts SET updated_at = now(), version = version + 1, "
+        "UPDATE carts SET updated_at = now(), "
         "currency = CASE WHEN currency = '' OR $3 = 1 THEN $2 ELSE currency END WHERE id = $1",
         cart_id, p.currency, lines)
+    await scope().changed(conn, cart_id)
 
 
 async def claim_cart(cart_id: str, page_id: str) -> CartClaim:
-    """The browser's cart for a page's store.
-
-    A cart already in that store is returned. An unbound legacy cart is bound
-    to the store, or, when it holds items from several stores, split: each
-    other store's lines move to a new cart of their own, returned in ``carts``
-    so the browser can keep one cart per store. A cart of another store is left
-    alone and an empty cart is made for this one.
-    """
-    page, store = await _store_of(page_id)
-    carts: dict[str, str] = {}
-    async with _locked(cart_id) as (conn, _currency, cart_store):
-        if cart_store and cart_store != store:
-            carts[cart_store] = cart_id
-            target = None
-        else:
-            target = cart_id
-            if not cart_store:
-                rows = await conn.fetch(
-                    """SELECT DISTINCT i.store_id FROM cart_items ci JOIN indexes i ON i.id = ci.index_id
-                        WHERE ci.cart_id = $1 AND i.store_id <> $2""", cart_id, store)
-                for r in rows:
-                    new_id = await conn.fetchval("INSERT INTO carts (store_id) VALUES ($1) RETURNING id", r["store_id"])
-                    await conn.execute(
-                        """UPDATE cart_items SET cart_id = $2 WHERE cart_id = $1
-                             AND index_id IN (SELECT id FROM indexes WHERE store_id = $3)""", cart_id, new_id, r["store_id"])
-                    await conn.execute(
-                        "UPDATE carts SET currency = (SELECT currency FROM carts WHERE id = $1) WHERE id = $2", cart_id, new_id)
-                    carts[r["store_id"]] = new_id
-                await conn.execute("UPDATE carts SET store_id = $2, version = version + 1 WHERE id = $1", cart_id, store)
-    if target is None:
-        fresh = await create_cart(page)
-        carts[store] = fresh.id
-        return CartClaim(cart=fresh, carts=carts)
-    carts[store] = cart_id
-    return CartClaim(cart=await get_cart(cart_id), carts=carts)
+    """The browser's cart for a page's store (commerce on); without stores, the cart itself."""
+    return await scope().claim(cart_id, page_id)

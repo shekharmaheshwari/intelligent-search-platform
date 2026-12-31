@@ -11,6 +11,8 @@ from dataclasses import asdict, fields, replace
 
 import asyncpg
 
+from isp.config import settings
+
 from isp.services.domain.pipeline.errors import InvalidPipeline, SlugTaken
 from isp.services.domain.store_scope import ScopeError, pipeline_store
 from isp.services.domain.pipeline.models import (
@@ -84,27 +86,30 @@ class PgPipelineRepository:
         ids = [s.index_id for s in p.sources]
         pool = await self._get_pool()
         async with pool.acquire() as conn, conn.transaction():
-            stores = {r["id"]: r["store_id"] for r in await conn.fetch(
-                "SELECT id, store_id FROM indexes WHERE id = ANY($1::text[])", ids)}
+            # Store columns exist only with commerce on: off, they are neither read nor written.
+            on = settings.commerce_enabled
+            stores = {r["id"]: r.get("store_id") for r in await conn.fetch(
+                f"SELECT id{', store_id' if on else ''} FROM indexes WHERE id = ANY($1::text[])", ids)}
             missing = [i for i in ids if i not in stores]
             if missing:
                 raise InvalidPipeline([f"Unknown source index: {', '.join(missing)}"])
             try:
-                store_id = pipeline_store(stores)        # one store per pipeline, when commerce is on
+                store_id = pipeline_store(stores) if on else None    # one store per pipeline
             except ScopeError as e:
                 raise InvalidPipeline([e.detail]) from None
+            store_col, store_val, store_set = (", store_id", ", $7", ", store_id = EXCLUDED.store_id") if on else ("", "", "")
             try:
                 await conn.execute(
-                    """
-                    INSERT INTO search_pipelines (id, slug, name, description, settings, version, store_id)
-                    VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
+                    f"""
+                    INSERT INTO search_pipelines (id, slug, name, description, settings, version{store_col})
+                    VALUES ($1, $2, $3, $4, $5::jsonb, $6{store_val})
                     ON CONFLICT (id) DO UPDATE SET
                         slug = EXCLUDED.slug, name = EXCLUDED.name,
                         description = EXCLUDED.description, settings = EXCLUDED.settings,
-                        version = EXCLUDED.version, store_id = EXCLUDED.store_id, updated_at = now()
+                        version = EXCLUDED.version{store_set}, updated_at = now()
                     """,
                     saved.id, saved.slug, saved.name, saved.description,
-                    json.dumps(asdict(saved.settings)), saved.version, store_id,
+                    json.dumps(asdict(saved.settings)), saved.version, *([store_id] if on else []),
                 )
             except asyncpg.UniqueViolationError as exc:
                 raise SlugTaken(f"Slug '{saved.slug}' is already used by another pipeline") from exc

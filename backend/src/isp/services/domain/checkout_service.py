@@ -6,7 +6,12 @@ Starting checkout for a cart.
 1. The cart must belong to the page's store, and the store needs an active
    payment connection.
 2. A live attempt for the cart's current version is returned as it is, whatever
-   key the browser sends; the same request key returns its own attempt.
+   key the browser sends; the same request key returns its own attempt, but
+   only for the cart version it was made for. Live attempts of older versions
+   are never redirected to, and a new page is made only once each is closed at
+   the provider: an unknown one is reconciled first, an open one is expired
+   there and its state read back. Already paid, or not confirmed: checkout
+   stays blocked (409).
 3. Every line is priced again from the index (strictly: the stock policy
    decides what happens when live stock can't be confirmed). Changed prices are
    written to the cart first, so the cart and the order agree.
@@ -105,10 +110,11 @@ async def start(cart_id: str, page_id: str, request_key: str) -> AttemptReply:
         live = await conn.fetchrow(
             "SELECT * FROM checkout_attempts WHERE cart_id = $1 AND cart_version = $2 AND status = ANY($3::text[])",
             cart_id, cart.version, list(A.LIVE))
-    if same is not None and (same["status"] in A.LIVE or same["cart_version"] == cart.version):
+    if same is not None and same["cart_version"] == cart.version:
         return await _settle(same)
     if live is not None:
         return await _settle(live)
+    await _retire_older(cart_id, cart.version)
     if not found or adapter(found[0]).check_keys(found[1]):
         raise CheckoutError(409, "Checkout isn't set up for this store yet")
     if not cart.items:
@@ -139,6 +145,60 @@ async def start(cart_id: str, page_id: str, request_key: str) -> AttemptReply:
             raise CheckoutError(409, "Your cart changed while checking out. Please try again.") from None
         return await _settle(row)
     return await create_session(attempt_id)
+
+
+async def _retire_older(cart_id: str, version: int) -> None:
+    """Live attempts of an older version of this cart froze other lines and amounts,
+    so they must be closed at the provider before a new payment page is made.
+    Unknown/creating ones are reconciled first. Open ones are expired there and
+    their state read back. While one is unresolved, still payable or already
+    paid, no second page is made (409; the browser tries again)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT id, status FROM checkout_attempts WHERE cart_id = $1 AND cart_version <> $2 AND status = ANY($3::text[])",
+            cart_id, version, list(A.LIVE))
+    for row in rows:
+        if row["status"] != A.OPEN:
+            reply = await _settle(await _attempt_row(row["id"]))
+            if reply.status == "pending":
+                raise CheckoutError(409, "Checkout for an earlier version of your cart is still finishing. "
+                                         "Please try again in a moment.")
+            if reply.status != "open":
+                continue                                  # it ended without a payment page
+        await _close_older(row["id"])
+
+
+async def _attempt_row(attempt_id: str):
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        return await conn.fetchrow("SELECT * FROM checkout_attempts WHERE id = $1", attempt_id)
+
+
+async def _close_older(attempt_id: str) -> None:
+    """Expire an older attempt's open payment page at the provider, or refuse to go on."""
+    blocked = CheckoutError(409, "We couldn't close the earlier payment page for this cart. Please try again in a moment.")
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        attempt = await conn.fetchrow("SELECT * FROM checkout_attempts WHERE id = $1", attempt_id)
+        found = await by_id(conn, attempt["connection_id"])
+    if attempt["status"] != A.OPEN:                       # a webhook moved it meanwhile
+        if attempt["status"] == A.COMPLETED:
+            raise CheckoutError(409, "An earlier checkout for this cart was already paid. Your order will be confirmed shortly.")
+        return
+    if found is None or not attempt["provider_session_id"]:
+        raise blocked
+    provider, current = found
+    if attempt["account_ref"] and attempt["account_ref"] != _account_ref(current):
+        raise blocked                                     # other keys can't close a page made with the old ones
+    try:
+        closed = await adapter(provider).close_checkout(attempt["provider_session_id"], current)
+    except (OutcomeUnknown, DefiniteFailure) as e:
+        log.warning("Couldn't close an older payment page: attempt=%s %s", attempt_id, e)
+        raise blocked from None
+    if closed == "complete":
+        raise CheckoutError(409, "An earlier checkout for this cart was already paid. Your order will be confirmed shortly.")
+    await _finish(attempt_id, A.EXPIRED, error="Replaced: the cart changed after this payment page was made")
 
 
 async def _check_line_stores(cart, store: str) -> None:

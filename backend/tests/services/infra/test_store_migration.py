@@ -141,3 +141,39 @@ async def test_concurrent_init_db_on_a_fresh_database(monkeypatch):
         database._pool = old_pool
         await admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
         await admin.close()
+
+
+async def test_commerce_off_creates_no_commerce_schema(monkeypatch):
+    """Off, init_db leaves the schema as without commerce; on, it adds it."""
+    from isp.services.infra import commerce_schema
+    name = f"isp_off_{uuid.uuid4().hex[:8]}"
+    admin = await asyncpg.connect(DSN)
+    await admin.execute(f'CREATE DATABASE "{name}"')
+    fresh = DSN.rsplit("/", 1)[0] + "/" + name
+    monkeypatch.setattr(settings, "database_url", fresh)
+    monkeypatch.setattr(settings, "commerce_enabled", False)
+    old_pool, database._pool = database._pool, None
+    try:
+        await database.init_db()
+        c = await asyncpg.connect(fresh)
+        try:
+            assert await c.fetchval("SELECT to_regclass('stores') IS NULL AND to_regclass('orders') IS NULL")
+            assert not await c.fetchval("SELECT count(*) FROM information_schema.columns "
+                                        "WHERE column_name IN ('store_id', 'line_id') AND table_schema = 'public'")
+            # Pipelines save without touching store columns.
+            from isp.services.domain.pipeline.models import Pipeline, PipelineSource
+            from isp.services.infra.pipeline.pg_repository import PgPipelineRepository
+            await c.execute("INSERT INTO indexes (id, name, created_at) VALUES ('ix1', 'a', 'now'), ('ix2', 'b', 'now')")
+            saved = await PgPipelineRepository(database.get_pool).save(Pipeline(
+                id="pl1", slug="pl1", name="P",
+                sources=(PipelineSource(index_id="ix1", label="A"), PipelineSource(index_id="ix2", label="B", position=1))))
+            assert saved.id == "pl1"
+            assert await commerce_schema.init(c, on=True)
+            assert await c.fetchval("SELECT to_regclass('stores') IS NOT NULL AND to_regclass('orders') IS NOT NULL")
+        finally:
+            await c.close()
+    finally:
+        await database._pool.close()
+        database._pool = old_pool
+        await admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+        await admin.close()
