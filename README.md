@@ -5,7 +5,6 @@
   </picture>
 </p>
 
-<p align="center"><b>SEE IT IN ACTION</b></p>
 <h3 align="center">From data to a live AI store in minutes</h3>
 <p align="center">Import and index your product data, enable AI search, and launch with checkout and payments ready.</p>
 <p align="center">
