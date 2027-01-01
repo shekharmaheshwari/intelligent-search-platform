@@ -39,6 +39,12 @@ jobs:
             build_args: |
               PUBLIC_ISP_API_URL=http://localhost:8001
               PUBLIC_ISP_UI_URL=http://localhost:3001
+          # Orders app (docker-compose.yml pulls isp-orders); same defaults as its compose build args.
+          - image: isp-orders
+            context: ./orders
+            build_args: |
+              PUBLIC_ISP_API_URL=http://localhost:8001
+              PUBLIC_ISP_UI_URL=http://localhost:3001
     steps:
       - uses: actions/checkout@v4
 
