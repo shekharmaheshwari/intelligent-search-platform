@@ -35,7 +35,7 @@ intelligent-search-platform/
 │   │       ├── sitemap_connector.py    # Crawl + parse sitemaps
 │   │       ├── domain/checkout_service.py, order_service.py, order_search.py, cart_service.py, …
 │   │       │                           # commerce domain (see docs/checkout-payments.md)
-│   │       └── infra/payments/         # compatibility re-exports of the checkout-adapters library (../payments)
+│   │       └── infra/payments/         # compatibility re-exports of the checkout-adapters library (PyPI)
 │   ├── pyproject.toml                  # Dependencies (py-mini-racer, voyageai, asyncpg, ...)
 │   ├── Dockerfile
 │   └── .env                            # Environment variables
@@ -62,10 +62,6 @@ intelligent-search-platform/
 │
 ├── sitebuilder/                        # Site Builder app (:4321): page builder, published pages, PDP, cart page, checkout return
 ├── orders/                             # Orders app (:4323): order search/filters, details, receipts (opened from the sidebar)
-├── payments/                           # checkout-adapters: standalone payment provider library (Stripe), used by backend/
-│   ├── src/checkout_adapters/          # adapter contract (base.py), ProviderConfig, ProviderTotals, stripe.py
-│   ├── tests/                          # offline tests + golden Stripe requests; `-m live` needs a Stripe test key
-│   └── examples/standalone_app/        # uses the library with no ISP code and no database
 │
 ├── docs/                               # Design documents (this folder)
 ├── docker-compose.yml

@@ -282,7 +282,7 @@ backend/
         job_lock.py           ← Redis distributed lock for ingest/rebuild (acquire/release/heartbeat)
         pipeline/             ← pipeline adapters: Postgres repo, index searcher, Redis cache, wiring
         cart_schema.py, store_schema.py, order_schema.py ← idempotent DDL run by init_db
-        payments/             ← provider adapters behind one contract (base.py); stripe.py: Checkout Sessions + webhooks
+        payments/             ← re-exports of the checkout-adapters library (PyPI): adapter contract, Stripe Checkout + webhooks
 
   extensions/
     catalog_mapper.js         ← seeded JS extension: REST API → catalog schema (run_order 0)
