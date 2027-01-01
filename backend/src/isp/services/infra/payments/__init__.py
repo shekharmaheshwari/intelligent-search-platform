@@ -1,21 +1,11 @@
 # Copyright 2026 Shekhar Maheshwari
 # SPDX-License-Identifier: Apache-2.0
-"""Payment system adapters, by provider name (see base.py)."""
+"""Payment adapters now live in the checkout-adapters library; this path stays for compatibility.
+
+``adapter``, ``register`` and ``_ADAPTERS`` are the library's own objects, so registering a
+provider here registers it everywhere."""
 from __future__ import annotations
 
-from isp.services.infra.payments.base import PaymentAdapter
-from isp.services.infra.payments.stripe import StripeAdapter
+from checkout_adapters import _ADAPTERS, PaymentAdapter, StripeAdapter, adapter, register
 
-_ADAPTERS: dict[str, PaymentAdapter] = {"stripe": StripeAdapter()}
-
-
-def adapter(provider: str) -> PaymentAdapter:
-    try:
-        return _ADAPTERS[provider]
-    except KeyError:
-        raise ValueError(f"No payment adapter for '{provider}'") from None
-
-
-def register(a: PaymentAdapter) -> None:
-    """Add or replace an adapter (tests use this for a fake provider)."""
-    _ADAPTERS[a.name] = a
+__all__ = ["PaymentAdapter", "StripeAdapter", "adapter", "register", "_ADAPTERS"]

@@ -13,7 +13,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from checkout_adapters import ProviderTotals    # what a provider reports; re-exported for existing imports
+
 from isp.models.payment_connection import PaymentSettings
+
+__all__ = ["ProviderTotals", "Totals", "snapshot_totals", "total_of", "verify"]
 
 
 @dataclass(frozen=True)
@@ -39,18 +43,6 @@ def snapshot_totals(items_amount: int, s: PaymentSettings) -> Totals:
     """Totals before payment: provider-worked-out tax and shipping come later, from the verified event."""
     return Totals(items_amount=items_amount, prices_include_tax=s.tax_mode == "included",
                   shipping=s.fixed_shipping if s.shipping_mode == "fixed" else 0)
-
-
-@dataclass(frozen=True)
-class ProviderTotals:
-    """What a verified provider event says was charged, for one session."""
-    session_id: str
-    currency: str
-    items_amount: int
-    discount: int
-    tax: int
-    shipping: int
-    total: int
 
 
 def verify(snapshot: Totals, currency: str, session_id: str, got: ProviderTotals,

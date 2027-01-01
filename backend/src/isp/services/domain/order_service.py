@@ -48,7 +48,7 @@ async def handle_webhook(connection_id: str, raw: bytes, headers: dict[str, str]
         found = await by_id(conn, connection_id)
     if found is None:
         raise WebhookError(404, "Unknown payment connection")
-    provider, connection = found
+    provider, connection, _rules = found
     try:
         event = adapter(provider).parse_webhook(raw, {k.lower(): v for k, v in headers.items()}, connection)
     except InvalidEvent as e:

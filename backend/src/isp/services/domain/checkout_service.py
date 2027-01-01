@@ -119,8 +119,7 @@ async def start(cart_id: str, page_id: str, request_key: str) -> AttemptReply:
         raise CheckoutError(409, "Checkout isn't set up for this store yet")
     if not cart.items:
         raise CheckoutError(409, "Your cart is empty")
-    _provider, connection = found
-    rules = connection.settings
+    _provider, connection, rules = found
     await _check_line_stores(cart, store)
     # An item with no currency of its own is priced in the cart's currency (else the store's),
     # decided here, before its price is converted to minor units.
@@ -134,7 +133,7 @@ async def start(cart_id: str, page_id: str, request_key: str) -> AttemptReply:
         except CartError as e:
             raise CheckoutError(e.status, f"{line.title or 'An item'}: {e.detail}") from None
     try:
-        attempt_id = await _write_snapshot(cart, page, store, connection, priced, request_key)
+        attempt_id = await _write_snapshot(cart, page, store, connection, rules, priced, request_key)
     except asyncpg.UniqueViolationError:
         # Another request made the attempt for this version first: answer with it.
         async with pool.acquire() as conn:
@@ -188,7 +187,7 @@ async def _close_older(attempt_id: str) -> None:
         return
     if found is None or not attempt["provider_session_id"]:
         raise blocked
-    provider, current = found
+    provider, current, _rules = found
     if attempt["account_ref"] and attempt["account_ref"] != _account_ref(current):
         raise blocked                                     # other keys can't close a page made with the old ones
     try:
@@ -222,12 +221,13 @@ def _account_ref(connection: Connection) -> str:
     return hashlib.sha256(f"{connection.mode}:{connection.secret_key}".encode()).hexdigest()[:24]
 
 
-async def _write_snapshot(cart, page: str, store: str, connection: Connection, priced: dict, request_key: str) -> str:
+async def _write_snapshot(cart, page: str, store: str, connection: Connection, rules: PaymentSettings,
+                          priced: dict, request_key: str) -> str:
     """Order + lines + attempt, under the cart's lock. Returns the attempt id.
 
     The connection's rules (frozen on the order) and account identity (on the
     attempt) are what every retry of this attempt uses."""
-    connection_id, rules = connection.id, connection.settings
+    connection_id = connection.id
     async with carts._locked(cart.id) as (conn, currency, _store):
         version = await conn.fetchval("SELECT version FROM carts WHERE id = $1", cart.id)
         if version != cart.version:
@@ -312,14 +312,14 @@ async def create_session(attempt_id: str) -> AttemptReply:
         frozen = await conn.fetchval("SELECT rules FROM orders WHERE id = $1", attempt["order_id"])
     if found is None:
         return await _finish(attempt_id, A.FAILED_LOCAL, error="This store's payment system was removed")
-    provider, current = found
+    provider, current, _rules = found
     if attempt["account_ref"] and attempt["account_ref"] != _account_ref(current):
         # The keys or mode changed after this attempt began: a request with the new keys could
         # open a second, separate payment page. Don't send it; leave the attempt for review.
         await _flag_order(attempt["order_id"], "The payment keys changed while this checkout was in progress")
         return await _finish(attempt_id, A.UNKNOWN, error="The store's payment settings changed during checkout")
     rules = PaymentSettings.model_validate(json.loads(frozen) if isinstance(frozen, str) else frozen)
-    connection = replace(current, settings=rules)        # same request on every retry, whatever changed since
+    connection = replace(current, config=rules.to_provider_config())   # same request on every retry, whatever changed since
     try:
         opened = await adapter(provider).create_checkout(snapshot, connection, attempt["provider_key"])
     except DefiniteFailure as e:

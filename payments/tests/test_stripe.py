@@ -11,12 +11,13 @@ import time
 import httpx
 import pytest
 
-from isp.models.payment_connection import PaymentSettings
-from isp.services.infra.payments.base import Connection, DefiniteFailure, InvalidEvent, OutcomeUnknown, Snapshot, SnapshotLine
-from isp.services.infra.payments.stripe import StripeAdapter, session_form, verify_signature
+from checkout_adapters import (
+    Connection, DefiniteFailure, InvalidEvent, OutcomeUnknown, ProviderConfig, Snapshot, SnapshotLine, StripeAdapter,
+)
+from checkout_adapters.stripe import session_form, verify_signature
 
-SET = PaymentSettings(tax_mode="provider", shipping_mode="fixed", fixed_shipping=500, shipping_countries=["US", "CA"])
-CONN = Connection(id="c1", mode="test", settings=SET, secret_key="sk_test_x", webhook_secret="whsec_abc")
+SET = ProviderConfig(tax_mode="provider", shipping_mode="fixed", fixed_shipping=500, shipping_countries=("US", "CA"))
+CONN = Connection(id="c1", mode="test", config=SET, secret_key="sk_test_x", webhook_secret="whsec_abc")
 SNAP = Snapshot(order_id="ORD-1", attempt_id="a1", currency="USD", lines=[SnapshotLine("Shoe", 2, 4999)],
                 success_url="https://s/ok?a=a1", cancel_url="https://s/no?a=a1")
 
@@ -104,12 +105,12 @@ def test_signature_check_uses_the_raw_body():
 
 def test_key_checks_follow_the_mode():
     assert StripeAdapter().check_keys(CONN) == []
-    live = Connection(id="c", mode="live", settings=SET, secret_key="sk_test_x", webhook_secret="nope")
+    live = Connection(id="c", mode="live", config=SET, secret_key="sk_test_x", webhook_secret="nope")
     assert len(StripeAdapter().check_keys(live)) == 2
 
 
 def test_webhook_secret_can_wait_until_after_the_first_save():
-    no_hook = Connection(id="c", mode="test", settings=SET, secret_key="sk_test_x", webhook_secret="")
+    no_hook = Connection(id="c", mode="test", config=SET, secret_key="sk_test_x", webhook_secret="")
     assert StripeAdapter().check_keys(no_hook, for_checkout=False) == []
     assert StripeAdapter().check_keys(no_hook) == ["Add the webhook signing secret"]   # checkout stays off
 

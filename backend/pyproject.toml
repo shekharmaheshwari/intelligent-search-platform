@@ -39,7 +39,13 @@ dependencies = [
     "google-genai>=1.0.0",                   # Google Gemini (paid) — replaces deprecated google-generativeai
     "scikit-learn>=1.4.0",                   # Trained re-scorer (Case A) — imported lazily, see popularity_trainer.py
     "numpy>=1.26.0",                         # scikit-learn dependency, also imported lazily
+    "checkout-adapters>=0.1,<0.2",           # Payment providers (Stripe): ../payments, published separately
 ]
+
+# Development and Docker builds use the library from this repo. The built wheel's metadata
+# keeps only the version range above, never this path.
+[tool.uv.sources]
+checkout-adapters = { path = "../payments", editable = true }
 
 [build-system]
 requires = ["hatchling"]
