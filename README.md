@@ -5,9 +5,11 @@
   </picture>
 </p>
 
-<h3 align="center">Launch your AI-powered store search in 3 minutes with ISP</h3>
+<p align="center"><b>SEE IT IN ACTION</b></p>
+<h3 align="center">From data to a live AI store in minutes</h3>
+<p align="center">Import and index your product data, enable AI search, and launch with checkout and payments ready.</p>
 <p align="center">
-  <img width="1200" height="674" alt="isp-build-demo" src="https://github.com/user-attachments/assets/bd700aa7-b72a-46ae-b8b8-c1474bf1657d" />
+  <a href="https://www.intelligentsearchplatform.com/"><img width="1200" alt="ISP demo: from indexing to a paid order, end to end" src="docs/assets/isp-end-to-end-demo.gif" /></a>
 </p>
 
 
