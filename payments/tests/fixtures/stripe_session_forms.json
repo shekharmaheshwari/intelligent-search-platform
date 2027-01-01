@@ -1,0 +1,805 @@
+{
+ "recorded_from": "isp.services.infra.payments.stripe.session_form before extraction",
+ "cases": [
+  {
+   "name": "provider_tax_fixed_shipping",
+   "config": {
+    "tax_mode": "provider",
+    "shipping_mode": "fixed",
+    "fixed_shipping": 500,
+    "shipping_rate_ids": [],
+    "shipping_countries": [
+     "US",
+     "CA"
+    ]
+   },
+   "snapshot": {
+    "order_id": "ORD-1",
+    "attempt_id": "a1",
+    "currency": "USD",
+    "cart_id": "cart-1",
+    "expires_at": 2000000000,
+    "lines": [
+     [
+      "Shoe",
+      2,
+      4999,
+      "txcd_99999999"
+     ],
+     [
+      "Sock",
+      1,
+      799,
+      ""
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a1",
+    "cancel_url": "https://shop.example/no?a=a1"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a1"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a1"
+    ],
+    [
+     "client_reference_id",
+     "ORD-1"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-1"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a1"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-1"
+    ],
+    [
+     "metadata[cart_id]",
+     "cart-1"
+    ],
+    [
+     "payment_intent_data[metadata][cart_id]",
+     "cart-1"
+    ],
+    [
+     "expires_at",
+     "2000000000"
+    ],
+    [
+     "line_items[0][quantity]",
+     "2"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "usd"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "4999"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Shoe"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "exclusive"
+    ],
+    [
+     "line_items[0][price_data][product_data][tax_code]",
+     "txcd_99999999"
+    ],
+    [
+     "line_items[1][quantity]",
+     "1"
+    ],
+    [
+     "line_items[1][price_data][currency]",
+     "usd"
+    ],
+    [
+     "line_items[1][price_data][unit_amount]",
+     "799"
+    ],
+    [
+     "line_items[1][price_data][product_data][name]",
+     "Sock"
+    ],
+    [
+     "line_items[1][price_data][tax_behavior]",
+     "exclusive"
+    ],
+    [
+     "automatic_tax[enabled]",
+     "true"
+    ],
+    [
+     "billing_address_collection",
+     "required"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][0]",
+     "US"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][1]",
+     "CA"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][type]",
+     "fixed_amount"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][fixed_amount][amount]",
+     "500"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][fixed_amount][currency]",
+     "usd"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][display_name]",
+     "Shipping"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][tax_behavior]",
+     "exclusive"
+    ]
+   ]
+  },
+  {
+   "name": "included_tax_no_shipping",
+   "config": {
+    "tax_mode": "included",
+    "shipping_mode": "none",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [],
+    "shipping_countries": []
+   },
+   "snapshot": {
+    "order_id": "ORD-2",
+    "attempt_id": "a2",
+    "currency": "EUR",
+    "lines": [
+     [
+      "",
+      1,
+      1000,
+      "txcd_1"
+     ],
+     [
+      "Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title ",
+      3,
+      250,
+      ""
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a2",
+    "cancel_url": "https://shop.example/no?a=a2"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a2"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a2"
+    ],
+    [
+     "client_reference_id",
+     "ORD-2"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-2"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a2"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-2"
+    ],
+    [
+     "line_items[0][quantity]",
+     "1"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "eur"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "1000"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Item"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "inclusive"
+    ],
+    [
+     "line_items[1][quantity]",
+     "3"
+    ],
+    [
+     "line_items[1][price_data][currency]",
+     "eur"
+    ],
+    [
+     "line_items[1][price_data][unit_amount]",
+     "250"
+    ],
+    [
+     "line_items[1][price_data][product_data][name]",
+     "Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title Extra long product title "
+    ],
+    [
+     "line_items[1][price_data][tax_behavior]",
+     "inclusive"
+    ]
+   ]
+  },
+  {
+   "name": "no_tax_provider_shipping",
+   "config": {
+    "tax_mode": "none",
+    "shipping_mode": "provider",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [
+     "shr_a",
+     "shr_b"
+    ],
+    "shipping_countries": [
+     "GB"
+    ]
+   },
+   "snapshot": {
+    "order_id": "ORD-3",
+    "attempt_id": "a3",
+    "currency": "gbp",
+    "cart_id": "cart-3",
+    "lines": [
+     [
+      "Basket",
+      1,
+      3500,
+      ""
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a3",
+    "cancel_url": "https://shop.example/no?a=a3"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a3"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a3"
+    ],
+    [
+     "client_reference_id",
+     "ORD-3"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-3"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a3"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-3"
+    ],
+    [
+     "metadata[cart_id]",
+     "cart-3"
+    ],
+    [
+     "payment_intent_data[metadata][cart_id]",
+     "cart-3"
+    ],
+    [
+     "line_items[0][quantity]",
+     "1"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "gbp"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "3500"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Basket"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "inclusive"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][0]",
+     "GB"
+    ],
+    [
+     "shipping_options[0][shipping_rate]",
+     "shr_a"
+    ],
+    [
+     "shipping_options[1][shipping_rate]",
+     "shr_b"
+    ]
+   ]
+  },
+  {
+   "name": "provider_tax_provider_shipping",
+   "config": {
+    "tax_mode": "provider",
+    "shipping_mode": "provider",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [
+     "shr_x"
+    ],
+    "shipping_countries": [
+     "US",
+     "CA",
+     "MX"
+    ]
+   },
+   "snapshot": {
+    "order_id": "ORD-4",
+    "attempt_id": "a4",
+    "currency": "USD",
+    "expires_at": 1900000000,
+    "lines": [
+     [
+      "Bowl",
+      4,
+      1299,
+      "txcd_20030000"
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a4",
+    "cancel_url": "https://shop.example/no?a=a4"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a4"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a4"
+    ],
+    [
+     "client_reference_id",
+     "ORD-4"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-4"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a4"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-4"
+    ],
+    [
+     "expires_at",
+     "1900000000"
+    ],
+    [
+     "line_items[0][quantity]",
+     "4"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "usd"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "1299"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Bowl"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "exclusive"
+    ],
+    [
+     "line_items[0][price_data][product_data][tax_code]",
+     "txcd_20030000"
+    ],
+    [
+     "automatic_tax[enabled]",
+     "true"
+    ],
+    [
+     "billing_address_collection",
+     "required"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][0]",
+     "US"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][1]",
+     "CA"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][2]",
+     "MX"
+    ],
+    [
+     "shipping_options[0][shipping_rate]",
+     "shr_x"
+    ]
+   ]
+  },
+  {
+   "name": "included_tax_fixed_shipping",
+   "config": {
+    "tax_mode": "included",
+    "shipping_mode": "fixed",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [],
+    "shipping_countries": [
+     "IN"
+    ]
+   },
+   "snapshot": {
+    "order_id": "ORD-5",
+    "attempt_id": "a5",
+    "currency": "INR",
+    "cart_id": "cart-5",
+    "expires_at": 2100000000,
+    "lines": [
+     [
+      "Tea",
+      10,
+      150,
+      "txcd_9"
+     ],
+     [
+      "Cup",
+      2,
+      499,
+      ""
+     ],
+     [
+      "Pot",
+      1,
+      2999,
+      ""
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a5",
+    "cancel_url": "https://shop.example/no?a=a5"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a5"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a5"
+    ],
+    [
+     "client_reference_id",
+     "ORD-5"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-5"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a5"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-5"
+    ],
+    [
+     "metadata[cart_id]",
+     "cart-5"
+    ],
+    [
+     "payment_intent_data[metadata][cart_id]",
+     "cart-5"
+    ],
+    [
+     "expires_at",
+     "2100000000"
+    ],
+    [
+     "line_items[0][quantity]",
+     "10"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "inr"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "150"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Tea"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "inclusive"
+    ],
+    [
+     "line_items[1][quantity]",
+     "2"
+    ],
+    [
+     "line_items[1][price_data][currency]",
+     "inr"
+    ],
+    [
+     "line_items[1][price_data][unit_amount]",
+     "499"
+    ],
+    [
+     "line_items[1][price_data][product_data][name]",
+     "Cup"
+    ],
+    [
+     "line_items[1][price_data][tax_behavior]",
+     "inclusive"
+    ],
+    [
+     "line_items[2][quantity]",
+     "1"
+    ],
+    [
+     "line_items[2][price_data][currency]",
+     "inr"
+    ],
+    [
+     "line_items[2][price_data][unit_amount]",
+     "2999"
+    ],
+    [
+     "line_items[2][price_data][product_data][name]",
+     "Pot"
+    ],
+    [
+     "line_items[2][price_data][tax_behavior]",
+     "inclusive"
+    ],
+    [
+     "shipping_address_collection[allowed_countries][0]",
+     "IN"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][type]",
+     "fixed_amount"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][fixed_amount][amount]",
+     "0"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][fixed_amount][currency]",
+     "inr"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][display_name]",
+     "Shipping"
+    ],
+    [
+     "shipping_options[0][shipping_rate_data][tax_behavior]",
+     "inclusive"
+    ]
+   ]
+  },
+  {
+   "name": "no_tax_no_shipping_minimal",
+   "config": {
+    "tax_mode": "none",
+    "shipping_mode": "none",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [],
+    "shipping_countries": []
+   },
+   "snapshot": {
+    "order_id": "ORD-6",
+    "attempt_id": "a6",
+    "currency": "JPY",
+    "lines": [
+     [
+      "Gift",
+      1,
+      500,
+      ""
+     ]
+    ],
+    "success_url": "https://shop.example/ok?a=a6",
+    "cancel_url": "https://shop.example/no?a=a6"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a6"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a6"
+    ],
+    [
+     "client_reference_id",
+     "ORD-6"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-6"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a6"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-6"
+    ],
+    [
+     "line_items[0][quantity]",
+     "1"
+    ],
+    [
+     "line_items[0][price_data][currency]",
+     "jpy"
+    ],
+    [
+     "line_items[0][price_data][unit_amount]",
+     "500"
+    ],
+    [
+     "line_items[0][price_data][product_data][name]",
+     "Gift"
+    ],
+    [
+     "line_items[0][price_data][tax_behavior]",
+     "inclusive"
+    ]
+   ]
+  },
+  {
+   "name": "provider_tax_no_shipping_no_lines",
+   "config": {
+    "tax_mode": "provider",
+    "shipping_mode": "none",
+    "fixed_shipping": 0,
+    "shipping_rate_ids": [],
+    "shipping_countries": []
+   },
+   "snapshot": {
+    "order_id": "ORD-7",
+    "attempt_id": "a7",
+    "currency": "CAD",
+    "lines": [],
+    "success_url": "https://shop.example/ok?a=a7",
+    "cancel_url": "https://shop.example/no?a=a7"
+   },
+   "form": [
+    [
+     "mode",
+     "payment"
+    ],
+    [
+     "success_url",
+     "https://shop.example/ok?a=a7"
+    ],
+    [
+     "cancel_url",
+     "https://shop.example/no?a=a7"
+    ],
+    [
+     "client_reference_id",
+     "ORD-7"
+    ],
+    [
+     "metadata[order_id]",
+     "ORD-7"
+    ],
+    [
+     "metadata[attempt_id]",
+     "a7"
+    ],
+    [
+     "allow_promotion_codes",
+     "false"
+    ],
+    [
+     "payment_intent_data[metadata][order_id]",
+     "ORD-7"
+    ],
+    [
+     "automatic_tax[enabled]",
+     "true"
+    ],
+    [
+     "billing_address_collection",
+     "required"
+    ]
+   ]
+  }
+ ]
+}

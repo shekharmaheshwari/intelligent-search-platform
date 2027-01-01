@@ -7,6 +7,7 @@ A store's payment connections. Keys are write-only and stored encrypted
 from __future__ import annotations
 
 import json
+from typing import NamedTuple
 
 import asyncpg
 
@@ -19,6 +20,14 @@ from isp.services.infra.payments import adapter
 from isp.services.infra.payments.base import Connection
 
 SECRET_FIELDS = ("secret_key", "webhook_secret")
+
+
+class Loaded(NamedTuple):
+    """A saved connection: the provider name, the library connection (provider config and keys)
+    and ISP's full settings (checkout rules such as stock policy and default currency)."""
+    provider: str
+    connection: Connection
+    settings: PaymentSettings
 
 
 class ConnectionError_(Exception):
@@ -49,7 +58,7 @@ async def _sealed(new: PaymentSecretsIn | None, saved: dict) -> dict:
 
 
 async def _check(provider: str, mode: str, settings: PaymentSettings, sealed: dict) -> None:
-    conn = Connection(id="", mode=mode, settings=settings,
+    conn = Connection(id="", mode=mode, config=settings.to_provider_config(),
                       secret_key=await secrets.reveal(sealed.get("secret_key")),
                       webhook_secret=await secrets.reveal(sealed.get("webhook_secret")))
     problems = adapter(provider).check_keys(conn, for_checkout=False)
@@ -113,20 +122,21 @@ async def delete_connection(connection_id: str) -> None:
         raise ConnectionError_(404, "Payment connection not found")
 
 
-async def _load(row: asyncpg.Record) -> tuple[str, Connection]:
+async def _load(row: asyncpg.Record) -> Loaded:
     saved = json.loads(row["secrets"]) if isinstance(row["secrets"], str) else (row["secrets"] or {})
-    return row["provider"], Connection(
-        id=row["id"], mode=row["mode"], settings=_settings(row["settings"]),
+    rules = _settings(row["settings"])
+    return Loaded(row["provider"], Connection(
+        id=row["id"], mode=row["mode"], config=rules.to_provider_config(),
         secret_key=await secrets.reveal(saved.get("secret_key")),
-        webhook_secret=await secrets.reveal(saved.get("webhook_secret")))
+        webhook_secret=await secrets.reveal(saved.get("webhook_secret"))), rules)
 
 
-async def active_for_store(conn, store_id: str) -> tuple[str, Connection] | None:
+async def active_for_store(conn, store_id: str) -> Loaded | None:
     row = await conn.fetchrow("SELECT * FROM payment_connections WHERE store_id = $1 AND active", store_id)
     return await _load(row) if row else None
 
 
-async def by_id(conn, connection_id: str) -> tuple[str, Connection] | None:
+async def by_id(conn, connection_id: str) -> Loaded | None:
     """Any connection, active or not (late webhooks of a turned-off connection still count)."""
     row = await conn.fetchrow("SELECT * FROM payment_connections WHERE id = $1", connection_id)
     return await _load(row) if row else None

@@ -23,6 +23,13 @@ RUN set -eu; \
     tar -xzf /tmp/sass.tgz -C /opt; rm /tmp/sass.tgz; \
     /opt/dart-sass/sass --version
 
+# The payments library (checkout-adapters) lives in ../payments, outside this build context.
+# It comes in as the named build context "payments" (docker compose and the publish workflow
+# pass it); pyproject.toml's [tool.uv.sources] points to it at ../payments, i.e. /payments.
+# Plain builds: docker build --build-context payments=./payments ./backend
+COPY --from=payments pyproject.toml README.md /payments/
+COPY --from=payments src/ /payments/src/
+
 COPY pyproject.toml .
 COPY src/ src/
 COPY extensions/ extensions/

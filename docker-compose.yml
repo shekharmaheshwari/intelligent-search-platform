@@ -95,6 +95,8 @@ services:
     image: ${ISP_IMAGE_REGISTRY:-ghcr.io/intelligentplatforms}/isp-api:${ISP_VERSION:-latest}
     build:
       context: ./backend
+      additional_contexts:
+        payments: ./payments      # the checkout-adapters library (see backend/Dockerfile)
     container_name: isp-api
     ports:
       - "8001:8001"

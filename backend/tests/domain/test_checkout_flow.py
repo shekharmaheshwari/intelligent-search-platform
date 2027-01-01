@@ -357,7 +357,8 @@ async def test_retry_uses_the_frozen_rules_not_the_changed_settings(world):
     await payment_connection_service.update_connection(w["ids"]["conn"], PaymentConnectionPatch(settings=changed))
     again = await checkout_service.attempt_reply(first.attempt_id)
     assert again.status == "open"
-    assert w["fake"].last_conn.settings.shipping_mode == "none"      # what the order was made with
+    assert w["fake"].last_conn.config.shipping_mode == "none"        # what the order was made with
+    assert w["fake"].last_conn.config == EXCL.to_provider_config()   # the whole provider config, not the edited one
     assert len(w["fake"].sessions) == 1
 
 

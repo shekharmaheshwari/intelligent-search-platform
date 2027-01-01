@@ -27,6 +27,7 @@ jobs:
         include:
           - image: isp-api
             context: ./backend
+            build_contexts: payments=./payments   # checkout-adapters library (see backend/Dockerfile)
             build_args: ""   # ISP_RELEASE is added in the build step
           - image: isp-ui
             context: ./frontend
@@ -75,6 +76,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          build-contexts: ${{ matrix.build_contexts }}
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |

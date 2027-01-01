@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from checkout_adapters import ProviderConfig
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from isp.models.money import is_known
@@ -57,6 +58,14 @@ class PaymentSettings(BaseModel):
         if any(not r.startswith("shr_") or len(r) > 64 for r in v):
             raise ValueError("Shipping rate ids start with shr_")
         return v
+
+    def to_provider_config(self) -> ProviderConfig:
+        """The provider-facing part of these settings (tax and shipping). Stock policy and
+        default currency are ISP checkout rules and stay here."""
+        return ProviderConfig(tax_mode=self.tax_mode, shipping_mode=self.shipping_mode,
+                              fixed_shipping=self.fixed_shipping,
+                              shipping_rate_ids=tuple(self.shipping_rate_ids),
+                              shipping_countries=tuple(self.shipping_countries))
 
     @model_validator(mode="after")
     def _consistent(self) -> PaymentSettings:

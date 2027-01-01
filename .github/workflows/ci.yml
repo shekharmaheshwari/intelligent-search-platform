@@ -36,6 +36,54 @@ jobs:
       - name: Run unit tests
         run: uv run --with pytest --with pytest-asyncio pytest -q -m "not integration"
 
+  payments:
+    name: Payments library (checkout-adapters)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      # Offline only: mocked HTTP and signed fixtures. Live tests are excluded by default
+      # (payments/pyproject.toml) and need `-m live` plus a Stripe test key.
+      - name: Library tests
+        working-directory: payments
+        run: uv run --with pytest --with pytest-asyncio pytest -q
+      - name: Build wheels
+        run: |
+          uv build --wheel --out-dir dist payments
+          uv build --wheel --out-dir dist backend
+      - name: ISP wheel depends on a version range, never a local path
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          whl = glob.glob("dist/intelligent_search_platform-*.whl")[0]
+          z = zipfile.ZipFile(whl)
+          meta = z.read(next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))).decode()
+          reqs = [l for l in meta.splitlines() if l.startswith("Requires-Dist:")]
+          dep = [l for l in reqs if "checkout-adapters" in l]
+          assert dep, "ISP wheel doesn't declare checkout-adapters"
+          bad = [l for l in reqs if " @ " in l or "file:" in l or "../" in l]
+          assert not bad, f"local path dependency in wheel metadata: {bad}"
+          print(dep[0])
+          PY
+      - name: Standalone app with only the library installed
+        run: |
+          uv venv --python 3.12 /tmp/standalone
+          VIRTUAL_ENV=/tmp/standalone uv pip install dist/checkout_adapters-*.whl
+          cp payments/examples/standalone_app/app.py /tmp/app.py
+          cd /tmp && /tmp/standalone/bin/python -I app.py | tee out.json
+          grep -q '"event_kind": "paid"' out.json && grep -q '"isp_loaded": false' out.json
+          if /tmp/standalone/bin/python -I -c "import isp" 2>/dev/null; then echo "isp must not be installed" >&2; exit 1; fi
+      # Both wheels from local files: checkout-adapters isn't published yet, so it must
+      # resolve from the built wheel rather than an index.
+      - name: Library and ISP wheels install together
+        run: |
+          uv venv --python 3.12 /tmp/both
+          VIRTUAL_ENV=/tmp/both uv pip install dist/checkout_adapters-*.whl dist/intelligent_search_platform-*.whl
+          cd /tmp && /tmp/both/bin/python -I -c "import checkout_adapters; from isp.services.infra import payments; from isp.services.infra.payments.base import Connection; assert payments.adapter is checkout_adapters.adapter and Connection is checkout_adapters.Connection; print('imports ok', checkout_adapters.__version__)"
+
   backend-integration:
     name: Backend integration tests
     runs-on: ubuntu-latest
