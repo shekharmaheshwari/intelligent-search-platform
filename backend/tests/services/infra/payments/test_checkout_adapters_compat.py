@@ -1,20 +1,20 @@
 # Copyright 2026 Shekhar Maheshwari
 # SPDX-License-Identifier: Apache-2.0
-"""ISP's payment code now comes from the checkout-adapters library. The old import paths still
+"""ISP's payment code comes from the checkout-adapters library (PyPI). The old import paths still
 work and are the library's own objects, and ISP's settings map onto the provider config exactly."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-import pytest
 
 import checkout_adapters
 from checkout_adapters import Connection, ProviderConfig, Snapshot, SnapshotLine
 from checkout_adapters.stripe import session_form
 from isp.models.payment_connection import PaymentSettings
 
-FIXTURES = Path(__file__).resolve().parents[5] / "payments" / "tests" / "fixtures" / "stripe_session_forms.json"
+# Stripe requests recorded from ISP's pre-library code (also kept in the checkout-adapters repo).
+FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "stripe_session_forms.json"
 
 
 def test_old_import_paths_are_the_library_objects():
@@ -56,7 +56,6 @@ def test_provider_config_does_not_follow_later_changes_to_the_settings():
     assert c.shipping_countries == ("US",)
 
 
-@pytest.mark.skipif(not FIXTURES.exists(), reason="golden fixtures live with the library in this repo")
 def test_isp_settings_give_the_recorded_stripe_requests():
     for case in json.loads(FIXTURES.read_text())["cases"]:
         snap = case["snapshot"]

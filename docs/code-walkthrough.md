@@ -119,7 +119,7 @@ Routers delegate all business logic to `services/domain/`. They never touch the 
 | `rest_connector.py` | Fetches documents from a REST API endpoint |
 | `sitemap_connector.py` | Crawls a sitemap XML and fetches page content |
 | `gsheet_connector.py` | Reads rows from a Google Sheet via the Sheets API |
-| `payments/` | Payment provider adapters behind one contract (`base.py`); `stripe.py` creates Checkout Sessions and verifies webhooks |
+| `payments/` | Re-exports of the [checkout-adapters](https://github.com/intelligentplatforms/checkout-adapters) library (from PyPI): the adapter contract and Stripe, which creates Checkout Sessions and verifies webhooks |
 
 ---
 

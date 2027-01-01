@@ -77,8 +77,6 @@ services:
   isp-api:
     build:
       context: ./backend
-      additional_contexts:
-        payments: ./payments      # the checkout-adapters library (see backend/Dockerfile)
     container_name: isp-api
     env_file:
       - .env.prod

@@ -623,6 +623,7 @@ Telemetry is also skipped automatically under CI and tests. The API log states o
 - [Search Pipelines](docs/searchPipelines.md) — one search API over several indexes, a tab per index (sidebar → Pipelines)
 - [Site Builder](sitebuilder/README.md) — build and publish storefront search pages on an index or a pipeline (sidebar → Site Builder)
 - [Checkout and Payments](docs/checkout-payments.md) — stores, carts, Stripe checkout, webhooks, order states (sidebar → Payments)
+- [checkout-adapters](https://github.com/intelligentplatforms/checkout-adapters) — the payment provider library behind checkout, published on [PyPI](https://pypi.org/project/checkout-adapters/) and usable without ISP
 - [Orders app](orders/README.md) — orders, filters and receipts in their own app (sidebar → Orders)
 
 ### Operations & security
