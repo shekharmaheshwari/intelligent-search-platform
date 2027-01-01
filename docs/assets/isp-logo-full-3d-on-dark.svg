@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 890 222" width="890" height="222" role="img" aria-label="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce.">
+  <title>ISP, Intelligent Search Platform</title>
+  <defs>
+    <!-- Navy face: lit from the top -->
+    <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A3A3A"/>
+      <stop offset="0.45" stop-color="#111111"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <!-- Teal face -->
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4FE0C2"/>
+      <stop offset="0.5" stop-color="#17B496"/>
+      <stop offset="1" stop-color="#0C8A72"/>
+    </linearGradient>
+    <linearGradient id="tealText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2FCBAB"/>
+      <stop offset="1" stop-color="#0E9179"/>
+    </linearGradient>
+    <!-- Spheres for the data points -->
+    <radialGradient id="ball" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#B6FFF0"/>
+      <stop offset="0.35" stop-color="#2FD3B2"/>
+      <stop offset="1" stop-color="#0A7C67"/>
+    </radialGradient>
+    <!-- Gloss across the top of shapes -->
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="125%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0B1626" flood-opacity="0.28"/>
+    </filter>
+    <filter id="softShadow" x="-10%" y="-10%" width="125%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#0B1626" flood-opacity="0.22"/>
+    </filter>
+
+    <g id="bag">
+      <path d="M72 62 V52 a28 28 0 0 1 56 0 V62" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M50 62 H150 Q158 62 159 70 L170 166 Q171 178 159 178 H41 Q29 178 30 166 L41 70 Q42 62 50 62 Z" fill="none" stroke-width="14" stroke-linejoin="round"/>
+    </g>
+    <path id="arrow" d="M40 166 Q118 158 150 102 L138 94 L184 72 L172 122 L161 112 Q122 172 40 166 Z"/>
+    <text id="isp" x="212" y="112" font-size="112" font-weight="900" font-family="Montserrat, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">ISP</text>
+    <text id="name" x="214" y="150" font-size="36" font-weight="800" font-family="Montserrat, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">Intelligent Search Platform</text>
+  </defs>
+
+  <!-- Bag: flat -->
+  <use xlink:href="#bag" stroke="#FFFFFF"/>
+
+  <!-- Arrow: deep extrusion, gradient face, highlight -->
+  <g filter="url(#shadow)">
+    <use xlink:href="#arrow" fill="#033A30" transform="translate(6.00 8.00)"/>
+    <use xlink:href="#arrow" fill="#044035" transform="translate(5.40 7.20)"/>
+    <use xlink:href="#arrow" fill="#04463A" transform="translate(4.80 6.40)"/>
+    <use xlink:href="#arrow" fill="#044B3E" transform="translate(4.20 5.60)"/>
+    <use xlink:href="#arrow" fill="#055143" transform="translate(3.60 4.80)"/>
+    <use xlink:href="#arrow" fill="#065748" transform="translate(3.00 4.00)"/>
+    <use xlink:href="#arrow" fill="#065D4D" transform="translate(2.40 3.20)"/>
+    <use xlink:href="#arrow" fill="#066352" transform="translate(1.80 2.40)"/>
+    <use xlink:href="#arrow" fill="#076856" transform="translate(1.20 1.60)"/>
+    <use xlink:href="#arrow" fill="#086E5B" transform="translate(0.60 0.80)"/>
+    <use xlink:href="#arrow" fill="url(#teal)"/>
+  </g>
+  <path d="M52 162 Q120 152 148 104" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="3" stroke-linecap="round"/>
+  <path d="M146 92 L176 78" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Data line and spheres: extruded, with highlights -->
+  <path d="M62 140 L94 112 L122 86" stroke="#033A30" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(3.00 4.00)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="#044438" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(2.50 3.33)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="#054D40" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(2.00 2.67)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="#065748" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(1.50 2.00)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="#066150" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(1.00 1.33)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="#076A58" stroke-width="7" stroke-linecap="round" fill="none" transform="translate(0.50 0.67)"/>
+  <path d="M62 140 L94 112 L122 86" stroke="url(#teal)" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <g filter="url(#softShadow)">
+    <circle cx="65.00" cy="144.00" r="13" fill="#033A30"/>
+    <circle cx="64.40" cy="143.20" r="13" fill="#04463A"/>
+    <circle cx="63.80" cy="142.40" r="13" fill="#055143"/>
+    <circle cx="63.20" cy="141.60" r="13" fill="#065D4D"/>
+    <circle cx="62.60" cy="140.80" r="13" fill="#076856"/>
+    <circle cx="62" cy="140" r="13" fill="url(#ball)"/>
+    <ellipse cx="57.5" cy="134.8" rx="4.9" ry="3.4" fill="#FFFFFF" fill-opacity="0.8"/>
+    <circle cx="97.00" cy="116.00" r="11" fill="#033A30"/>
+    <circle cx="96.40" cy="115.20" r="11" fill="#04463A"/>
+    <circle cx="95.80" cy="114.40" r="11" fill="#055143"/>
+    <circle cx="95.20" cy="113.60" r="11" fill="#065D4D"/>
+    <circle cx="94.60" cy="112.80" r="11" fill="#076856"/>
+    <circle cx="94" cy="112" r="11" fill="url(#ball)"/>
+    <ellipse cx="90.2" cy="107.6" rx="4.2" ry="2.9" fill="#FFFFFF" fill-opacity="0.8"/>
+    <circle cx="125.00" cy="90.00" r="11" fill="#033A30"/>
+    <circle cx="124.40" cy="89.20" r="11" fill="#04463A"/>
+    <circle cx="123.80" cy="88.40" r="11" fill="#055143"/>
+    <circle cx="123.20" cy="87.60" r="11" fill="#065D4D"/>
+    <circle cx="122.60" cy="86.80" r="11" fill="#076856"/>
+    <circle cx="122" cy="86" r="11" fill="url(#ball)"/>
+    <ellipse cx="118.2" cy="81.6" rx="4.2" ry="2.9" fill="#FFFFFF" fill-opacity="0.8"/>
+  </g>
+
+  <!-- "ISP" and name: flat -->
+  <use xlink:href="#isp" fill="#FFFFFF"/>
+  <use xlink:href="#name" fill="#FFFFFF"/>
+
+  <!-- Tagline: crisp face over one thin raised edge -->
+  <defs>
+    <text id="tag" x="213" y="201" font-size="40" font-weight="500" font-family="Montserrat, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">Smarter Search. Easier Commerce.</text>
+    <linearGradient id="tagFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0A6E5C"/>
+      <stop offset="1" stop-color="#13917A"/>
+    </linearGradient>
+  </defs>
+  <!-- Engraved: sized for the header (the logo is shown at ~27% scale), so edges are several units wide -->
+  <defs><clipPath id="tagClip"><use xlink:href="#tag"/></clipPath></defs>
+  <use xlink:href="#tag" fill="#9AA6B2" transform="translate(0 3.4)"/>
+  <use xlink:href="#tag" fill="#E4E9EE" transform="translate(0 1.8)"/>
+  <g clip-path="url(#tagClip)">
+    <rect x="200" y="150" width="700" height="70" fill="#01231C"/>
+    <use xlink:href="#tag" fill="#033A30" transform="translate(0.8 1.6)"/>
+    <use xlink:href="#tag" fill="#06574A" transform="translate(1.6 3.2)"/>
+    <use xlink:href="#tag" fill="url(#tagFace)" transform="translate(2.2 4.6)"/>
+  </g>
+</svg>
