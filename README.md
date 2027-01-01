@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/isp-logo-full-dark.svg">
-    <img src="docs/assets/isp-logo-full.svg" alt="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce." width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/isp-logo-full-3d-on-dark.svg">
+    <img src="docs/assets/isp-logo-full-3d.svg" alt="ISP, Intelligent Search Platform: Smarter Search. Easier Commerce." width="420">
   </picture>
 </p>
 
