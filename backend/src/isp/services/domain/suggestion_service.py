@@ -22,6 +22,7 @@ import re
 
 from isp.services.domain import extension_service
 from isp.services.infra import typesense_client as ts
+from isp.services.infra import suggestion_scope
 from isp.services.infra.database import get_pool
 
 log = logging.getLogger(__name__)
@@ -42,12 +43,15 @@ def _slugify(text: str) -> str:
     return s.strip("-")
 
 
-def _make_id(type_: str, query: str, category: str | None) -> str:
-    """Stable upsert key: ``{type}:{slug(query)}:{slug(category)}``.
+def _make_id(type_: str, query: str, category: str | None, index_id: str | None = None) -> str:
+    """Stable upsert key: ``{type}:{index_id}:{slug(query)}:{slug(category)}``.
 
     Deterministic id means repeated seeding never creates duplicate entries.
+    The index id keeps two indexes' identical phrases apart; without it (the
+    pre-scoping form) the key is ``{type}:{slug(query)}:{slug(category)}``.
     """
-    return f"{type_}:{_slugify(query)}:{_slugify(category or 'global')}"
+    scope = f"{index_id}:" if index_id else ""
+    return f"{type_}:{scope}{_slugify(query)}:{_slugify(category or 'global')}"
 
 
 def _run_extraction_sync(
@@ -118,8 +122,8 @@ async def seed_suggestions_from_index(index_id: str) -> int:
          If no extension defines extractSuggestions, returns 0 — nothing seeded.
       4. When extension returns no category, fill in intent_label automatically.
       5. Preserve existing operator boost values before deletion.
-      6. Delete stale catalog entries (by intent_label + raw doc categories).
-      7. Re-upsert fresh phrases with preserved boost values.
+      6. Delete this index's stale catalog entries (never another index's).
+      7. Re-upsert fresh phrases, stamped with the index id, with preserved boosts.
 
     type=query suggestions (from search_events) are never touched.
     Returns the count of entries upserted.
@@ -178,7 +182,7 @@ async def seed_suggestions_from_index(index_id: str) -> int:
     candidates: list[dict] = []
     for query_text, cat, url, doc_id in phrase_pairs:
         effective_cat = cat or intent_label or None
-        entry_id = _make_id("catalog", query_text, effective_cat)
+        entry_id = _make_id("catalog", query_text, effective_cat, index_id)
         if entry_id in seen_ids:
             continue
         seen_ids.add(entry_id)
@@ -188,6 +192,7 @@ async def seed_suggestions_from_index(index_id: str) -> int:
             "type":       "catalog",
             "popularity": 0,
             "boost":      0,
+            "index_id":   index_id,
             **({"category": effective_cat} if effective_cat else {}),
         }
         # When the extension supplies a url, mark the suggestion as link-mode so
@@ -203,24 +208,23 @@ async def seed_suggestions_from_index(index_id: str) -> int:
     if not candidates:
         return 0
 
-    # Preserve boost, delete stale entries, re-upsert.
-    # Delete by both intent_label and raw doc category slugs to catch entries
-    # created by older extractors that used doc.category instead of intent_label.
-    if intent_label:
-        boost_map = ts.fetch_catalog_boost_map(intent_label)
+    # Preserve boost, delete stale entries, re-upsert — all scoped to this index.
+    # Deleting by category alone removed every index's suggestions that shared
+    # the label (every Shopify shop is "product"); see suggestion_scope.py.
+    boost_map = suggestion_scope.catalog_boost_map(index_id)
+    # This index's entries from before scoping: same phrase, id without the
+    # index. Carry their boosts over, then retire them. Other indexes' entries
+    # are never touched.
+    legacy_ids = {_make_id("catalog", e["query"], e.get("category")): e["id"] for e in candidates}
+    legacy_boosts = ts.fetch_catalog_boost_map(intent_label) if intent_label else {}
+    for old_id, new_id in legacy_ids.items():
+        if old_id in legacy_boosts and new_id not in boost_map:
+            boost_map[new_id] = legacy_boosts[old_id]
+    suggestion_scope.delete_catalog(index_id)
+    suggestion_scope.delete_ids([i for i in legacy_ids if i in legacy_boosts])
 
-        raw_doc_categories = {
-            str(doc.get("category") or "").strip().lower()
-            for doc in docs
-        } - {""}
-        for cat in {intent_label} | raw_doc_categories:
-            ts.delete_from_collection(
-                "search_suggestions",
-                f"type:=catalog && category:={cat}",
-            )
-
-        for entry in candidates:
-            entry["boost"] = boost_map.get(entry["id"], 0)
+    for entry in candidates:
+        entry["boost"] = boost_map.get(entry["id"], 0)
 
     return ts.upsert_suggestions(candidates)
 
@@ -234,9 +238,11 @@ async def run_nightly_aggregation() -> int:
     """
     Aggregate query frequency from the last 30 days and upsert as type="query" suggestions.
 
-    Reads search_events, groups by normalised query text, upserts the top-500 terms
-    with their frequency as popularity. Existing entries are fully replaced so the
-    popularity value always reflects the current 30-day window.
+    Reads search_events, groups by index and normalised query text, and upserts
+    each index's top-500 terms with their frequency as popularity. Entries carry
+    the index id, so one shop's shoppers' searches are never suggested in another
+    shop. Events without an index stay global, as before. Existing entries are
+    fully replaced so the popularity value always reflects the current 30-day window.
 
     Returns the count of entries successfully upserted.
     """
@@ -244,13 +250,16 @@ async def run_nightly_aggregation() -> int:
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT lower(trim(query)) AS q, COUNT(*) AS freq
-            FROM search_events
-            WHERE created_at > $1
-              AND query IS NOT NULL AND length(trim(query)) >= 2
-            GROUP BY lower(trim(query))
+            SELECT index_id, q, freq FROM (
+                SELECT index_id, lower(trim(query)) AS q, COUNT(*) AS freq,
+                       ROW_NUMBER() OVER (PARTITION BY index_id ORDER BY COUNT(*) DESC) AS rn
+                FROM search_events
+                WHERE created_at > $1
+                  AND query IS NOT NULL AND length(trim(query)) >= 2
+                GROUP BY index_id, lower(trim(query))
+            ) ranked
+            WHERE rn <= 500
             ORDER BY freq DESC
-            LIMIT 500
             """,
             # created_at is epoch milliseconds (BIGINT); comparing it to NOW() - INTERVAL
             # raised "operator does not exist: bigint > timestamp" on every run.
@@ -260,15 +269,18 @@ async def run_nightly_aggregation() -> int:
     if not rows:
         return 0
 
-    entries = [
-        {
-            "id":         _make_id("query", row["q"], None),
+    entries = []
+    for row in rows:
+        index_id = row.get("index_id") or None   # NULL: an event with no index stays global
+        entry = {
+            "id":         _make_id("query", row["q"], None, index_id),
             "query":      row["q"],
             "type":       "query",
             "popularity": int(row["freq"]),
             "boost":      0,
         }
-        for row in rows
-    ]
+        if index_id:
+            entry["index_id"] = index_id
+        entries.append(entry)
 
     return ts.upsert_suggestions(entries)

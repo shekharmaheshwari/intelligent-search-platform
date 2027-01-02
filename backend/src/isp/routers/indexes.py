@@ -2487,10 +2487,11 @@ async def list_index_suggestions(
     per_page: int = Query(default=20, ge=1, le=100),
 ):
     """
-    Return paginated suggestions scoped to this index's intent_label (category).
+    Return paginated suggestions scoped to this index.
 
-    Uses ``ts.list_suggestions_by_category`` so only entries whose ``category``
-    field matches the index label are returned.  Resolves the index first so both
+    Uses ``ts.list_suggestions_by_category`` so only this index's entries are
+    returned (entries from before per-index scoping: those whose ``category``
+    matches the index label).  Resolves the index first so both
     slug and hex id forms work as ``idx_id``.
     """
     meta = await _resolve_index(idx_id)
@@ -2498,7 +2499,7 @@ async def list_index_suggestions(
         raise HTTPException(404, "Index not found")
     # intent_label is the category that populates this index's suggestion scope.
     category = meta.intent_label if hasattr(meta, "intent_label") else None
-    result = ts.list_suggestions_by_category(category, q, page, per_page)
+    result = ts.list_suggestions_by_category(category, q, page, per_page, index_id=meta.id)
     hits  = result.get("hits", [])
     found = result.get("found", 0)
     suggestions = []
@@ -2547,9 +2548,11 @@ async def create_index_suggestion(idx_id: str, body: dict):
         s = re.sub(r"-{2,}", "-", s)
         return s.strip("-")
 
-    # Produce a stable id so identical entries are merged, not duplicated.
-    sid = f"manual:{_slug(query)}:{_slug(category or 'global')}"
-    entry: dict = {"id": sid, "query": query.lower(), "popularity": 0, "boost": boost, "type": "query"}
+    # Produce a stable id so identical entries are merged, not duplicated. The index
+    # id keeps it out of other indexes that share the label (see suggestion_scope.py).
+    sid = f"manual:{meta.id}:{_slug(query)}:{_slug(category or 'global')}"
+    entry: dict = {"id": sid, "query": query.lower(), "popularity": 0, "boost": boost, "type": "query",
+                   "index_id": meta.id}
     if category:
         entry["category"] = category
     ts.upsert_suggestions([entry])

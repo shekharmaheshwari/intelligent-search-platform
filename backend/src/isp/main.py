@@ -212,6 +212,8 @@ async def lifespan(app: FastAPI):
     ts.migrate_isp_fields()
     # Provision the search_suggestions collection used by the autocomplete API.
     ts.ensure_suggestions_collection()
+    from isp.services.infra import suggestion_scope
+    suggestion_scope.ensure_index_field()   # per-index scoping on collections made before it existed
     await _seed_extensions_from_files()
     from isp.services.infra import telemetry
     telemetry.start()                 # anonymous, opt-out; never blocks startup
