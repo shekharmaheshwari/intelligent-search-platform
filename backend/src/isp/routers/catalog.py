@@ -564,39 +564,42 @@ async def get_facets(type: str = Query(default="device")):
 
 # ── GET /v1/suggest ───────────────────────────────────────────────────────────
 
-async def _resolve_suggest_category(index_id: str | None) -> str | None:
+class _ScopeUnresolved(Exception):
+    """An index was requested but could not be resolved (unknown, or the DB is down)."""
+
+
+async def _resolve_suggest_scope(index_id: str | None) -> tuple[str | None, str | None]:
     """
-    Resolve the suggestion category for a given ISP index ID.
+    Resolve ``(index id, suggestion category)`` for a given ISP index ID or slug.
 
     Each ISP index carries an ``intent_label`` (e.g. ``"device"``, ``"accessory"``,
     ``"consumerPlans"``) that is set once in the ISP admin UI and stored in the
     ``indexes`` DB table.  When suggestion documents are seeded from that index,
-    they are tagged with the same label in their ``category`` field.
+    they are tagged with the same label in their ``category`` field, and with the
+    index id (several indexes can share a label — every Shopify shop is "product").
 
-    This function translates an opaque index ID (or human-readable slug) into
-    that label so the ``/v1/suggest`` endpoint can scope autocomplete results
-    to only the entries that belong to the caller's index — without any
-    hardcoded slug-to-category mapping in application code.
-
-    Returns ``None`` when:
-    - ``index_id`` is absent (caller wants cross-category suggestions).
-    - The index does not exist or has no ``intent_label`` set (new/unconfigured index).
-    - The DB is temporarily unavailable (silently degrades to unscoped suggestions).
+    Returns ``(None, None)`` only when no index was requested (the caller wants
+    cross-category suggestions). When one was requested but cannot be resolved —
+    it does not exist, or the DB is unavailable — raises ``_ScopeUnresolved`` so
+    the endpoint fails closed instead of serving other indexes' suggestions.
+    The category is ``None`` when the index has no ``intent_label`` set.
     """
     if not index_id:
-        return None
+        return None, None
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT intent_label FROM indexes WHERE id = $1 OR slug = $1", index_id
+                "SELECT id, intent_label FROM indexes WHERE id = $1 OR slug = $1", index_id
             )
-        label = (row["intent_label"] or "").strip() if row else ""
-        return label or None
-    except Exception:
-        log.warning("_resolve_suggest_category: DB lookup failed for index_id=%s — "
-                    "degrading to unscoped suggestions", index_id, exc_info=True)
-        return None
+    except Exception as exc:
+        log.warning("_resolve_suggest_scope: DB lookup failed for index_id=%s — "
+                    "returning no suggestions", index_id, exc_info=True)
+        raise _ScopeUnresolved(index_id) from exc
+    if not row:
+        raise _ScopeUnresolved(index_id)
+    label = (row["intent_label"] or "").strip()
+    return row["id"], label or None
 
 
 @router.get("/suggest", summary="Autocomplete suggestions")
@@ -604,7 +607,7 @@ async def suggest(
     q:          str = Query(..., description="Partial query (min 2 chars)"),
     session_id: str = Query(default=""),
     limit:      int = Query(default=8, ge=1, le=20),
-    index_id:   str | None = Query(default=None, description="ISP index ID or slug — resolved to intent_label for category scoping"),
+    index_id:   str | None = Query(default=None, description="ISP index ID or slug — scopes suggestions to that index (and its intent_label)"),
     category:   str | None = Query(default=None, description="Direct category filter (used by isolated stores like plants)"),
 ):
     """
@@ -618,25 +621,31 @@ async def suggest(
     if not q or len(q) < 2:
         return {"suggestions": [], "query": q}
 
-    # index_id → DB intent_label lookup (preferred); category → direct filter (plants, legacy).
-    resolved_category = await _resolve_suggest_category(index_id) or category or None
+    # index_id → DB id + intent_label lookup (preferred); category → direct filter (plants, legacy).
+    try:
+        scope_id, label = await _resolve_suggest_scope(index_id)
+    except _ScopeUnresolved:
+        # Fail closed: a scoped request never falls back to global suggestions.
+        return {"suggestions": [], "query": q}
+    resolved_category = label or category or None
 
     # Primary path: dedicated suggestions collection (fast, operator-curated).
     try:
-        results = ts.get_suggestions(q, resolved_category, limit)
+        results = ts.get_suggestions(q, resolved_category, limit, index_id=scope_id)
         if results:
             return {"suggestions": results, "query": q}
         # When a category is scoped, an empty result means no matches in that category.
         # Skip the fallback to avoid returning suggestions from unrelated categories.
-        if resolved_category:
+        if resolved_category and not scope_id:
             return {"suggestions": [], "query": q}
     except Exception:
         # suggestions collection unavailable — fall through to product-title search
         log.debug("suggest: search_suggestions lookup failed for q=%r, falling back "
                   "to product-title search", q, exc_info=True)
 
-    # Fallback path: scan ISP-managed collections by title when suggestions are absent.
-    collections = _get_isp_collections()
+    # Fallback path: product titles when suggestions are absent — only the caller's
+    # own index when one is given, every ISP-managed collection otherwise.
+    collections = [ts.collection_name(scope_id)] if scope_id else _get_isp_collections()
     if not collections:
         return {"suggestions": [], "query": q}
 

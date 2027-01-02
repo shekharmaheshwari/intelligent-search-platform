@@ -1603,6 +1603,8 @@ def ensure_suggestions_collection() -> None:
                 {"name": "mode",           "type": "string", "optional": True},
                 {"name": "url",            "type": "string", "optional": True},
                 {"name": "featured_doc_ids","type": "string[]", "optional": True},
+                # Owning index (services/infra/suggestion_scope.py); global entries have none.
+                {"name": "index_id",       "type": "string", "optional": True},
             ],
             "default_sorting_field": "popularity",
         })
@@ -1627,15 +1629,26 @@ def upsert_suggestions(entries: list[dict]) -> int:
     return sum(1 for r in results if r.get("success"))
 
 
-def get_suggestions(q: str, category: str | None, limit: int) -> list[dict]:
+def get_suggestions(q: str, category: str | None, limit: int, index_id: str | None = None) -> list[dict]:
     """
     Prefix-search the ``search_suggestions`` collection and return shaped results.
 
-    ``category`` triggers a tie-breaking eval expression so category-matched entries
-    float above generic results while still respecting boost and popularity signals.
+    ``index_id`` returns that index's own entries only (see
+    services/infra/suggestion_scope.py) — never another index's, and never an
+    ownerless entry written before scoping, which could belong to any index
+    sharing the label. An empty list lets the caller fall back to the index's
+    own product titles.
+
+    Without ``index_id``, ``category`` triggers a tie-breaking eval expression so
+    category-matched entries float above generic results while still respecting
+    boost and popularity signals.
     Returns a list of dicts with ``text``, ``type``, ``popularity``, ``boosted``,
     and optionally ``category``.
     """
+    if index_id:
+        return [_shape_suggestion(d) for d in
+                _suggestion_docs(q, limit, "boost:desc,popularity:desc", _index_filter(index_id))]
+
     if category:
         sort_by = f"boost:desc,_eval(category:={category}):desc,popularity:desc"
         # Hard-filter to this category's catalog suggestions OR global query-frequency
@@ -1645,7 +1658,15 @@ def get_suggestions(q: str, category: str | None, limit: int) -> list[dict]:
     else:
         sort_by = "boost:desc,popularity:desc"
         filter_by = None
+    return [_shape_suggestion(d) for d in _suggestion_docs(q, limit, sort_by, filter_by)]
 
+
+def _index_filter(index_id: str) -> str:
+    """Filter for one index's suggestions (same form as suggestion_scope.index_filter)."""
+    return "index_id:=`" + index_id.replace("`", "") + "`"
+
+
+def _suggestion_docs(q: str, limit: int, sort_by: str, filter_by: str | None) -> list[dict]:
     params: dict = {
         "q": q,
         "query_by": "query",
@@ -1661,43 +1682,49 @@ def get_suggestions(q: str, category: str | None, limit: int) -> list[dict]:
         raw = get_client().collections["search_suggestions"].documents.search(params)
     except Exception:
         return []
-
-    out = []
-    for hit in raw.get("hits", []):
-        doc = hit.get("document", {})
-        entry: dict = {
-            "id":         doc.get("id", ""),
-            "text":       doc.get("query", ""),
-            "type":       doc.get("type", ""),
-            "popularity": doc.get("popularity", 0),
-            # boost > 0 means an operator manually promoted this suggestion
-            "boosted":    (doc.get("boost") or 0) > 0,
-        }
-        if doc.get("category"):
-            entry["category"] = doc["category"]
-        # Forward link-mode fields when present — omitted keys mean "not set".
-        if doc.get("mode"):            entry["mode"] = doc["mode"]
-        if doc.get("url"):             entry["url"] = doc["url"]
-        if doc.get("featured_doc_ids"): entry["featured_doc_ids"] = doc["featured_doc_ids"]
-        out.append(entry)
-    return out
+    return [hit.get("document", {}) for hit in raw.get("hits", [])]
 
 
-def get_featured_doc_ids_for_query(q: str) -> list[str]:
+def _shape_suggestion(doc: dict) -> dict:
+    entry: dict = {
+        "id":         doc.get("id", ""),
+        "text":       doc.get("query", ""),
+        "type":       doc.get("type", ""),
+        "popularity": doc.get("popularity", 0),
+        # boost > 0 means an operator manually promoted this suggestion
+        "boosted":    (doc.get("boost") or 0) > 0,
+    }
+    if doc.get("category"):
+        entry["category"] = doc["category"]
+    # Forward link-mode fields when present — omitted keys mean "not set".
+    if doc.get("mode"):            entry["mode"] = doc["mode"]
+    if doc.get("url"):             entry["url"] = doc["url"]
+    if doc.get("featured_doc_ids"): entry["featured_doc_ids"] = doc["featured_doc_ids"]
+    return entry
+
+
+def get_featured_doc_ids_for_query(q: str, index_id: str | None = None) -> list[str]:
     """
     Return featured_doc_ids for an exact query match in search_suggestions.
 
     Used by the search endpoint to auto-pin docs when the user's search term
     matches a suggestion that has featured_doc_ids configured.  Returns [] when
     no match is found or the collection is unavailable.
+
+    ``index_id`` looks only at that index's suggestions: document ids can repeat
+    across collections, and another index's matching suggestion would otherwise
+    pin the wrong documents or hide this index's own pins.
     """
+    params: dict = {
+        "q": q.lower().strip(),
+        "query_by": "query",
+        "num_typos": "0",
+        "per_page": "1",
+    }
+    if index_id:
+        params["filter_by"] = _index_filter(index_id)
     try:
-        raw = get_client().collections["search_suggestions"].documents.search({
-            "q": q.lower().strip(),
-            "query_by": "query",
-            "num_typos": "0",
-            "per_page": "1",
-        })
+        raw = get_client().collections["search_suggestions"].documents.search(params)
         hits = raw.get("hits", [])
         if hits:
             doc = hits[0].get("document", {})
@@ -1708,14 +1735,24 @@ def get_featured_doc_ids_for_query(q: str) -> list[str]:
     return []
 
 
-def list_suggestions_by_category(category: str | None, q: str, page: int, per_page: int) -> dict:
+def list_suggestions_by_category(category: str | None, q: str, page: int, per_page: int,
+                                 index_id: str | None = None) -> dict:
     """
     Paginated suggestion listing for the admin UI.
 
-    Filters by category when provided; returns all suggestions otherwise.
+    With ``index_id``, lists that index's own entries only (ownerless entries
+    from before per-index scoping are not shown: they could belong to any index
+    sharing the label; re-seeding replaces them). Otherwise filters by category
+    when provided; returns all suggestions otherwise.
     Sorted by boost then popularity so high-priority entries always appear first.
     Returns ``{"hits": [...], "found": int}``.
     """
+    if index_id:
+        return _list_suggestions(None, q, page, per_page, _index_filter(index_id))
+    return _list_suggestions(category, q, page, per_page, None)
+
+
+def _list_suggestions(category: str | None, q: str, page: int, per_page: int, filter_by: str | None) -> dict:
     params: dict = {
         "q": q or "*",
         "query_by": "query",
@@ -1723,7 +1760,9 @@ def list_suggestions_by_category(category: str | None, q: str, page: int, per_pa
         "page": page,
         "per_page": per_page,
     }
-    if category:
+    if filter_by:
+        params["filter_by"] = filter_by
+    elif category:
         params["filter_by"] = f"category:={category}"
     try:
         raw = get_client().collections["search_suggestions"].documents.search(params)

@@ -82,7 +82,7 @@ def fake(monkeypatch):
         "found": 1, "page": 1}))
     monkeypatch.setattr(ts, "get_facet_fields", lambda _id: ["brand", "source_type", "in_stock"])
     monkeypatch.setattr(ts, "get_all_fields", lambda _id: FIELDS)
-    monkeypatch.setattr(ts, "get_featured_doc_ids_for_query", lambda q: list(st["featured"]))
+    monkeypatch.setattr(ts, "get_featured_doc_ids_for_query", lambda q, index_id=None: list(st["featured"]))
     monkeypatch.setattr(embedding_service, "embed_query", embed_query)
     monkeypatch.setattr(embedding_service, "get_current_model", lambda: "voyage-3")
     monkeypatch.setattr(query_boost, "resolve", no_learned_boost)

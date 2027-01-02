@@ -69,7 +69,7 @@ async def run_search(meta: IndexMeta, req: SearchRequest, *, exclude_vec: bool =
     # exactly matches a suggestion with featured_doc_ids, use those.
     pinned = list(req.pinned_hits) if req.pinned_hits else []
     if not pinned and not is_browse:
-        pinned = await asyncio.to_thread(ts.get_featured_doc_ids_for_query, req.q.strip())
+        pinned = await asyncio.to_thread(ts.get_featured_doc_ids_for_query, req.q.strip(), meta.id)
 
     # Build customer context from action history.  The master switch must be on;
     # individual feature flags then gate vector blending, affinity boosts, and
